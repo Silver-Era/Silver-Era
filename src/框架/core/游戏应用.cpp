@@ -193,6 +193,15 @@ namespace Sliver_Era
             return false;
         }
 
+        //建立合成界面（默认隐藏）
+        if (!合成面板.初始化(renderer.ui().ui_context(),
+            static_cast<float>(config.窗口宽度), static_cast<float>(config.窗口高度)))
+        {
+            engine::logger.error("框架：合成界面初始化失败");
+            shutdown();
+            return false;
+        }
+
         //建立调试面板（默认隐藏）
         if (!调试.初始化(renderer.ui().ui_context(),
             static_cast<float>(config.窗口宽度), static_cast<float>(config.窗口高度)))
@@ -388,6 +397,21 @@ namespace Sliver_Era
             ok = ok && 热栏.是否显示();
             engine::logger.info("快捷栏自检：{}（控件 {} 个）", ok ? "通过" : "失败",
                 热栏.控件数量());
+            state_set(应用状态::退出);
+            return ok ? 0 : 1;
+        }
+
+        //合成界面自检不进入渲染主循环
+        if (config.合成界面自检)
+        {
+            bool ok = 合成面板.可用() && 合成面板.控件数量() >= 14;
+            合成面板.刷新(配方数据);
+            合成面板.显隐设置(true);
+            ok = ok && 合成面板.是否显示();
+            合成面板.显隐设置(false);
+            ok = ok && !合成面板.是否显示();
+            engine::logger.info("合成界面自检：{}（控件 {} 个）", ok ? "通过" : "失败",
+                合成面板.控件数量());
             state_set(应用状态::退出);
             return ok ? 0 : 1;
         }
@@ -687,6 +711,16 @@ namespace Sliver_Era
                 世界钟.天气名称获取(), 世界钟.时刻获取());
         }
         f6_held = f6;
+        //C 按下沿切换合成界面
+        const bool c = 输入.键按住(engine::INPUT_KEY_C);
+        if (c && !c_held)
+        {
+            合成面板.显隐设置(!合成面板.是否显示());
+            //打开时刷新配方摘要
+            if (合成面板.是否显示())
+                合成面板.刷新(配方数据);
+        }
+        c_held = c;
         //相机跟随玩家
         if (玩家 != nullptr)
             相机.更新(玩家->状态获取(), dt);
@@ -934,6 +968,9 @@ namespace Sliver_Era
 
         //清空快捷栏句柄
         热栏.关闭();
+
+        //清空合成界面句柄
+        合成面板.关闭();
 
         //关闭渲染器（窗口、设备与默认资源）
         renderer.shutdown();
@@ -1195,6 +1232,12 @@ namespace Sliver_Era
         const bool esc = 输入.键按住(engine::INPUT_KEY_ESCAPE);
         const bool esc_edge = esc && !esc_held;
         esc_held = esc;
+        //合成界面优先关闭
+        if (esc_edge && 合成面板.是否显示())
+        {
+            合成面板.显隐设置(false);
+            return;
+        }
         if (esc_edge)
         {
             if (设置面板.是否显示())
@@ -1317,7 +1360,8 @@ namespace Sliver_Era
         overlay_process();
 
         //菜单或设置面板打开时隐藏快捷栏
-        热栏.显隐设置(!界面.菜单是否显示() && !设置面板.是否显示());
+        热栏.显隐设置(!界面.菜单是否显示() && !设置面板.是否显示()
+            && !合成面板.是否显示());
 
         //相机状态写入渲染器
         const 相机状态& camera_state = 相机.状态获取();

@@ -18,6 +18,7 @@
 #include "界面/设置界面.h"
 #include "界面/提示界面.h"
 #include "界面/快捷栏.h"
+#include "界面/合成界面.h"
 #include "存档/存档文件.h"
 #include "玩法/物品栏.h"
 #include "玩法/掉落物.h"
@@ -142,6 +143,10 @@ namespace Sliver_Era
         提示界面 提示{};
         //快捷栏
         快捷栏 热栏{};
+        //合成界面
+        合成界面 合成面板{};
+        //C 上一帧按住状态（合成界面切换用）
+        bool c_held = false;
         //F5 上一帧按住状态（切换用）
         bool f5_held = false;
         //ESC 上一帧按住状态（菜单切换用）

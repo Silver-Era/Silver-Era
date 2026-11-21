@@ -760,6 +760,17 @@ namespace Sliver_Era
                 config.合成自检 = true;
             }
             /*
+            合成界面自检
+            需要渲染器 UI 上下文，由游戏应用在初始化后校验。
+            */
+            else if (argument == "--craftui-test")
+            {
+                config.隐藏窗口 = true;
+                config.垂直同步 = false;
+                config.多重采样 = 1;
+                config.合成界面自检 = true;
+            }
+            /*
             世界起始时刻
             以小时为单位覆盖配置，范围 0..24。
             */

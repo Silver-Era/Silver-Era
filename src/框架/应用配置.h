@@ -96,6 +96,8 @@ namespace Sliver_Era
         bool 掉落物自检 = false;
         //合成配方自检
         bool 合成自检 = false;
+        //合成界面自检
+        bool 合成界面自检 = false;
 
         //相机位置（世界坐标）
         float 相机位置[3] = { 0.0f, 6.0f, 14.0f };
@@ -151,7 +153,7 @@ namespace Sliver_Era
           --player-test、--input-test、--camera-test、--interact-test、--binding-test、--ui-test、
           --debug-test、--settings-test、--overlay-test、--save-test、--savefile-test、--suite-test、
           --stream-test、--terrain-test、--time HOUR、--time-test、--perf-test、--inventory-test、
-          --drop-test、--hotbar-test、--dropitem-test、--craft-test
+          --drop-test、--hotbar-test、--dropitem-test、--craft-test、--craftui-test
     */
     bool 配置解析(应用配置& config, int argc, char** argv);
 }
