@@ -29,6 +29,8 @@ namespace Sliver_Era
     private:
         // 场景基线构建（地面与基准立方体）
         bool scene_build(void);
+        // 固定步长更新（本轮仅累计模拟时间）
+        void update(float dt);
         // 每帧绘制（登记网格项）
         void frame_draw(void);
         // 变换矩阵构建（列主序，绕 Y 轴旋转 + 缩放 + 平移）
@@ -46,6 +48,10 @@ namespace Sliver_Era
         engine::Mesh_Handle cube_mesh = 0;
         //已推进帧数
         std::uint64_t frame_index = 0;
+        //固定更新次数
+        std::uint64_t update_count = 0;
+        //累计模拟时间（秒）
+        double simulated_seconds = 0.0;
         //是否初始化完成
         bool ready = false;
     };

@@ -27,6 +27,10 @@ namespace Sliver_Era
         std::uint32_t 多重采样 = 4;
         //最大帧数（0 = 不限制；自检用）
         std::uint64_t 最大帧数 = 0;
+        //帧率上限（0 = 不限制；垂直同步开启时忽略）
+        std::uint32_t 帧率上限 = 0;
+        //固定更新次数（0 = 不限制；自检用）
+        std::uint64_t 固定更新次数 = 0;
 
         //相机位置（世界坐标）
         float 相机位置[3] = { 0.0f, 6.0f, 14.0f };
@@ -54,7 +58,8 @@ namespace Sliver_Era
     /*
     配置解析
     解析命令行覆盖项并写回配置；未知参数忽略。
-    支持：--width N、--height N、--frames N、--hidden、--self-test
+    支持：--width N、--height N、--frames N、--updates N、--fps N、--msaa N、
+          --title TEXT、--vsync on|off、--hidden、--self-test
     */
     bool 配置解析(应用配置& config, int argc, char** argv);
 }

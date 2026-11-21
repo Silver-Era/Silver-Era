@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <thread>
 
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 
@@ -15,6 +16,10 @@ namespace Sliver_Era
         constexpr float 地面颜色[4] = { 0.33f, 0.46f, 0.24f, 1.0f };
         //基准立方体颜色（RGBA）
         constexpr float 立方体颜色[4] = { 0.85f, 0.56f, 0.30f, 1.0f };
+        //固定更新步长（秒）
+        constexpr float 固定步长 = 1.0f / 60.0f;
+        //单帧最大追赶步数（防止死亡螺旋）
+        constexpr int 最大追赶步数 = 5;
     }
 
     游戏应用::~游戏应用(void)
@@ -89,17 +94,30 @@ namespace Sliver_Era
 
         using clock = std::chrono::steady_clock;
         clock::time_point last_time = clock::now();
+        //固定步长累加器（秒）
+        double accumulator = 0.0;
 
         //主循环：事件泵与呈现由渲染器统一推进
         while (!renderer.close_requested())
         {
-            const clock::time_point now = clock::now();
+            const clock::time_point frame_start = clock::now();
             //帧间隔（限制上限，避免卡顿后跳步）
-            float dt = std::chrono::duration<float>(now - last_time).count();
+            float dt = std::chrono::duration<float>(frame_start - last_time).count();
             if (dt > 0.1f)
                 dt = 0.1f;
-            last_time = now;
-            (void)dt;
+            last_time = frame_start;
+
+            //固定步长更新（单帧最多追赶固定步数，超限丢弃余量）
+            accumulator += static_cast<double>(dt);
+            int steps = 0;
+            while (accumulator >= static_cast<double>(固定步长) && steps < 最大追赶步数)
+            {
+                update(固定步长);
+                accumulator -= static_cast<double>(固定步长);
+                ++steps;
+            }
+            if (steps >= 最大追赶步数)
+                accumulator = 0.0;
 
             //登记本帧绘制项
             frame_draw();
@@ -113,16 +131,44 @@ namespace Sliver_Era
 
             ++frame_index;
 
-            //达到最大帧数后主动退出（自检）
+            //帧率上限（垂直同步开启时以垂直同步为准）
+            if (config.帧率上限 > 0 && !config.垂直同步)
+            {
+                const auto target = std::chrono::duration<double>(1.0 / config.帧率上限);
+                const auto elapsed = clock::now() - frame_start;
+                if (elapsed < target)
+                    std::this_thread::sleep_for(target - elapsed);
+            }
+
+            //达到固定更新次数后主动退出（自检）
+            if (config.固定更新次数 != 0 && update_count >= config.固定更新次数)
+                break;
+            //达到最大帧数后主动退出（自检兜底）
             if (config.最大帧数 != 0 && frame_index >= config.最大帧数)
                 break;
         }
 
+        //自检要求固定更新次数未达标视为失败
+        if (config.固定更新次数 != 0 && update_count < config.固定更新次数)
+        {
+            engine::logger.error("框架：固定更新未达标（{}/{}）", update_count, config.固定更新次数);
+            return 1;
+        }
+
         //退出统计
         const engine::Frame_Stats stats = renderer.frame_stats_get();
-        engine::logger.info("框架：退出，累计 {} 帧，最近一帧 {:.2f} ms",
-            stats.frames, stats.frame_ms);
+        engine::logger.info("框架：退出，渲染 {} 帧，固定更新 {} 次（模拟 {:.2f} s）",
+            stats.frames, update_count, simulated_seconds);
+        engine::logger.info("框架：帧统计 主机 {:.2f} ms，绘制项 {}，实绘 {}，GPU {:.2f} ms",
+            stats.frame_ms, stats.draw_items, stats.drawn_items, stats.gpu_frame_ms);
         return 0;
+    }
+
+    void 游戏应用::update(float dt)
+    {
+        //累计模拟时间（本轮无游戏逻辑，仅作为固定步长驱动源）
+        simulated_seconds += static_cast<double>(dt);
+        ++update_count;
     }
 
     void 游戏应用::shutdown(void)
@@ -174,11 +220,11 @@ namespace Sliver_Era
         const float ground_position[3] = { 0.0f, 0.0f, 0.0f };
         transform_build(ground_transform, ground_position, 0.0f, 地面缩放);
 
-        //立方体变换（绕 Y 轴缓慢旋转，便于确认主循环在推进）
+        //立方体变换（绕 Y 轴随固定更新推进旋转，便于确认更新与渲染解耦）
         float cube_transform[16] = {};
         const float cube_position[3] = { 0.0f, 0.5f, 0.0f };
         const float cube_scale[3] = { 1.0f, 1.0f, 1.0f };
-        const float yaw = static_cast<float>(frame_index) * 0.01f;
+        const float yaw = static_cast<float>(simulated_seconds) * 0.6f;
         transform_build(cube_transform, cube_position, yaw, cube_scale);
 
         //登记绘制项

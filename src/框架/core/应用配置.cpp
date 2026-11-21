@@ -2,6 +2,7 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <string_view>
 
 namespace Sliver_Era
@@ -29,6 +30,21 @@ namespace Sliver_Era
             out = static_cast<std::uint64_t>(value);
             ++index;
             return true;
+        }
+
+        /*
+        读取文本参数
+        成功时写入 out 并返回真；缺失返回假。
+        */
+        bool 参数读取文本(int argc, char** argv, int& index, std::string& out)
+        {
+            //缺少参数值
+            if (index + 1 >= argc)
+                return false;
+
+            out = argv[index + 1];
+            ++index;
+            return !out.empty();
         }
     }
 
@@ -63,6 +79,54 @@ namespace Sliver_Era
                     return false;
                 config.最大帧数 = value;
             }
+            //固定更新次数
+            else if (argument == "--updates")
+            {
+                std::uint64_t value = 0;
+                if (!参数读取无符号(argc, argv, index, value))
+                    return false;
+                config.固定更新次数 = value;
+            }
+            //帧率上限
+            else if (argument == "--fps")
+            {
+                std::uint64_t value = 0;
+                if (!参数读取无符号(argc, argv, index, value) || value > 1000)
+                    return false;
+                config.帧率上限 = static_cast<std::uint32_t>(value);
+            }
+            //多重采样
+            else if (argument == "--msaa")
+            {
+                std::uint64_t value = 0;
+                if (!参数读取无符号(argc, argv, index, value))
+                    return false;
+                //仅支持 1 / 2 / 4 / 8
+                if (value != 1 && value != 2 && value != 4 && value != 8)
+                    return false;
+                config.多重采样 = static_cast<std::uint32_t>(value);
+            }
+            //窗口标题
+            else if (argument == "--title")
+            {
+                std::string value;
+                if (!参数读取文本(argc, argv, index, value))
+                    return false;
+                config.窗口标题 = value;
+            }
+            //垂直同步
+            else if (argument == "--vsync")
+            {
+                std::string value;
+                if (!参数读取文本(argc, argv, index, value))
+                    return false;
+                if (value == "on")
+                    config.垂直同步 = true;
+                else if (value == "off")
+                    config.垂直同步 = false;
+                else
+                    return false;
+            }
             //隐藏窗口
             else if (argument == "--hidden")
             {
@@ -71,14 +135,15 @@ namespace Sliver_Era
             }
             /*
             自检模式
-            隐藏窗口跑固定帧数后退出，用于构建后的可用性验证。
+            隐藏窗口跑固定更新次数后退出，用于构建后的可用性验证。
             */
             else if (argument == "--self-test")
             {
                 config.隐藏窗口 = true;
                 config.垂直同步 = false;
                 config.多重采样 = 1;
-                config.最大帧数 = 3;
+                config.固定更新次数 = 3;
+                config.最大帧数 = 600;
             }
         }
 
