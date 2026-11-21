@@ -639,6 +639,14 @@ namespace Sliver_Era
             {
                 config.存档自检 = true;
             }
+            /*
+            存档文件自检
+            纯数据校验（读写临时文件），不初始化渲染器。
+            */
+            else if (argument == "--savefile-test")
+            {
+                config.存档文件自检 = true;
+            }
             //隐藏窗口
             else if (argument == "--hidden")
             {

@@ -14,6 +14,7 @@
 #include "界面/调试面板.h"
 #include "界面/设置界面.h"
 #include "界面/提示界面.h"
+#include "存档/存档文件.h"
 #include "应用配置.h"
 #include "模块注册表.h"
 #include "资源缓存.h"
@@ -73,6 +74,8 @@ namespace Sliver_Era
         void overlay_process(void);
         // 重建指定世界坐标所在区块及边界相邻区块网格
         void chunk_mesh_refresh(std::int32_t x, std::int32_t y, std::int32_t z);
+        // 记录方块修改（同坐标覆盖）
+        void 修改记录添加(std::int32_t x, std::int32_t y, std::int32_t z, 方块类型 type);
         // 模块构建与注册
         bool modules_build(void);
         // 模块调度自检
@@ -134,6 +137,8 @@ namespace Sliver_Era
         float frame_rate = 0.0f;
         //当前游戏设置
         游戏设置 设置{};
+        //存档数据
+        存档数据 存档{};
         //鼠标左键 / 右键上一帧按住状态（边沿检测）
         bool mouse_left_held = false;
         bool mouse_right_held = false;

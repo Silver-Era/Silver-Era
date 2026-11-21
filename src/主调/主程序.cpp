@@ -15,6 +15,7 @@
 #include "输入/输入映射配置.h"
 #include "框架/游戏设置.h"
 #include "存档/存档数据.h"
+#include "存档/存档文件.h"
 
 /*
 主程序
@@ -163,6 +164,14 @@ int main(int argc, char** argv)
     {
         const bool ok = Sliver_Era::存档自检运行();
         Sliver_Era::日志信息("存档自检：{}", ok ? "通过" : "失败");
+        return 退出(ok ? 0 : 1);
+    }
+
+    //存档文件自检不进入渲染
+    if (config.存档文件自检)
+    {
+        const bool ok = Sliver_Era::存档文件自检运行();
+        Sliver_Era::日志信息("存档文件自检：{}", ok ? "通过" : "失败");
         return 退出(ok ? 0 : 1);
     }
 

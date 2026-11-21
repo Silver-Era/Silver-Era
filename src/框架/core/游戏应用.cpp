@@ -104,6 +104,10 @@ namespace Sliver_Era
         //可变启动配置（用户设置可覆盖）
         应用配置 config = config_in;
 
+        //存档：默认新世界 → 尝试读取已有存档
+        存档 = 存档默认创建(默认世界种子);
+        存档读取(存档文件路径(), 存档);
+
         //用户设置（saves/设置.json）覆盖启动配置
         设置 = 设置默认获取(config);
         if (设置加载(设置文件路径(), 设置))
@@ -253,6 +257,11 @@ namespace Sliver_Era
         玩家 = static_cast<玩家组件*>(player_entity->组件获取("玩家"));
         engine::logger.info("框架：玩家实体 {}（脚底 y {:.2f}）",
             player_entity->编号获取(), 玩家->状态获取().position[1]);
+
+        //应用存档中的玩家状态
+        玩家->位置设置(存档.玩家.position[0], 存档.玩家.position[1],
+            存档.玩家.position[2]);
+        玩家->朝向设置(存档.玩家.yaw, 存档.玩家.pitch);
 
         //相机初始状态（配置提供首帧基线）
         相机.状态获取().position[0] = config.相机位置[0];
@@ -731,6 +740,18 @@ namespace Sliver_Era
         模块_实体.reset();
         模块_资源.reset();
 
+        //保存玩家状态并写盘（失败只记录错误）
+        if (玩家 != nullptr)
+        {
+            const 玩家状态& player_state = 玩家->状态获取();
+            存档.玩家.position[0] = player_state.position[0];
+            存档.玩家.position[1] = player_state.position[1];
+            存档.玩家.position[2] = player_state.position[2];
+            存档.玩家.yaw = player_state.yaw;
+            存档.玩家.pitch = player_state.pitch;
+            存档写入(存档文件路径(), 存档);
+        }
+
         //清空世界区块
         世界区块.清空();
         //卸载全部区块网格
@@ -792,6 +813,23 @@ namespace Sliver_Era
             for (std::int32_t z = 0; z < 区块边长; ++z)
                 for (std::int32_t x = 0; x < 区块边长; ++x)
                     chunk->方块设置(x, 0, z, 方块类型::草);
+        }
+
+        //应用存档中的方块修改（仅已加载区块）
+        for (const auto& edit : 存档.修改记录)
+        {
+            const std::int32_t chunk_x = edit.x >= 0 ? edit.x / 区块边长
+                : (edit.x - 区块边长 + 1) / 区块边长;
+            const std::int32_t chunk_y = edit.y >= 0 ? edit.y / 区块边长
+                : (edit.y - 区块边长 + 1) / 区块边长;
+            const std::int32_t chunk_z = edit.z >= 0 ? edit.z / 区块边长
+                : (edit.z - 区块边长 + 1) / 区块边长;
+            区块数据* chunk = 世界区块.区块获取(chunk_x, chunk_y, chunk_z);
+            // 未加载区块跳过
+            if (chunk == nullptr)
+                continue;
+            chunk->方块设置(edit.x - chunk_x * 区块边长,
+                edit.y - chunk_y * 区块边长, edit.z - chunk_z * 区块边长, edit.方块);
         }
 
         //绑定渲染器
@@ -914,9 +952,18 @@ namespace Sliver_Era
         // 左键破坏，右键放置草方块
         bool changed = false;
         if (left_edge)
+        {
             changed = 命中破坏(世界区块, hit);
+            if (changed)
+                修改记录添加(hit.x, hit.y, hit.z, 方块类型::空气);
+        }
         else if (right_edge)
+        {
             changed = 命中放置(世界区块, hit, 方块类型::草);
+            if (changed)
+                修改记录添加(hit.x + hit.法向[0], hit.y + hit.法向[1],
+                    hit.z + hit.法向[2], 方块类型::草);
+        }
 
         // 修改后重建受影响网格
         if (changed)
@@ -1040,6 +1087,35 @@ namespace Sliver_Era
             if (state_get() == 应用状态::暂停)
                 提示.暂停显示();
         }
+    }
+
+    void 游戏应用::修改记录添加(std::int32_t x, std::int32_t y, std::int32_t z,
+        方块类型 type)
+    {
+        // 同坐标覆盖
+        for (auto& edit : 存档.修改记录)
+        {
+            if (edit.x == x && edit.y == y && edit.z == z)
+            {
+                edit.方块 = type;
+                return;
+            }
+        }
+
+        // 超过上限拒绝新增
+        if (存档.修改记录.size() >= 存档修改记录上限)
+        {
+            engine::logger.warn("存档：修改记录已达上限，忽略新修改");
+            return;
+        }
+
+        // 新增记录
+        区块修改记录 edit{};
+        edit.x = x;
+        edit.y = y;
+        edit.z = z;
+        edit.方块 = type;
+        存档.修改记录.push_back(edit);
     }
 
     void 游戏应用::frame_draw(void)

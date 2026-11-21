@@ -14,6 +14,8 @@ namespace Sliver_Era
     inline constexpr std::uint32_t 存档版本 = 1;
     // 区块修改记录上限
     inline constexpr std::size_t 存档修改记录上限 = 100000;
+    // 无存档时的默认世界种子
+    inline constexpr std::uint64_t 默认世界种子 = 20261121;
 
     /*
     玩家存档
