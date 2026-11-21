@@ -38,6 +38,8 @@ namespace Sliver_Era
         bool 模块自检 = false;
         //配置加载自检
         bool 配置自检 = false;
+        //资产路径自检
+        bool 路径自检 = false;
 
         //相机位置（世界坐标）
         float 相机位置[3] = { 0.0f, 6.0f, 14.0f };
@@ -86,7 +88,7 @@ namespace Sliver_Era
     解析命令行覆盖项并写回配置；未知参数忽略。
     支持：--width N、--height N、--frames N、--updates N、--fps N、--msaa N、
           --title TEXT、--vsync on|off、--config PATH、--hidden、--self-test、
-          --state-test、--module-test、--config-test
+          --state-test、--module-test、--config-test、--path-test
     */
     bool 配置解析(应用配置& config, int argc, char** argv);
 }

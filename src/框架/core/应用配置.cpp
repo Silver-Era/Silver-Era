@@ -10,6 +10,7 @@
 #include <nlohmann/json.hpp>
 
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
+#include "资产路径.h"
 
 namespace Sliver_Era
 {
@@ -64,19 +65,7 @@ namespace Sliver_Era
             return !out.empty();
         }
 
-        //路径转 UTF-8 文本（日志用）
-        std::string 路径文本(const std::filesystem::path& path)
-        {
-            const std::u8string u8 = path.u8string();
-            return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
-        }
-
-        //UTF-8 文本转路径
-        std::filesystem::path 文本路径(const std::string& text)
-        {
-            const std::u8string u8(reinterpret_cast<const char8_t*>(text.data()), text.size());
-            return std::filesystem::path(u8);
-        }
+        //路径转 UTF-8 文本（日志用）复用 资产路径 模块
 
         //字段：无符号整数
         读取结果 取无符号(const Json& object, const char* key,
@@ -540,6 +529,14 @@ namespace Sliver_Era
             else if (argument == "--config-test")
             {
                 config.配置自检 = true;
+            }
+            /*
+            资产路径自检
+            校验 exe 目录、资产命中、缺失识别、中文路径往返与存档/日志目录创建。
+            */
+            else if (argument == "--path-test")
+            {
+                config.路径自检 = true;
             }
         }
 
