@@ -199,6 +199,15 @@ namespace Sliver_Era
         engine::logger.info("框架：玩家实体 {}（脚底 y {:.2f}）",
             player_entity->编号获取(), 玩家->状态获取().position[1]);
 
+        //相机初始状态（配置提供首帧基线）
+        相机.状态获取().position[0] = config.相机位置[0];
+        相机.状态获取().position[1] = config.相机位置[1];
+        相机.状态获取().position[2] = config.相机位置[2];
+        相机.状态获取().target[0] = config.相机注视[0];
+        相机.状态获取().target[1] = config.相机注视[1];
+        相机.状态获取().target[2] = config.相机注视[2];
+        相机.视场角设置(config.相机视场角);
+
         //初始化完成即进入游戏中
         if (!state_set(应用状态::游戏中))
         {
@@ -447,6 +456,14 @@ namespace Sliver_Era
         player_control(dt);
         //更新全部实体组件（编号升序）
         实体表.更新(dt);
+        //F5 按下沿切换相机模式
+        const bool f5 = 输入.键按住(engine::INPUT_KEY_F5);
+        if (f5 && !f5_held)
+            相机.模式切换();
+        f5_held = f5;
+        //相机跟随玩家
+        if (玩家 != nullptr)
+            相机.更新(玩家->状态获取(), dt);
     }
 
     bool 游戏应用::modules_build(void)
@@ -685,6 +702,14 @@ namespace Sliver_Era
 
     void 游戏应用::frame_draw(void)
     {
+        //相机状态写入渲染器
+        const 相机状态& camera_state = 相机.状态获取();
+        renderer.scene().camera_position_set(
+            camera_state.position[0], camera_state.position[1], camera_state.position[2]);
+        renderer.scene().camera_target_set(
+            camera_state.target[0], camera_state.target[1], camera_state.target[2]);
+        renderer.scene().camera_fov_set(camera_state.fov);
+
         //区块网格：按区块原点平移绘制
         const float unit_scale[3] = { 1.0f, 1.0f, 1.0f };
         for (const auto& entry : 世界网格.网格表获取())

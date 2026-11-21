@@ -9,6 +9,7 @@
 #include "实体/实体注册表.h"
 #include "实体/玩家.h"
 #include "输入/游戏输入.h"
+#include "相机/游戏相机.h"
 #include "应用配置.h"
 #include "模块注册表.h"
 #include "资源缓存.h"
@@ -103,6 +104,10 @@ namespace Sliver_Era
         玩家组件* 玩家 = nullptr;
         //游戏输入
         游戏输入 输入{};
+        //游戏相机
+        游戏相机 相机{};
+        //F5 上一帧按住状态（切换用）
+        bool f5_held = false;
         //输入模块
         std::unique_ptr<游戏模块> 模块_输入;
         //世界模块
