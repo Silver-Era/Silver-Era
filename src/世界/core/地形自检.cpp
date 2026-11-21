@@ -1,6 +1,7 @@
 #include "世界/地形生成.h"
 
 #include "世界/生物群系.h"
+#include "世界/水体生成.h"
 #include "框架/运行日志.h"
 
 namespace Sliver_Era
@@ -68,7 +69,13 @@ namespace Sliver_Era
                     layers_ok = false;
                 if (height >= 3 && chunk.方块获取(x, height - 3, z) != 方块类型::石)
                     layers_ok = false;
-                if (chunk.方块获取(x, height + 1, z) != 方块类型::空气)
+                // 低地表面上一层为水，高地为空气
+                if (height + 1 <= 海平面)
+                {
+                    if (chunk.方块获取(x, height + 1, z) != 方块类型::水)
+                        layers_ok = false;
+                }
+                else if (chunk.方块获取(x, height + 1, z) != 方块类型::空气)
                     layers_ok = false;
             }
         ok = 检查(layers_ok, "分层正确") && ok;

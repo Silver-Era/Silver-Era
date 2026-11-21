@@ -2,6 +2,7 @@
 
 #include "世界/生物群系.h"
 #include "世界/洞穴生成.h"
+#include "世界/水体生成.h"
 
 namespace Sliver_Era
 {
@@ -77,5 +78,7 @@ namespace Sliver_Era
 
         // 地形完成后雕刻洞穴
         区块洞穴雕刻(chunk, seed);
+        // 低地注水至海平面
+        区块水体填充(chunk, seed);
     }
 }
