@@ -631,6 +631,14 @@ namespace Sliver_Era
                 config.多重采样 = 1;
                 config.提示自检 = true;
             }
+            /*
+            存档数据自检
+            纯数据校验，不初始化渲染器，直接从主程序返回。
+            */
+            else if (argument == "--save-test")
+            {
+                config.存档自检 = true;
+            }
             //隐藏窗口
             else if (argument == "--hidden")
             {
