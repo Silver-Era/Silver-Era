@@ -1,5 +1,6 @@
 #include "世界/地形生成.h"
 
+#include "世界/生物群系.h"
 #include "框架/运行日志.h"
 
 namespace Sliver_Era
@@ -55,11 +56,15 @@ namespace Sliver_Era
             for (std::int32_t x = 0; x < 区块边长; ++x)
             {
                 const std::int32_t height = 地形高度生成(20261121, x, z);
-                if (chunk.方块获取(x, height, z) != 方块类型::草)
+                // 顶部为群系地表，其下两层为沙或土
+                const 方块类型 surface = 群系地表方块(群系获取(20261121, x, z));
+                const 方块类型 below = surface == 方块类型::沙
+                    ? 方块类型::沙 : 方块类型::土;
+                if (chunk.方块获取(x, height, z) != surface)
                     layers_ok = false;
-                if (height >= 1 && chunk.方块获取(x, height - 1, z) != 方块类型::土)
+                if (height >= 1 && chunk.方块获取(x, height - 1, z) != below)
                     layers_ok = false;
-                if (height >= 2 && chunk.方块获取(x, height - 2, z) != 方块类型::土)
+                if (height >= 2 && chunk.方块获取(x, height - 2, z) != below)
                     layers_ok = false;
                 if (height >= 3 && chunk.方块获取(x, height - 3, z) != 方块类型::石)
                     layers_ok = false;
@@ -75,7 +80,9 @@ namespace Sliver_Era
         for (std::int32_t z = 0; z < 区块边长; ++z)
         {
             const std::int32_t world_height = 地形高度生成(20261121, 16, z);
-            if (right.方块获取(0, world_height, z) != 方块类型::草)
+            // 跨区块列顶部同样按群系地表
+            const 方块类型 surface = 群系地表方块(群系获取(20261121, 16, z));
+            if (right.方块获取(0, world_height, z) != surface)
                 continuous = false;
         }
         ok = 检查(continuous, "跨区块连续") && ok;
