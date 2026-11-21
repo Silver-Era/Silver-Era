@@ -12,6 +12,7 @@
 #include "世界/地形生成.h"
 #include "世界/世界时间.h"
 #include "世界/世界性能.h"
+#include "世界/生物群系.h"
 #include "玩法/物品栏.h"
 #include "玩法/掉落规则.h"
 #include "玩法/掉落物.h"
@@ -201,6 +202,7 @@ int main(int argc, char** argv)
         report("区块管理器", Sliver_Era::区块管理器自检运行());
         report("区块流式", Sliver_Era::区块流式自检运行());
         report("地形", Sliver_Era::地形自检运行());
+        report("生物群系", Sliver_Era::生物群系自检运行());
         report("世界时间", Sliver_Era::世界时间自检运行());
         report("世界性能", Sliver_Era::世界性能自检运行());
         report("物品栏", Sliver_Era::物品栏自检运行());
@@ -235,6 +237,14 @@ int main(int argc, char** argv)
     {
         const bool ok = Sliver_Era::地形自检运行();
         Sliver_Era::日志信息("地形自检：{}", ok ? "通过" : "失败");
+        return 退出(ok ? 0 : 1);
+    }
+
+    //生物群系自检不进入渲染
+    if (config.群系自检)
+    {
+        const bool ok = Sliver_Era::生物群系自检运行();
+        Sliver_Era::日志信息("生物群系自检：{}", ok ? "通过" : "失败");
         return 退出(ok ? 0 : 1);
     }
 
