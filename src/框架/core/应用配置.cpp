@@ -538,6 +538,17 @@ namespace Sliver_Era
             {
                 config.路径自检 = true;
             }
+            /*
+            资源缓存自检
+            隐藏窗口校验引用计数、条目数、资产路径加载与缺失资产识别。
+            */
+            else if (argument == "--resource-test")
+            {
+                config.隐藏窗口 = true;
+                config.垂直同步 = false;
+                config.多重采样 = 1;
+                config.资源自检 = true;
+            }
         }
 
         return true;

@@ -125,6 +125,14 @@ namespace Sliver_Era
         //渲染器就绪后即置位，后续任一步失败都走统一回收
         ready = true;
 
+        //绑定资源缓存
+        if (!缓存.初始化(&renderer))
+        {
+            engine::logger.error("框架：资源缓存初始化失败");
+            shutdown();
+            return false;
+        }
+
         //记录渲染层版本
         engine::logger.info("框架：渲染器版本 {}", engine::renderer_version());
 
@@ -181,6 +189,14 @@ namespace Sliver_Era
         //模块调度自检不进入渲染主循环
         if (config.模块自检)
             return run_module_test() ? 0 : 1;
+
+        //资源缓存自检不进入渲染主循环
+        if (config.资源自检)
+        {
+            const bool ok = 缓存.自检();
+            state_set(应用状态::退出);
+            return ok ? 0 : 1;
+        }
 
         using clock = std::chrono::steady_clock;
         clock::time_point last_time = clock::now();
@@ -480,17 +496,19 @@ namespace Sliver_Era
         模块_实体.reset();
         模块_资源.reset();
 
-        //回收基线网格
+        //回收基线网格（释放缓存引用）
         if (ground_mesh != 0)
         {
-            renderer.resource().mesh_unload(ground_mesh);
+            缓存.网格释放("@地面");
             ground_mesh = 0;
         }
         if (cube_mesh != 0)
         {
-            renderer.resource().mesh_unload(cube_mesh);
+            缓存.网格释放("@立方体");
             cube_mesh = 0;
         }
+        //关闭缓存（兜底卸载剩余条目）
+        缓存.关闭();
 
         //关闭渲染器（窗口、设备与默认资源）
         renderer.shutdown();
@@ -502,14 +520,16 @@ namespace Sliver_Era
     bool 游戏应用::scene_build(void)
     {
         //地面：单位细分网格，靠变换铺成 60×60 世界
-        if (!renderer.resource().mesh_ground_grid_load(ground_mesh, 1.0f, 1.0f, 16, 16))
+        ground_mesh = 缓存.网格获取("@地面");
+        if (ground_mesh == 0)
         {
             engine::logger.error("框架：地面网格加载失败");
             return false;
         }
 
         //基准立方体：半边长 0.5（边长 1）
-        if (!renderer.resource().mesh_cube_load(cube_mesh, 0.5f))
+        cube_mesh = 缓存.网格获取("@立方体");
+        if (cube_mesh == 0)
         {
             engine::logger.error("框架：立方体网格加载失败");
             return false;
