@@ -7,6 +7,7 @@
 #include "世界/区块管理器.h"
 #include "世界/区块网格集.h"
 #include "实体/实体注册表.h"
+#include "实体/玩家.h"
 #include "应用配置.h"
 #include "模块注册表.h"
 #include "资源缓存.h"
@@ -95,6 +96,8 @@ namespace Sliver_Era
         区块网格集 世界网格{};
         //实体注册表
         实体注册表 实体表{};
+        //玩家组件（随实体表生命周期）
+        玩家组件* 玩家 = nullptr;
         //输入模块
         std::unique_ptr<游戏模块> 模块_输入;
         //世界模块

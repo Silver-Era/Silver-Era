@@ -9,6 +9,7 @@
 #include "世界/区块管理器.h"
 #include "世界/区块网格生成.h"
 #include "实体/实体注册表.h"
+#include "实体/玩家.h"
 
 /*
 主程序
@@ -109,6 +110,14 @@ int main(int argc, char** argv)
     {
         const bool ok = Sliver_Era::实体自检运行();
         Sliver_Era::日志信息("实体自检：{}", ok ? "通过" : "失败");
+        return 退出(ok ? 0 : 1);
+    }
+
+    //玩家实体自检不进入渲染
+    if (config.玩家自检)
+    {
+        const bool ok = Sliver_Era::玩家自检运行();
+        Sliver_Era::日志信息("玩家自检：{}", ok ? "通过" : "失败");
         return 退出(ok ? 0 : 1);
     }
 

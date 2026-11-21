@@ -547,6 +547,14 @@ namespace Sliver_Era
             {
                 config.实体自检 = true;
             }
+            /*
+            玩家实体自检
+            纯数据校验，不初始化渲染器，直接从主程序返回。
+            */
+            else if (argument == "--player-test")
+            {
+                config.玩家自检 = true;
+            }
             //隐藏窗口
             else if (argument == "--hidden")
             {

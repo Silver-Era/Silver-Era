@@ -179,6 +179,18 @@ namespace Sliver_Era
             return false;
         }
 
+        //玩家实体
+        实体* player_entity = 玩家创建(实体表);
+        if (player_entity == nullptr)
+        {
+            engine::logger.error("框架：玩家实体创建失败");
+            shutdown();
+            return false;
+        }
+        玩家 = static_cast<玩家组件*>(player_entity->组件获取("玩家"));
+        engine::logger.info("框架：玩家实体 {}（脚底 y {:.2f}）",
+            player_entity->编号获取(), 玩家->状态获取().position[1]);
+
         //初始化完成即进入游戏中
         if (!state_set(应用状态::游戏中))
         {
@@ -516,7 +528,8 @@ namespace Sliver_Era
         世界区块.清空();
         //卸载全部区块网格
         世界网格.清空();
-        //清空实体
+        //清空实体（玩家组件指针先失效）
+        玩家 = nullptr;
         实体表.清空();
 
         //回收基线网格（释放缓存引用）
@@ -623,11 +636,19 @@ namespace Sliver_Era
             renderer.resource().mesh_draw(entry.second.first, chunk_transform, 区块颜色);
         }
 
-        //立方体变换（绕 Y 轴随固定更新推进旋转，便于确认更新与渲染解耦）
+        //立方体变换（以玩家脚底为基准，朝向取玩家偏航）
         float cube_transform[16] = {};
-        const float cube_position[3] = { 0.0f, 0.5f, 0.0f };
+        float cube_position[3] = { 0.0f, 0.5f, 0.0f };
+        float yaw = 0.0f;
+        if (玩家 != nullptr)
+        {
+            const 玩家状态& player_state = 玩家->状态获取();
+            cube_position[0] = player_state.position[0];
+            cube_position[1] = player_state.position[1] + 0.5f;
+            cube_position[2] = player_state.position[2];
+            yaw = player_state.yaw;
+        }
         const float cube_scale[3] = { 1.0f, 1.0f, 1.0f };
-        const float yaw = static_cast<float>(simulated_seconds) * 0.6f;
         transform_build(cube_transform, cube_position, yaw, cube_scale);
 
         //登记绘制项
