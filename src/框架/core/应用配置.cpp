@@ -539,6 +539,14 @@ namespace Sliver_Era
             {
                 config.网格自检 = true;
             }
+            /*
+            实体与组件自检
+            纯数据校验，不初始化渲染器，直接从主程序返回。
+            */
+            else if (argument == "--entity-test")
+            {
+                config.实体自检 = true;
+            }
             //隐藏窗口
             else if (argument == "--hidden")
             {

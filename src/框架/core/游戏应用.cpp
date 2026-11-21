@@ -411,6 +411,8 @@ namespace Sliver_Era
         ++update_count;
         //按注册顺序调度模块
         registry.update(dt);
+        //更新全部实体组件（编号升序）
+        实体表.更新(dt);
     }
 
     bool 游戏应用::modules_build(void)
@@ -514,6 +516,8 @@ namespace Sliver_Era
         世界区块.清空();
         //卸载全部区块网格
         世界网格.清空();
+        //清空实体
+        实体表.清空();
 
         //回收基线网格（释放缓存引用）
         if (cube_mesh != 0)
