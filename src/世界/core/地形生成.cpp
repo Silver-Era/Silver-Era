@@ -1,6 +1,7 @@
 #include "世界/地形生成.h"
 
 #include "世界/生物群系.h"
+#include "世界/洞穴生成.h"
 
 namespace Sliver_Era
 {
@@ -73,5 +74,8 @@ namespace Sliver_Era
                         chunk.方块设置(x, y, z, 方块类型::石);
                 }
             }
+
+        // 地形完成后雕刻洞穴
+        区块洞穴雕刻(chunk, seed);
     }
 }

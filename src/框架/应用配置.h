@@ -104,6 +104,8 @@ namespace Sliver_Era
         bool 闭环自检 = false;
         //生物群系自检
         bool 群系自检 = false;
+        //洞穴自检
+        bool 洞穴自检 = false;
 
         //相机位置（世界坐标）
         float 相机位置[3] = { 0.0f, 6.0f, 14.0f };
@@ -160,7 +162,7 @@ namespace Sliver_Era
           --debug-test、--settings-test、--overlay-test、--save-test、--savefile-test、--suite-test、
           --stream-test、--terrain-test、--time HOUR、--time-test、--perf-test、--inventory-test、
           --drop-test、--hotbar-test、--dropitem-test、--craft-test、--craftui-test、--mine-test、
-          --loop-test、--biome-test
+          --loop-test、--biome-test、--cave-test
     */
     bool 配置解析(应用配置& config, int argc, char** argv);
 }
