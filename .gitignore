@@ -1,0 +1,20 @@
+# 构建产物
+/out/
+/build/
+*.exe
+*.lib
+*.pdb
+*.ilk
+*.obj
+*.exp
+
+# IDE
+/.vs/
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+*.sln
+*.slnx
+
+# 日志
+*.log
