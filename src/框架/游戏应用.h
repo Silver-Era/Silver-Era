@@ -5,6 +5,7 @@
 
 #include "Engine/EngineRenderer/src/render/Renderer/渲染器.h"
 #include "世界/区块管理器.h"
+#include "世界/区块网格集.h"
 #include "应用配置.h"
 #include "模块注册表.h"
 #include "资源缓存.h"
@@ -50,8 +51,12 @@ namespace Sliver_Era
         void shutdown(void);
 
     private:
-        // 场景基线构建（地面与基准立方体）
+        // 场景基线构建（基准立方体）
         bool scene_build(void);
+        // 世界构建（体素地面、区块网格）
+        bool world_build(void);
+        // 世界方块查询（未加载返回空气）
+        方块类型 world_block_get(std::int32_t x, std::int32_t y, std::int32_t z) const;
         // 模块构建与注册
         bool modules_build(void);
         // 模块调度自检
@@ -69,8 +74,6 @@ namespace Sliver_Era
         应用配置 config{};
         //渲染器实例
         engine::Renderer renderer{};
-        //地面网格句柄
-        engine::Mesh_Handle ground_mesh = 0;
         //基准立方体网格句柄
         engine::Mesh_Handle cube_mesh = 0;
         //已推进帧数
@@ -87,6 +90,8 @@ namespace Sliver_Era
         资源缓存 缓存{};
         //世界区块管理器
         区块管理器 世界区块{};
+        //区块网格集
+        区块网格集 世界网格{};
         //输入模块
         std::unique_ptr<游戏模块> 模块_输入;
         //世界模块

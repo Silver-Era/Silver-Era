@@ -22,4 +22,10 @@ namespace Sliver_Era
             return "未知";
         }
     }
+
+    bool 方块类型是固体(方块类型 type)
+    {
+        // 空气与水不遮挡、不碰撞
+        return type != 方块类型::空气 && type != 方块类型::水;
+    }
 }

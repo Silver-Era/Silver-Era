@@ -14,10 +14,8 @@ namespace Sliver_Era
 {
     namespace
     {
-        //地面缩放（把单位细分网格铺成世界地面）
-        constexpr float 地面缩放[3] = { 60.0f, 1.0f, 60.0f };
-        //地面颜色（RGBA）
-        constexpr float 地面颜色[4] = { 0.33f, 0.46f, 0.24f, 1.0f };
+        //体素地面颜色（RGBA，暂用草色）
+        constexpr float 区块颜色[4] = { 0.30f, 0.60f, 0.25f, 1.0f };
         //基准立方体颜色（RGBA）
         constexpr float 立方体颜色[4] = { 0.85f, 0.56f, 0.30f, 1.0f };
         //固定更新步长（秒）
@@ -172,7 +170,14 @@ namespace Sliver_Era
             shutdown();
             return false;
         }
-        engine::logger.info("框架：世界区块 {} 个（半径 1）", 世界区块.区块数量());
+
+        //体素地面与区块网格
+        if (!world_build())
+        {
+            engine::logger.error("框架：世界构建失败");
+            shutdown();
+            return false;
+        }
 
         //初始化完成即进入游戏中
         if (!state_set(应用状态::游戏中))
@@ -507,13 +512,10 @@ namespace Sliver_Era
 
         //清空世界区块
         世界区块.清空();
+        //卸载全部区块网格
+        世界网格.清空();
 
         //回收基线网格（释放缓存引用）
-        if (ground_mesh != 0)
-        {
-            缓存.网格释放("@地面");
-            ground_mesh = 0;
-        }
         if (cube_mesh != 0)
         {
             缓存.网格释放("@立方体");
@@ -531,14 +533,6 @@ namespace Sliver_Era
 
     bool 游戏应用::scene_build(void)
     {
-        //地面：单位细分网格，靠变换铺成 60×60 世界
-        ground_mesh = 缓存.网格获取("@地面");
-        if (ground_mesh == 0)
-        {
-            engine::logger.error("框架：地面网格加载失败");
-            return false;
-        }
-
         //基准立方体：半边长 0.5（边长 1）
         cube_mesh = 缓存.网格获取("@立方体");
         if (cube_mesh == 0)
@@ -550,12 +544,80 @@ namespace Sliver_Era
         return true;
     }
 
+    bool 游戏应用::world_build(void)
+    {
+        //体素地面：已加载区块各铺一层草方块（y = 0）
+        for (const auto& entry : 世界区块.区块表获取())
+        {
+            区块数据* chunk = entry.second.get();
+            for (std::int32_t z = 0; z < 区块边长; ++z)
+                for (std::int32_t x = 0; x < 区块边长; ++x)
+                    chunk->方块设置(x, 0, z, 方块类型::草);
+        }
+
+        //绑定渲染器
+        if (!世界网格.初始化(&renderer))
+        {
+            engine::logger.error("框架：区块网格集初始化失败");
+            return false;
+        }
+
+        //逐区块生成网格（跨区块邻居通过世界查询补全）
+        const 方块查询 query = [this](std::int32_t x, std::int32_t y, std::int32_t z)
+        {
+            return world_block_get(x, y, z);
+        };
+        for (const auto& entry : 世界区块.区块表获取())
+        {
+            if (!世界网格.网格重建(*entry.second, query))
+            {
+                engine::logger.error("框架：区块网格生成失败 ({},{},{})",
+                    entry.first.x, entry.first.y, entry.first.z);
+                return false;
+            }
+        }
+
+        engine::logger.info("框架：世界区块 {} 个，可见网格 {} 个（半径 1）",
+            世界区块.区块数量(), 世界网格.网格数量());
+        return true;
+    }
+
+    方块类型 游戏应用::world_block_get(std::int32_t x, std::int32_t y, std::int32_t z) const
+    {
+        // 世界坐标 → 区块坐标（向下取整）
+        const std::int32_t chunk_x = x >= 0 ? x / 区块边长 : (x - 区块边长 + 1) / 区块边长;
+        const std::int32_t chunk_y = y >= 0 ? y / 区块边长 : (y - 区块边长 + 1) / 区块边长;
+        const std::int32_t chunk_z = z >= 0 ? z / 区块边长 : (z - 区块边长 + 1) / 区块边长;
+        // 区块坐标 → 局部坐标
+        const std::int32_t local_x = x - chunk_x * 区块边长;
+        const std::int32_t local_y = y - chunk_y * 区块边长;
+        const std::int32_t local_z = z - chunk_z * 区块边长;
+
+        // 查询区块；未加载视为空气
+        const 区块数据* chunk = 世界区块.区块获取(chunk_x, chunk_y, chunk_z);
+        if (chunk == nullptr)
+            return 方块类型::空气;
+        return chunk->方块获取(local_x, local_y, local_z);
+    }
+
     void 游戏应用::frame_draw(void)
     {
-        //地面变换（无旋转）
-        float ground_transform[16] = {};
-        const float ground_position[3] = { 0.0f, 0.0f, 0.0f };
-        transform_build(ground_transform, ground_position, 0.0f, 地面缩放);
+        //区块网格：按区块原点平移绘制
+        const float unit_scale[3] = { 1.0f, 1.0f, 1.0f };
+        for (const auto& entry : 世界网格.网格表获取())
+        {
+            //跳过无几何体的区块
+            if (entry.second.first == 0)
+                continue;
+
+            float chunk_transform[16] = {};
+            const float chunk_position[3] = {
+                static_cast<float>(entry.first.x * 区块边长),
+                static_cast<float>(entry.first.y * 区块边长),
+                static_cast<float>(entry.first.z * 区块边长) };
+            transform_build(chunk_transform, chunk_position, 0.0f, unit_scale);
+            renderer.resource().mesh_draw(entry.second.first, chunk_transform, 区块颜色);
+        }
 
         //立方体变换（绕 Y 轴随固定更新推进旋转，便于确认更新与渲染解耦）
         float cube_transform[16] = {};
@@ -565,7 +627,6 @@ namespace Sliver_Era
         transform_build(cube_transform, cube_position, yaw, cube_scale);
 
         //登记绘制项
-        renderer.resource().mesh_draw(ground_mesh, ground_transform, 地面颜色);
         renderer.resource().mesh_draw(cube_mesh, cube_transform, 立方体颜色);
     }
 
