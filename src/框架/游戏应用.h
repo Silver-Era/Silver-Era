@@ -106,6 +106,8 @@ namespace Sliver_Era
         应用配置 config{};
         //渲染器实例
         engine::Renderer renderer{};
+        //UI 字体句柄
+        std::uint64_t ui_font = 0;
         //基准立方体网格句柄
         engine::Mesh_Handle cube_mesh = 0;
         //已推进帧数

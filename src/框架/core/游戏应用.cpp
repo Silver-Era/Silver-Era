@@ -11,6 +11,7 @@
 #include "世界/方块交互.h"
 #include "世界/地形生成.h"
 #include "玩法/掉落规则.h"
+#include "框架/资产路径.h"
 #include "游戏模块.h"
 
 namespace Sliver_Era
@@ -171,6 +172,35 @@ namespace Sliver_Era
 
         //记录渲染层版本
         engine::logger.info("框架：渲染器版本 {}", engine::renderer_version());
+
+        //加载中文字体并绑定 UI（未绑定字体时所有文字不绘制）
+        const std::filesystem::path ui_font_path =
+            资产路径(std::filesystem::path(u8"fonts/UI_Font.ttf"));
+        //优先系统黑体（路径纯 ASCII，避免窄路径乱码），失败再用随包字体
+        if (!renderer.ui().font_load_file(ui_font,
+            "C:\\Windows\\Fonts\\simhei.ttf", 20))
+        {
+            //引擎字体接口使用窄路径，须传系统本地编码而非 UTF-8
+            const std::string ui_font_open = ui_font_path.string();
+            if (!renderer.ui().font_load_file(ui_font, ui_font_open, 20))
+            {
+                ui_font = 0;
+                engine::logger.warn("框架：UI 字体加载失败 {}", 路径文本(ui_font_path));
+            }
+        }
+        if (ui_font == 0)
+        {
+            engine::logger.warn("框架：UI 字体不可用，文字将不显示");
+        }
+        else if (renderer.ui().ui_context() == nullptr)
+        {
+            engine::logger.warn("框架：UI 上下文为空，文字暂不可用");
+        }
+        else
+        {
+            renderer.ui().ui_context()->font_set(ui_font);
+            engine::logger.info("框架：UI 字体已加载（句柄 {}）", ui_font);
+        }
 
         //接入游戏输入（渲染层事件桥 → 焦点 → 输入映射）
         if (!输入.初始化(&renderer))
@@ -375,7 +405,9 @@ namespace Sliver_Era
         //界面自检不进入渲染主循环
         if (config.界面自检)
         {
-            bool ok = 界面.可用() && 界面.控件数量() >= 8;
+            bool ok = 界面.可用() && 界面.控件数量() >= 8
+                && renderer.ui().ui_context() != nullptr
+                && renderer.ui().ui_context()->font_get() != 0;
             const bool menu_shown = 界面.菜单是否显示();
             界面.菜单显隐设置(!menu_shown);
             ok = ok && 界面.菜单是否显示() == !menu_shown;
@@ -612,6 +644,10 @@ namespace Sliver_Era
         engine::logger.info("世界性能：区块 {}，网格 {}，重建 {} 次，平均 {:.3f} ms，峰值 {:.3f} ms",
             世界区块.区块数量(), 世界网格.网格数量(), perf.采样次数,
             世界重建采样.平均耗时毫秒(), perf.峰值耗时毫秒);
+        //UI 字体诊断：跳过码点应保持 0
+        if (ui_font != 0)
+            engine::logger.info("框架：UI 字体跳过码点 {}",
+                renderer.ui().font_skipped_codepoints(ui_font));
         return 0;
     }
 
@@ -796,6 +832,7 @@ namespace Sliver_Era
         //主菜单设置请求
         if (界面.设置请求取走())
         {
+            engine::logger.info("界面：打开设置面板");
             界面.菜单显隐设置(false);
             设置面板.刷新();
             设置面板.显隐设置(true);
@@ -1001,6 +1038,13 @@ namespace Sliver_Era
 
         //清空合成界面句柄
         合成面板.关闭();
+
+        //卸载 UI 字体（须在渲染器关闭前）
+        if (ui_font != 0)
+        {
+            renderer.ui().font_unload(ui_font);
+            ui_font = 0;
+        }
 
         //关闭渲染器（窗口、设备与默认资源）
         renderer.shutdown();

@@ -1,6 +1,10 @@
 #include <cstdio>
 #include <filesystem>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 #include "框架/资产路径.h"
 #include "框架/游戏应用.h"
@@ -38,6 +42,12 @@
 */
 int main(int argc, char** argv)
 {
+#ifdef _WIN32
+    //控制台统一 UTF-8，避免中文日志乱码
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
+#endif
+
     //设置日志根目录（空串表示整个项目）
     engine::logger.root_set("");
 
