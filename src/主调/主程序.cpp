@@ -9,6 +9,7 @@
 #include "世界/区块管理器.h"
 #include "世界/区块网格生成.h"
 #include "世界/区块流式加载.h"
+#include "世界/地形生成.h"
 #include "实体/实体注册表.h"
 #include "实体/玩家.h"
 #include "相机/游戏相机.h"
@@ -191,6 +192,7 @@ int main(int argc, char** argv)
         report("体素", Sliver_Era::体素自检运行());
         report("区块管理器", Sliver_Era::区块管理器自检运行());
         report("区块流式", Sliver_Era::区块流式自检运行());
+        report("地形", Sliver_Era::地形自检运行());
         report("区块网格", Sliver_Era::区块网格自检运行());
         report("实体", Sliver_Era::实体自检运行());
         report("玩家", Sliver_Era::玩家自检运行());
@@ -209,6 +211,14 @@ int main(int argc, char** argv)
     {
         const bool ok = Sliver_Era::区块流式自检运行();
         Sliver_Era::日志信息("区块流式自检：{}", ok ? "通过" : "失败");
+        return 退出(ok ? 0 : 1);
+    }
+
+    //地形生成自检不进入渲染
+    if (config.地形自检)
+    {
+        const bool ok = Sliver_Era::地形自检运行();
+        Sliver_Era::日志信息("地形自检：{}", ok ? "通过" : "失败");
         return 退出(ok ? 0 : 1);
     }
 

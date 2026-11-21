@@ -40,9 +40,9 @@ namespace Sliver_Era
         state.position[2] += state.velocity[2] * dt;
 
         // 地面钳制
-        if (state.position[1] <= 玩家地面高度)
+        if (state.position[1] <= ground_height)
         {
-            state.position[1] = 玩家地面高度;
+            state.position[1] = ground_height;
             state.velocity[1] = 0.0f;
             state.on_ground = true;
         }
@@ -88,6 +88,11 @@ namespace Sliver_Era
         else if (pitch < -玩家俯仰上限)
             pitch = -玩家俯仰上限;
         state.pitch = pitch;
+    }
+
+    void 玩家组件::地面高度设置(float height)
+    {
+        ground_height = height;
     }
 
     实体* 玩家创建(实体注册表& registry)

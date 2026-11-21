@@ -77,6 +77,8 @@ namespace Sliver_Era
         void chunk_mesh_refresh(std::int32_t x, std::int32_t y, std::int32_t z);
         // 记录方块修改（同坐标覆盖）
         void 修改记录添加(std::int32_t x, std::int32_t y, std::int32_t z, 方块类型 type);
+        // 地形填充并应用存档修改
+        void 区块填充(区块数据& chunk);
         // 模块构建与注册
         bool modules_build(void);
         // 模块调度自检

@@ -663,6 +663,14 @@ namespace Sliver_Era
             {
                 config.流式自检 = true;
             }
+            /*
+            地形生成自检
+            纯数据校验，不初始化渲染器，直接从主程序返回。
+            */
+            else if (argument == "--terrain-test")
+            {
+                config.地形自检 = true;
+            }
             //隐藏窗口
             else if (argument == "--hidden")
             {

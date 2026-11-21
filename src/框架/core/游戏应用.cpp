@@ -9,6 +9,7 @@
 
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 #include "世界/方块交互.h"
+#include "世界/地形生成.h"
 #include "游戏模块.h"
 
 namespace Sliver_Era
@@ -260,13 +261,18 @@ namespace Sliver_Era
             return false;
         }
         玩家 = static_cast<玩家组件*>(player_entity->组件获取("玩家"));
-        engine::logger.info("框架：玩家实体 {}（脚底 y {:.2f}）",
-            player_entity->编号获取(), 玩家->状态获取().position[1]);
 
         //应用存档中的玩家状态
+        const std::int32_t spawn_top = 地形高度生成(存档.种子, 0, 0);
         玩家->位置设置(存档.玩家.position[0], 存档.玩家.position[1],
             存档.玩家.position[2]);
         玩家->朝向设置(存档.玩家.yaw, 存档.玩家.pitch);
+        //出生点不得埋入地形
+        if (玩家->状态获取().position[1] < static_cast<float>(spawn_top) + 1.0f)
+            玩家->位置设置(玩家->状态获取().position[0], static_cast<float>(spawn_top) + 1.0f,
+                玩家->状态获取().position[2]);
+        engine::logger.info("框架：玩家实体 {}（脚底 y {:.2f}）",
+            player_entity->编号获取(), 玩家->状态获取().position[1]);
 
         //相机初始状态（配置提供首帧基线）
         相机.状态获取().position[0] = config.相机位置[0];
@@ -580,6 +586,17 @@ namespace Sliver_Era
         输入.热重载更新(dt);
         输入.帧首();
         player_control(dt);
+        //按玩家所在列更新地面高度
+        if (玩家 != nullptr)
+        {
+            const 玩家状态& player_state = 玩家->状态获取();
+            const std::int32_t block_x = static_cast<std::int32_t>(
+                std::floor(player_state.position[0]));
+            const std::int32_t block_z = static_cast<std::int32_t>(
+                std::floor(player_state.position[2]));
+            玩家->地面高度设置(
+                static_cast<float>(地形高度生成(存档.种子, block_x, block_z)) + 1.0f);
+        }
         //更新全部实体组件（编号升序）
         实体表.更新(dt);
         //F5 按下沿切换相机模式
@@ -615,9 +632,12 @@ namespace Sliver_Era
                 for (const 区块坐标& key : changed)
                 {
                     区块数据* chunk = 世界区块.区块获取(key.x, key.y, key.z);
-                    // 已卸载则释放网格，否则重建
+                    // 新加载区块先填地形与存档修改，再重建网格；已卸载则释放网格
                     if (chunk != nullptr)
+                    {
+                        区块填充(*chunk);
                         世界网格.网格重建(*chunk, query);
+                    }
                     else
                         世界网格.网格释放(key);
                 }
@@ -845,31 +865,9 @@ namespace Sliver_Era
 
     bool 游戏应用::world_build(void)
     {
-        //体素地面：已加载区块各铺一层草方块（y = 0）
+        //体素地形：按种子生成高度图，再应用存档修改
         for (const auto& entry : 世界区块.区块表获取())
-        {
-            区块数据* chunk = entry.second.get();
-            for (std::int32_t z = 0; z < 区块边长; ++z)
-                for (std::int32_t x = 0; x < 区块边长; ++x)
-                    chunk->方块设置(x, 0, z, 方块类型::草);
-        }
-
-        //应用存档中的方块修改（仅已加载区块）
-        for (const auto& edit : 存档.修改记录)
-        {
-            const std::int32_t chunk_x = edit.x >= 0 ? edit.x / 区块边长
-                : (edit.x - 区块边长 + 1) / 区块边长;
-            const std::int32_t chunk_y = edit.y >= 0 ? edit.y / 区块边长
-                : (edit.y - 区块边长 + 1) / 区块边长;
-            const std::int32_t chunk_z = edit.z >= 0 ? edit.z / 区块边长
-                : (edit.z - 区块边长 + 1) / 区块边长;
-            区块数据* chunk = 世界区块.区块获取(chunk_x, chunk_y, chunk_z);
-            // 未加载区块跳过
-            if (chunk == nullptr)
-                continue;
-            chunk->方块设置(edit.x - chunk_x * 区块边长,
-                edit.y - chunk_y * 区块边长, edit.z - chunk_z * 区块边长, edit.方块);
-        }
+            区块填充(*entry.second.get());
 
         //绑定渲染器
         if (!世界网格.初始化(&renderer))
@@ -1125,6 +1123,32 @@ namespace Sliver_Era
                 engine::logger.info("设置：已保存，重启后生效");
             if (state_get() == 应用状态::暂停)
                 提示.暂停显示();
+        }
+    }
+
+    void 游戏应用::区块填充(区块数据& chunk)
+    {
+        // 地形高度图
+        区块地形生成(chunk, 存档.种子);
+
+        // 应用属于该区块的存档修改
+        const std::int32_t chunk_x = chunk.坐标X();
+        const std::int32_t chunk_y = chunk.坐标Y();
+        const std::int32_t chunk_z = chunk.坐标Z();
+        for (const auto& edit : 存档.修改记录)
+        {
+            // 世界坐标 → 区块坐标
+            const std::int32_t edit_chunk_x = edit.x >= 0 ? edit.x / 区块边长
+                : (edit.x - 区块边长 + 1) / 区块边长;
+            const std::int32_t edit_chunk_y = edit.y >= 0 ? edit.y / 区块边长
+                : (edit.y - 区块边长 + 1) / 区块边长;
+            const std::int32_t edit_chunk_z = edit.z >= 0 ? edit.z / 区块边长
+                : (edit.z - 区块边长 + 1) / 区块边长;
+            if (edit_chunk_x != chunk_x || edit_chunk_y != chunk_y
+                || edit_chunk_z != chunk_z)
+                continue;
+            chunk.方块设置(edit.x - chunk_x * 区块边长,
+                edit.y - chunk_y * 区块边长, edit.z - chunk_z * 区块边长, edit.方块);
         }
     }
 

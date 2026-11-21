@@ -55,10 +55,14 @@ namespace Sliver_Era
         void 位置设置(float x, float y, float z);
         // 朝向设置（偏航归一，俯仰钳制）
         void 朝向设置(float yaw, float pitch);
+        // 地面高度设置（脚底最低 y）
+        void 地面高度设置(float height);
 
     private:
         // 玩家状态
         玩家状态 state{};
+        // 当前地面高度
+        float ground_height = 玩家地面高度;
     };
 
     // 创建玩家实体（失败返回空）
