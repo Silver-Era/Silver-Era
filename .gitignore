@@ -8,6 +8,9 @@
 *.obj
 *.exp
 
+# external/ 下的第三方导入库需要入库
+!external/**/*.lib
+
 # IDE
 /.vs/
 *.vcxproj

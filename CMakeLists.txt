@@ -7,6 +7,13 @@
 #   EngineFoundation → EngineSystem → EngineRenderer → 本作
 #   本作只链接「已经构建好的」引擎静态库，不拉入任何下层源码。
 #
+# 外部库布局（与 src/ 平级，统一放在 external/）：
+#   external/Json、external/bullet3、external/Lua、external/Sol2、
+#   external/SDL3、external/VulkanMemoryAllocator、external/vulkan
+#   第三方头与导入库均为项目内副本，构建脚本只写相对路径。
+#   Engine 三层属于第一方层（两份配置合计约 1 GB），不重复拷贝进 external，
+#   而是按 Engine/版本缓存 的锁定版本接入；external/ 只收第三方库。
+#
 # 版本锁定（本作自有，不随 Engine/版本锁.cmake 漂移）：
 #   cmake/引擎版本锁.cmake 固定六条版本哈希（三层 × Debug/Release），
 #   构建期直接解析到 Engine/版本缓存/<层>/x64-<配置>/<哈希>/ 的冻结副本。
@@ -223,7 +230,7 @@ foreach(_byjy_cfg IN ITEMS Debug Release)
                 "  请先构建引擎对应配置的版本缓存。")
         endif()
         byjy_jiaoyan_xiacengtou("Sliver-Era(${_byjy_cfg})" "${_byjy_snap}" "${_byjy_layer}"
-            "${PROJECT_ROOT_DIR}/source")
+            "${PROJECT_ROOT_DIR}/src")
     endforeach()
 endforeach()
 
@@ -233,6 +240,22 @@ set(BYJY_APP_INC
     "${BYJY_SYSTEM_SNAPSHOT}"
     "${BYJY_RENDERER_SNAPSHOT}"
     "${BYJY_PROJECT_ROOT}"
+)
+
+# 第三方库包含根与导入库（项目内副本，与 src/ 平级的 external/）
+set(SLIVER_ERA_EXTERNAL_ROOT "${PROJECT_ROOT_DIR}/external")
+set(SLIVER_ERA_EXTERNAL_INC
+    "${SLIVER_ERA_EXTERNAL_ROOT}/Json"
+    "${SLIVER_ERA_EXTERNAL_ROOT}/bullet3/src"
+    "${SLIVER_ERA_EXTERNAL_ROOT}/Lua"
+    "${SLIVER_ERA_EXTERNAL_ROOT}/Sol2/include"
+    "${SLIVER_ERA_EXTERNAL_ROOT}/SDL3/include"
+    "${SLIVER_ERA_EXTERNAL_ROOT}/SDL3/include/build_config"
+    "${SLIVER_ERA_EXTERNAL_ROOT}/VulkanMemoryAllocator/include"
+    "${SLIVER_ERA_EXTERNAL_ROOT}/vulkan"
+)
+set(SLIVER_ERA_EXTERNAL_LINK
+    "${SLIVER_ERA_EXTERNAL_ROOT}/vulkan/vulkan-1.lib"
 )
 
 # =============================================================================
@@ -253,16 +276,19 @@ set(BYJY_RENDERER_SHADERS
 # 6. 本作可执行文件
 # =============================================================================
 file(GLOB_RECURSE SLIVER_ERA_SOURCES CONFIGURE_DEPENDS
-    "${PROJECT_ROOT_DIR}/source/*.cpp"
-    "${PROJECT_ROOT_DIR}/source/*.c"
+    "${PROJECT_ROOT_DIR}/src/*.cpp"
+    "${PROJECT_ROOT_DIR}/src/*.c"
 )
 if(NOT SLIVER_ERA_SOURCES)
-    message(FATAL_ERROR "source/ 下没有源文件")
+    message(FATAL_ERROR "src/ 下没有源文件")
 endif()
 
 add_executable(sliver_era ${SLIVER_ERA_SOURCES})
-target_include_directories(sliver_era PRIVATE ${BYJY_APP_INC})
-target_link_libraries(sliver_era PRIVATE EngineFoundation EngineSystem EngineRenderer)
+target_include_directories(sliver_era PRIVATE ${BYJY_APP_INC} ${SLIVER_ERA_EXTERNAL_INC})
+target_link_libraries(sliver_era PRIVATE
+    EngineFoundation EngineSystem EngineRenderer
+    ${SLIVER_ERA_EXTERNAL_LINK}
+)
 
 if(MSVC)
     # /utf-8：源码与执行字符集统一 UTF-8（工程文件名、标识符、文案均含中文）
