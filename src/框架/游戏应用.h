@@ -23,6 +23,7 @@
 #include "玩法/物品栏.h"
 #include "玩法/掉落物.h"
 #include "玩法/合成配方.h"
+#include "玩法/采集规则.h"
 #include "应用配置.h"
 #include "模块注册表.h"
 #include "资源缓存.h"
@@ -76,8 +77,8 @@ namespace Sliver_Era
         方块类型 world_block_get(std::int32_t x, std::int32_t y, std::int32_t z) const;
         // 玩家输入驱动（移动、视角与跳跃）
         void player_control(float dt);
-        // 方块交互（射线拾取、破坏与放置）
-        void interaction_process(void);
+        // 方块交互（射线拾取、采集、破坏与放置）
+        void interaction_process(float dt);
         // 覆盖层请求处理（暂停 / 错误）
         void overlay_process(void);
         // 重建指定世界坐标所在区块及边界相邻区块网格
@@ -169,6 +170,14 @@ namespace Sliver_Era
         世界掉落物 掉落物{};
         //合成配方表
         配方表 配方数据{};
+        //当前工具
+        工具类型 当前工具 = 工具类型::徒手;
+        //当前采集目标
+        std::int32_t 采集目标[3] = { 0, 0, 0 };
+        //采集目标是否有效
+        bool 采集目标有效 = false;
+        //采集进度（秒）
+        float 采集进度 = 0.0f;
         //存档数据
         存档数据 存档{};
         //鼠标左键 / 右键上一帧按住状态（边沿检测）

@@ -16,6 +16,7 @@
 #include "玩法/掉落规则.h"
 #include "玩法/掉落物.h"
 #include "玩法/合成配方.h"
+#include "玩法/采集规则.h"
 #include "实体/实体注册表.h"
 #include "实体/玩家.h"
 #include "相机/游戏相机.h"
@@ -205,6 +206,7 @@ int main(int argc, char** argv)
         report("掉落规则", Sliver_Era::掉落规则自检运行());
         report("掉落物", Sliver_Era::掉落物自检运行());
         report("合成配方", Sliver_Era::合成自检运行());
+        report("采集规则", Sliver_Era::采集规则自检运行());
         report("区块网格", Sliver_Era::区块网格自检运行());
         report("实体", Sliver_Era::实体自检运行());
         report("玩家", Sliver_Era::玩家自检运行());
@@ -279,6 +281,14 @@ int main(int argc, char** argv)
     {
         const bool ok = Sliver_Era::合成自检运行();
         Sliver_Era::日志信息("合成配方自检：{}", ok ? "通过" : "失败");
+        return 退出(ok ? 0 : 1);
+    }
+
+    //采集规则自检不进入渲染
+    if (config.采集自检)
+    {
+        const bool ok = Sliver_Era::采集规则自检运行();
+        Sliver_Era::日志信息("采集规则自检：{}", ok ? "通过" : "失败");
         return 退出(ok ? 0 : 1);
     }
 

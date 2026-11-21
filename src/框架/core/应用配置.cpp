@@ -771,6 +771,14 @@ namespace Sliver_Era
                 config.合成界面自检 = true;
             }
             /*
+            采集规则自检
+            纯数据校验，不初始化渲染器，直接从主程序返回。
+            */
+            else if (argument == "--mine-test")
+            {
+                config.采集自检 = true;
+            }
+            /*
             世界起始时刻
             以小时为单位覆盖配置，范围 0..24。
             */

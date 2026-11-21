@@ -782,7 +782,7 @@ namespace Sliver_Era
         }
 
         //方块交互
-        interaction_process();
+        interaction_process(dt);
 
         //平滑帧率
         if (dt > 0.0f)
@@ -1103,7 +1103,7 @@ namespace Sliver_Era
             玩家->速度设置(state.velocity[0], 5.0f, state.velocity[2]);
     }
 
-    void 游戏应用::interaction_process(void)
+    void 游戏应用::interaction_process(float dt)
     {
         //输入或玩家不可用则不处理
         if (!输入.可用() || 玩家 == nullptr)
@@ -1112,13 +1112,9 @@ namespace Sliver_Era
         //鼠标按键状态与按下沿
         const bool left = 输入.键按住(engine::INPUT_KEY_MOUSE_LEFT);
         const bool right = 输入.键按住(engine::INPUT_KEY_MOUSE_RIGHT);
-        const bool left_edge = left && !mouse_left_held;
         const bool right_edge = right && !mouse_right_held;
         mouse_left_held = left;
         mouse_right_held = right;
-        // 无双键按下沿则跳过
-        if (!left_edge && !right_edge)
-            return;
 
         // 射线起点为相机眼点，方向为注视 - 眼点
         const 相机状态& camera_state = 相机.状态获取();
@@ -1131,37 +1127,64 @@ namespace Sliver_Era
             return world_block_get(x, y, z);
         };
         const 射线命中 hit = 方块射线检测(camera_state.position, direction, 6.0f, query);
-        // 未命中方块
-        if (!hit.命中)
-            return;
 
-        // 左键破坏，右键放置草方块
-        bool changed = false;
-        if (left_edge)
+        // 左键按住采集：达到耗时才破坏
+        if (left && hit.命中)
         {
-            // 记录破坏前的方块类型用于掉落
-            const 方块类型 broken = world_block_get(hit.x, hit.y, hit.z);
-            changed = 命中破坏(世界区块, hit);
-            if (changed)
+            // 目标变化或首次采集，重置进度
+            if (!采集目标有效 || 采集目标[0] != hit.x
+                || 采集目标[1] != hit.y || 采集目标[2] != hit.z)
             {
-                修改记录添加(hit.x, hit.y, hit.z, 方块类型::空气);
-                // 按掉落表生成世界掉落物（方块中心）
-                const 掉落表 drops = 方块掉落获取(broken);
-                const float drop_x = static_cast<float>(hit.x) + 0.5f;
-                const float drop_y = static_cast<float>(hit.y) + 0.5f;
-                const float drop_z = static_cast<float>(hit.z) + 0.5f;
-                for (std::int32_t index = 0; index < drops.数量; ++index)
+                采集目标[0] = hit.x;
+                采集目标[1] = hit.y;
+                采集目标[2] = hit.z;
+                采集目标有效 = true;
+                采集进度 = 0.0f;
+            }
+
+            // 目标方块与所需耗时
+            const 方块类型 target_block = world_block_get(hit.x, hit.y, hit.z);
+            const float required = 采集耗时(target_block, 当前工具);
+            // 可采集目标才累积进度
+            if (required > 0.0f)
+            {
+                采集进度 += dt;
+                if (采集进度 >= required)
                 {
-                    const 掉落项& drop = drops.项[index];
-                    if (掉落物.生成(drop_x, drop_y, drop_z, drop.物品, drop.数量))
-                        engine::logger.info("玩法：掉落 {}", 物品类型名称(drop.物品));
-                    else
-                        engine::logger.warn("玩法：掉落物容量已满，丢弃 {}",
-                            物品类型名称(drop.物品));
+                    // 达到耗时，执行破坏
+                    if (命中破坏(世界区块, hit))
+                    {
+                        修改记录添加(hit.x, hit.y, hit.z, 方块类型::空气);
+                        // 按掉落表生成世界掉落物（方块中心）
+                        const 掉落表 drops = 方块掉落获取(target_block);
+                        const float drop_x = static_cast<float>(hit.x) + 0.5f;
+                        const float drop_y = static_cast<float>(hit.y) + 0.5f;
+                        const float drop_z = static_cast<float>(hit.z) + 0.5f;
+                        for (std::int32_t index = 0; index < drops.数量; ++index)
+                        {
+                            const 掉落项& drop = drops.项[index];
+                            if (掉落物.生成(drop_x, drop_y, drop_z, drop.物品, drop.数量))
+                                engine::logger.info("玩法：掉落 {}", 物品类型名称(drop.物品));
+                            else
+                                engine::logger.warn("玩法：掉落物容量已满，丢弃 {}",
+                                    物品类型名称(drop.物品));
+                        }
+                        chunk_mesh_refresh(hit.x, hit.y, hit.z);
+                    }
+                    采集进度 = 0.0f;
+                    采集目标有效 = false;
                 }
             }
         }
-        else if (right_edge)
+        else
+        {
+            // 松键或未命中，重置采集
+            采集进度 = 0.0f;
+            采集目标有效 = false;
+        }
+
+        // 右键放置选中方块
+        if (right_edge && hit.命中)
         {
             // 读取选中格；空手不放置
             const 物品格 selected = 背包.选中格子获取();
@@ -1172,7 +1195,6 @@ namespace Sliver_Era
                 if (place_type != 方块类型::空气 && place_type != 方块类型::水
                     && 命中放置(世界区块, hit, place_type))
                 {
-                    changed = true;
                     // 记录放置并扣减一个物品
                     const std::int32_t place_x = hit.x + hit.法向[0];
                     const std::int32_t place_y = hit.y + hit.法向[1];
@@ -1181,13 +1203,10 @@ namespace Sliver_Era
                     背包.移除(selected.物品, 1);
                     engine::logger.info("玩法：放置 {}（剩余 {}）",
                         方块类型名称(place_type), 背包.数量获取(selected.物品));
+                    chunk_mesh_refresh(hit.x, hit.y, hit.z);
                 }
             }
         }
-
-        // 修改后重建受影响网格
-        if (changed)
-            chunk_mesh_refresh(hit.x, hit.y, hit.z);
     }
 
     void 游戏应用::chunk_mesh_refresh(std::int32_t x, std::int32_t y, std::int32_t z)
