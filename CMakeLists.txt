@@ -240,7 +240,11 @@ if(NOT SLIVER_ERA_SOURCES)
 endif()
 
 add_executable(sliver_era ${SLIVER_ERA_SOURCES})
-target_include_directories(sliver_era PRIVATE ${BYJY_APP_INC})
+target_include_directories(sliver_era PRIVATE
+    ${BYJY_APP_INC}
+    "${PROJECT_ROOT_DIR}/src"
+    "${PROJECT_ROOT_DIR}/src/框架"
+)
 target_link_libraries(sliver_era PRIVATE EngineFoundation EngineSystem EngineRenderer)
 
 if(MSVC)

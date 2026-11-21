@@ -1,21 +1,40 @@
-// 引擎日志系统（全局实例 engine::logger）
+#include <cstdio>
+
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
-// 渲染核心公共头（零 Vulkan / SDL 类型）
-#include "Engine/EngineRenderer/src/render/Renderer/渲染器.h"
+#include "框架/游戏应用.h"
 
 /*
 主程序
-当前阶段仅验证三件事：
-<1>引擎三层头快照可被本作按 Engine/... 全路径引用；
-<2>EngineFoundation / EngineSystem / EngineRenderer 静态库可正确链接；
-<3>版次锚点与版本锁一致（不一致会在链接期报 LNK2019）。
+<1>解析命令行配置（窗口尺寸、最大帧数、隐藏窗口、自检）
+<2>构造游戏应用并执行初始化、主循环与关闭
+<3>返回进程退出码
 */
-int main()
+int main(int argc, char** argv)
 {
-    // 设置日志根目录（空串表示整个项目）
+    //设置日志根目录（空串表示整个项目）
     engine::logger.root_set("");
-    // 输出启动信息，验证引擎基础库链接
-    engine::logger.info("Sliver-Era：引擎基座就绪");
-    // 返回正常退出码
-    return 0;
+
+    //解析命令行
+    Sliver_Era::应用配置 config{};
+    if (!Sliver_Era::配置解析(config, argc, argv))
+    {
+        engine::logger.error("框架：命令行参数非法");
+        return 2;
+    }
+
+    //构造游戏应用
+    Sliver_Era::游戏应用 app;
+    //初始化
+    if (!app.init(config))
+    {
+        app.shutdown();
+        return 1;
+    }
+
+    //运行主循环
+    const int exit_code = app.run();
+
+    //关闭
+    app.shutdown();
+    return exit_code;
 }
