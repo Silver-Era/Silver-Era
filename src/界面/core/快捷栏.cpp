@@ -129,7 +129,7 @@ namespace Sliver_Era
                 ? std::string()
                 : std::format("{}{}", 物品类型短名(slot.物品), slot.数量);
             if (数量标签[index] != 0)
-                ui->label_set(数量标签[index], text);
+                ui->text_set(数量标签[index], text);
             // 选中格高亮
             if (格子面板[index] != 0)
                 ui->color_set(格子面板[index],

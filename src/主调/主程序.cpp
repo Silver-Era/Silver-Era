@@ -46,6 +46,8 @@ int main(int argc, char** argv)
     //控制台统一 UTF-8，避免中文日志乱码
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
+    //声明进程 DPI 感知，避免客户区尺寸与绘制区尺寸不一致导致界面偏移
+    SetProcessDPIAware();
 #endif
 
     //设置日志根目录（空串表示整个项目）

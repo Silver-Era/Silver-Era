@@ -197,7 +197,8 @@ namespace Sliver_Era
         // 无配方
         if (count <= 0)
         {
-            ui->label_set(摘要标签, "配方：—");
+            //标签控件绘制 text 字段，更新文本须用 text_set
+            ui->text_set(摘要标签, "配方：—");
             return;
         }
 
@@ -214,7 +215,7 @@ namespace Sliver_Era
         text += std::format(" → {}×{}", 物品类型短名(recipe.产物), recipe.产物数量);
         if (count > 1)
             text += std::format("（共 {} 条）", count);
-        ui->label_set(摘要标签, text);
+        ui->text_set(摘要标签, text);
     }
 
     void 合成界面::关闭点击(engine::Ui_Handle, void* user)

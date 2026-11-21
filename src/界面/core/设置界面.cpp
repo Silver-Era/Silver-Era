@@ -148,7 +148,8 @@ namespace Sliver_Era
         ui->checked_set(垂直同步框, settings.垂直同步);
         // 视距
         ui->value_set(视距滑动, (static_cast<float>(settings.视距) - 1.0f) / 7.0f);
-        ui->label_set(视距标签, std::format("视距：{} 区块", settings.视距));
+        //视距标签为纯文本标签，更新文本须用 text_set
+        ui->text_set(视距标签, std::format("视距：{} 区块", settings.视距));
         // 分辨率
         ui->label_set(分辨率按钮, std::format("分辨率：{}×{}",
             settings.分辨率宽度, settings.分辨率高度));

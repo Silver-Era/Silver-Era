@@ -126,8 +126,9 @@ namespace Sliver_Era
         if (ui == nullptr)
             return;
         current = 模式::加载;
-        ui->label_set(标题, "加载中");
-        ui->label_set(文本, text);
+        //标签控件绘制 text 字段，更新文本须用 text_set
+        ui->text_set(标题, "加载中");
+        ui->text_set(文本, text);
         ui->visible_set(面板, true);
         ui->visible_set(标题, true);
         ui->visible_set(文本, true);
@@ -143,8 +144,9 @@ namespace Sliver_Era
         if (ui == nullptr)
             return;
         current = 模式::暂停;
-        ui->label_set(标题, "已暂停");
-        ui->label_set(文本, "");
+        //标签控件绘制 text 字段，更新文本须用 text_set
+        ui->text_set(标题, "已暂停");
+        ui->text_set(文本, "");
         ui->visible_set(面板, true);
         ui->visible_set(标题, true);
         ui->visible_set(文本, false);
@@ -160,8 +162,9 @@ namespace Sliver_Era
         if (ui == nullptr)
             return;
         current = 模式::错误;
-        ui->label_set(标题, "错误");
-        ui->label_set(文本, text);
+        //标签控件绘制 text 字段，更新文本须用 text_set
+        ui->text_set(标题, "错误");
+        ui->text_set(文本, text);
         ui->visible_set(面板, true);
         ui->visible_set(标题, true);
         ui->visible_set(文本, true);

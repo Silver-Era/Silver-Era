@@ -7,9 +7,14 @@
 #include <thread>
 #include <vector>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 #include "世界/方块交互.h"
 #include "世界/地形生成.h"
+#include "世界/生物群系.h"
 #include "玩法/掉落规则.h"
 #include "框架/资产路径.h"
 #include "游戏模块.h"
@@ -18,12 +23,32 @@ namespace Sliver_Era
 {
     namespace
     {
-        //体素地面颜色（RGBA，暂用草色）
-        constexpr float 区块颜色[4] = { 0.30f, 0.60f, 0.25f, 1.0f };
-        //基准立方体颜色（RGBA）
-        constexpr float 立方体颜色[4] = { 0.85f, 0.56f, 0.30f, 1.0f };
+        //玩家身体颜色（RGBA）
+        constexpr float 玩家身体颜色[4] = { 0.20f, 0.42f, 0.70f, 1.0f };
+        //玩家头部颜色（RGBA）
+        constexpr float 玩家头部颜色[4] = { 0.92f, 0.76f, 0.62f, 1.0f };
         //掉落物颜色（RGBA）
         constexpr float 掉落物颜色[4] = { 0.95f, 0.78f, 0.25f, 1.0f };
+
+        //按群系取区块主色
+        void 群系颜色获取(群系类型 biome, float out[4])
+        {
+            switch (biome)
+            {
+            case 群系类型::沙漠:
+                out[0] = 0.78f; out[1] = 0.70f; out[2] = 0.42f; out[3] = 1.0f;
+                break;
+            case 群系类型::雪原:
+                out[0] = 0.82f; out[1] = 0.86f; out[2] = 0.90f; out[3] = 1.0f;
+                break;
+            case 群系类型::森林:
+                out[0] = 0.18f; out[1] = 0.46f; out[2] = 0.18f; out[3] = 1.0f;
+                break;
+            case 群系类型::平原:
+                out[0] = 0.32f; out[1] = 0.62f; out[2] = 0.26f; out[3] = 1.0f;
+                break;
+            }
+        }
         //固定更新步长（秒）
         constexpr float 固定步长 = 1.0f / 60.0f;
         //单帧最大追赶步数（防止死亡螺旋）
@@ -127,6 +152,16 @@ namespace Sliver_Era
             背包.格子设置(static_cast<std::int32_t>(index),
                 存档.物品栏[index].物品, 存档.物品栏[index].数量);
 
+        //空背包给予初始物资，保证快捷栏与放置可直接验证
+        if (背包.已用格数() == 0)
+        {
+            背包.添加(物品类型::草, 32);
+            背包.添加(物品类型::土, 32);
+            背包.添加(物品类型::石, 16);
+            背包.添加(物品类型::沙, 16);
+            engine::logger.info("玩法：初始物资已发放");
+        }
+
         //用户设置（saves/设置.json）覆盖启动配置
         设置 = 设置默认获取(config);
         if (设置加载(设置文件路径(), 设置))
@@ -140,6 +175,29 @@ namespace Sliver_Era
 
         //记录最终启动配置
         this->config = config;
+
+#ifdef _WIN32
+        //窗口不得超出桌面，否则菜单按钮会落在屏幕外
+        const int screen_width = GetSystemMetrics(SM_CXSCREEN);
+        const int screen_height = GetSystemMetrics(SM_CYSCREEN);
+        const int margin = 80;
+        if (screen_width > margin && screen_height > margin
+            && (static_cast<int>(config.窗口宽度) > screen_width - margin
+                || static_cast<int>(config.窗口高度) > screen_height - margin))
+        {
+            const float scale_x = static_cast<float>(screen_width - margin)
+                / static_cast<float>(config.窗口宽度);
+            const float scale_y = static_cast<float>(screen_height - margin)
+                / static_cast<float>(config.窗口高度);
+            const float scale = scale_x < scale_y ? scale_x : scale_y;
+            config.窗口宽度 = static_cast<std::uint32_t>(
+                static_cast<float>(config.窗口宽度) * scale);
+            config.窗口高度 = static_cast<std::uint32_t>(
+                static_cast<float>(config.窗口高度) * scale);
+            engine::logger.info("框架：窗口已适配桌面 {}×{} → {}×{}",
+                screen_width, screen_height, config.窗口宽度, config.窗口高度);
+        }
+#endif
 
         //渲染器配置
         engine::Renderer_Config renderer_config{};
@@ -172,6 +230,19 @@ namespace Sliver_Era
 
         //记录渲染层版本
         engine::logger.info("框架：渲染器版本 {}", engine::renderer_version());
+
+        //界面对齐实际绘制区（高 DPI 下窗口逻辑尺寸与像素尺寸可能不一致）
+        const std::uint32_t extent_width = renderer.device().extent_width();
+        const std::uint32_t extent_height = renderer.device().extent_height();
+        if (extent_width > 0 && extent_height > 0)
+        {
+            if (extent_width != config.窗口宽度 || extent_height != config.窗口高度)
+                engine::logger.info("框架：绘制区 {}×{}，按实际尺寸布局界面",
+                    extent_width, extent_height);
+            config.窗口宽度 = extent_width;
+            config.窗口高度 = extent_height;
+            this->config = config;
+        }
 
         //加载中文字体并绑定 UI（未绑定字体时所有文字不绘制）
         const std::filesystem::path ui_font_path =
@@ -209,6 +280,12 @@ namespace Sliver_Era
             shutdown();
             return false;
         }
+
+        //初始化鼠标捕获（视角旋转不依赖引擎相对鼠标模式）
+        if (!鼠标.初始化(config.窗口标题.c_str()))
+            engine::logger.warn("框架：鼠标捕获初始化失败，视角将使用引擎指针增量");
+        else
+            engine::logger.info("框架：鼠标捕获已就绪");
 
         //建立界面（准星、信息标签与主菜单）
         if (!界面.初始化(renderer.ui().ui_context(),
@@ -338,14 +415,17 @@ namespace Sliver_Era
         玩家 = static_cast<玩家组件*>(player_entity->组件获取("玩家"));
 
         //应用存档中的玩家状态
-        const std::int32_t spawn_top = 地形高度生成(存档.种子, 0, 0);
         玩家->位置设置(存档.玩家.position[0], 存档.玩家.position[1],
             存档.玩家.position[2]);
         玩家->朝向设置(存档.玩家.yaw, 存档.玩家.pitch);
-        //出生点不得埋入地形
-        if (玩家->状态获取().position[1] < static_cast<float>(spawn_top) + 1.0f)
-            玩家->位置设置(玩家->状态获取().position[0], static_cast<float>(spawn_top) + 1.0f,
-                玩家->状态获取().position[2]);
+        //出生点不得埋入地形：按玩家实际所在列取地表高度
+        const 玩家状态& spawn_state = 玩家->状态获取();
+        const std::int32_t spawn_x = static_cast<std::int32_t>(std::floor(spawn_state.position[0]));
+        const std::int32_t spawn_z = static_cast<std::int32_t>(std::floor(spawn_state.position[2]));
+        const std::int32_t spawn_top = 地形高度生成(存档.种子, spawn_x, spawn_z);
+        if (spawn_state.position[1] < static_cast<float>(spawn_top) + 1.0f)
+            玩家->位置设置(spawn_state.position[0], static_cast<float>(spawn_top) + 1.0f,
+                spawn_state.position[2]);
         engine::logger.info("框架：玩家实体 {}（脚底 y {:.2f}）",
             player_entity->编号获取(), 玩家->状态获取().position[1]);
 
@@ -752,6 +832,14 @@ namespace Sliver_Era
                 世界钟.天气名称获取(), 世界钟.时刻获取());
         }
         f6_held = f6;
+        //主菜单下按回车直接开始（鼠标点击之外的备用入口）
+        const bool enter = 输入.键按住(engine::INPUT_KEY_ENTER);
+        if (enter && !enter_held && 界面.菜单是否显示())
+        {
+            界面.菜单显隐设置(false);
+            engine::logger.info("界面：回车开始游戏");
+        }
+        enter_held = enter;
         //C 按下沿切换合成界面
         const bool c = 输入.键按住(engine::INPUT_KEY_C);
         if (c && !c_held)
@@ -763,6 +851,7 @@ namespace Sliver_Era
         }
         c_held = c;
         //滚轮循环切换快捷栏选中格
+        const std::int32_t selected_before = 背包.选中获取();
         if (输入.键按住(engine::INPUT_KEY_WHEEL_UP))
             背包.选中循环(-1);
         if (输入.键按住(engine::INPUT_KEY_WHEEL_DOWN))
@@ -779,6 +868,13 @@ namespace Sliver_Era
                 背包.选中设置(index);
                 break;
             }
+        }
+        //选中变化时给出日志反馈
+        if (背包.选中获取() != selected_before)
+        {
+            const 物品格 selected = 背包.选中格子获取();
+            engine::logger.info("玩法：快捷栏选中 {} 号格（{}）", 背包.选中获取() + 1,
+                selected.数量 > 0 ? 物品类型名称(selected.物品) : "空");
         }
         //相机跟随玩家
         if (玩家 != nullptr)
@@ -1039,6 +1135,9 @@ namespace Sliver_Era
         //清空合成界面句柄
         合成面板.关闭();
 
+        //释放鼠标捕获
+        鼠标.关闭();
+
         //卸载 UI 字体（须在渲染器关闭前）
         if (ui_font != 0)
         {
@@ -1126,11 +1225,27 @@ namespace Sliver_Era
 
         玩家状态& state = 玩家->状态获取();
 
-        //鼠标视角（位移型轴）
-        const float mouse_x = 输入.轴值("鼠标X");
-        const float mouse_y = 输入.轴值("鼠标Y");
-        if (mouse_x != 0.0f || mouse_y != 0.0f)
-            玩家->朝向设置(state.yaw - mouse_x, state.pitch - mouse_y);
+        //鼠标视角：优先使用 Win32 捕获增量，回退引擎轴值
+        float look_x = 0.0f;
+        float look_y = 0.0f;
+        bool captured = false;
+        if (鼠标.捕获中())
+            captured = 鼠标.增量获取(look_x, look_y);
+        if (captured)
+        {
+            //像素增量转弧度
+            const float sensitivity = 0.0025f;
+            if (look_x != 0.0f || look_y != 0.0f)
+                玩家->朝向设置(state.yaw - look_x * sensitivity,
+                    state.pitch - look_y * sensitivity);
+        }
+        else
+        {
+            const float mouse_x = 输入.轴值("鼠标X");
+            const float mouse_y = 输入.轴值("鼠标Y");
+            if (mouse_x != 0.0f || mouse_y != 0.0f)
+                玩家->朝向设置(state.yaw - mouse_x, state.pitch - mouse_y);
+        }
 
         //前后左右输入
         const float forward = (输入.键按住(engine::INPUT_KEY_W) ? 1.0f : 0.0f)
@@ -1456,6 +1571,15 @@ namespace Sliver_Era
         热栏.显隐设置(!界面.菜单是否显示() && !设置面板.是否显示()
             && !合成面板.是否显示());
 
+        //仅在游戏内且无覆盖界面、窗口前台时捕获鼠标
+        const bool want_capture = !config.隐藏窗口 && state_get() == 应用状态::游戏中
+            && !界面.菜单是否显示() && !设置面板.是否显示()
+            && !合成面板.是否显示() && !提示.是否显示() && 鼠标.前台();
+        const bool was_captured = 鼠标.捕获中();
+        鼠标.捕获设置(want_capture);
+        if (was_captured != 鼠标.捕获中())
+            engine::logger.info("框架：鼠标捕获 {}", 鼠标.捕获中() ? "开启" : "关闭");
+
         //相机状态写入渲染器
         const 相机状态& camera_state = 相机.状态获取();
         renderer.scene().camera_position_set(
@@ -1478,7 +1602,12 @@ namespace Sliver_Era
                 static_cast<float>(entry.first.y * 区块边长),
                 static_cast<float>(entry.first.z * 区块边长) };
             transform_build(chunk_transform, chunk_position, 0.0f, unit_scale);
-            renderer.resource().mesh_draw(entry.second.first, chunk_transform, 区块颜色);
+            //按区块原点群系着色，区分沙漠/雪原/森林/平原
+            const 群系类型 biome = 群系获取(存档.种子,
+                entry.first.x * 区块边长, entry.first.z * 区块边长);
+            float chunk_color[4] = {};
+            群系颜色获取(biome, chunk_color);
+            renderer.resource().mesh_draw(entry.second.first, chunk_transform, chunk_color);
         }
 
         //世界掉落物：小型旋转立方体
@@ -1498,23 +1627,25 @@ namespace Sliver_Era
             }
         }
 
-        //立方体变换（以玩家脚底为基准，朝向取玩家偏航）
-        float cube_transform[16] = {};
-        float cube_position[3] = { 0.0f, 0.5f, 0.0f };
-        float yaw = 0.0f;
-        if (玩家 != nullptr)
+        //玩家角色占位：仅第三人称可见（身体 + 头），第一人称不绘制自身
+        if (玩家 != nullptr && 相机.模式获取() == 相机模式::第三人称 && cube_mesh != 0)
         {
             const 玩家状态& player_state = 玩家->状态获取();
-            cube_position[0] = player_state.position[0];
-            cube_position[1] = player_state.position[1] + 0.5f;
-            cube_position[2] = player_state.position[2];
-            yaw = player_state.yaw;
+            //身体
+            float body_transform[16] = {};
+            const float body_position[3] = { player_state.position[0],
+                player_state.position[1] + 0.9f, player_state.position[2] };
+            const float body_scale[3] = { 0.6f, 1.8f, 0.6f };
+            transform_build(body_transform, body_position, player_state.yaw, body_scale);
+            renderer.resource().mesh_draw(cube_mesh, body_transform, 玩家身体颜色);
+            //头部
+            float head_transform[16] = {};
+            const float head_position[3] = { player_state.position[0],
+                player_state.position[1] + 2.1f, player_state.position[2] };
+            const float head_scale[3] = { 0.42f, 0.42f, 0.42f };
+            transform_build(head_transform, head_position, player_state.yaw, head_scale);
+            renderer.resource().mesh_draw(cube_mesh, head_transform, 玩家头部颜色);
         }
-        const float cube_scale[3] = { 1.0f, 1.0f, 1.0f };
-        transform_build(cube_transform, cube_position, yaw, cube_scale);
-
-        //登记绘制项
-        renderer.resource().mesh_draw(cube_mesh, cube_transform, 立方体颜色);
     }
 
     void 游戏应用::世界光照明应用(void)

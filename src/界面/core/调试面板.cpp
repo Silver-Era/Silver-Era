@@ -119,17 +119,18 @@ namespace Sliver_Era
             return;
 
         // 逐行刷新
+        //标签控件绘制 text 字段，更新文本须用 text_set
         if (标签[0] != 0)
-            ui->label_set(标签[0], std::format("帧率 {:.0f} FPS ｜ 主机 {:.2f} ms",
+            ui->text_set(标签[0], std::format("帧率 {:.0f} FPS ｜ 主机 {:.2f} ms",
                 data.fps, data.frame_ms));
         if (标签[1] != 0)
-            ui->label_set(标签[1], std::format("累计 帧 {} ｜ 更新 {}", data.frames, data.updates));
+            ui->text_set(标签[1], std::format("累计 帧 {} ｜ 更新 {}", data.frames, data.updates));
         if (标签[2] != 0)
-            ui->label_set(标签[2], std::format("绘制项 {} ｜ 实绘 {}", data.draw_items, data.drawn_items));
+            ui->text_set(标签[2], std::format("绘制项 {} ｜ 实绘 {}", data.draw_items, data.drawn_items));
         if (标签[3] != 0)
-            ui->label_set(标签[3], std::format("玩家 ({:.1f}, {:.1f}, {:.1f})",
+            ui->text_set(标签[3], std::format("玩家 ({:.1f}, {:.1f}, {:.1f})",
                 data.player[0], data.player[1], data.player[2]));
         if (标签[4] != 0)
-            ui->label_set(标签[4], std::format("区块 {} ｜ 网格 {}", data.chunks, data.meshes));
+            ui->text_set(标签[4], std::format("区块 {} ｜ 网格 {}", data.chunks, data.meshes));
     }
 }

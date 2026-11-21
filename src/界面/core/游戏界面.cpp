@@ -136,7 +136,8 @@ namespace Sliver_Era
             return;
         const std::string text = std::format("坐标 ({:.1f}, {:.1f}, {:.1f}) ｜ 相机 {} ｜ FPS {:.0f}",
             x, y, z, camera_mode != nullptr ? camera_mode : "未知", fps);
-        ui->label_set(信息标签, text);
+        //标签控件绘制 text 字段，更新文本须用 text_set
+        ui->text_set(信息标签, text);
     }
 
     void 游戏界面::菜单显隐设置(bool visible)

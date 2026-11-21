@@ -12,6 +12,7 @@
 #include "实体/实体注册表.h"
 #include "实体/玩家.h"
 #include "输入/游戏输入.h"
+#include "输入/鼠标捕获.h"
 #include "相机/游戏相机.h"
 #include "界面/游戏界面.h"
 #include "界面/调试面板.h"
@@ -134,6 +135,8 @@ namespace Sliver_Era
         玩家组件* 玩家 = nullptr;
         //游戏输入
         游戏输入 输入{};
+        //鼠标捕获（视角旋转）
+        鼠标捕获 鼠标{};
         //游戏相机
         游戏相机 相机{};
         //游戏界面
@@ -158,6 +161,8 @@ namespace Sliver_Era
         bool f3_held = false;
         //F6 上一帧按住状态（天气切换用）
         bool f6_held = false;
+        //回车上一帧按住状态（主菜单开始用）
+        bool enter_held = false;
         //平滑帧率
         float frame_rate = 0.0f;
         //当前游戏设置
