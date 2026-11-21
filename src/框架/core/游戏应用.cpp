@@ -25,6 +25,15 @@ namespace Sliver_Era
         //单帧最大追赶步数（防止死亡螺旋）
         constexpr int 最大追赶步数 = 5;
 
+        //世界重建耗时计时时钟
+        using 计时时钟 = std::chrono::steady_clock;
+
+        //两个时间点之间的毫秒差
+        double 毫秒差(计时时钟::time_point from, 计时时钟::time_point to)
+        {
+            return std::chrono::duration<double, std::milli>(to - from).count();
+        }
+
         //状态名称（日志用）
         const char* 状态名称(应用状态 state)
         {
@@ -535,6 +544,11 @@ namespace Sliver_Era
             stats.frames, update_count, simulated_seconds);
         engine::logger.info("框架：帧统计 主机 {:.2f} ms，绘制项 {}，实绘 {}，GPU {:.2f} ms",
             stats.frame_ms, stats.draw_items, stats.drawn_items, stats.gpu_frame_ms);
+        //世界重建耗时汇总
+        const 性能统计 perf = 世界重建采样.统计获取();
+        engine::logger.info("世界性能：区块 {}，网格 {}，重建 {} 次，平均 {:.3f} ms，峰值 {:.3f} ms",
+            世界区块.区块数量(), 世界网格.网格数量(), perf.采样次数,
+            世界重建采样.平均耗时毫秒(), perf.峰值耗时毫秒);
         return 0;
     }
 
@@ -663,6 +677,7 @@ namespace Sliver_Era
                 };
                 for (const 区块坐标& key : changed)
                 {
+                    const 计时时钟::time_point start = 计时时钟::now();
                     区块数据* chunk = 世界区块.区块获取(key.x, key.y, key.z);
                     // 新加载区块先填地形与存档修改，再重建网格；已卸载则释放网格
                     if (chunk != nullptr)
@@ -672,6 +687,7 @@ namespace Sliver_Era
                     }
                     else
                         世界网格.网格释放(key);
+                    世界重建采样.采样(毫秒差(start, 计时时钟::now()));
                 }
             }
         }
@@ -915,12 +931,14 @@ namespace Sliver_Era
         };
         for (const auto& entry : 世界区块.区块表获取())
         {
+            const 计时时钟::time_point start = 计时时钟::now();
             if (!世界网格.网格重建(*entry.second, query))
             {
                 engine::logger.error("框架：区块网格生成失败 ({},{},{})",
                     entry.first.x, entry.first.y, entry.first.z);
                 return false;
             }
+            世界重建采样.采样(毫秒差(start, 计时时钟::now()));
         }
 
         engine::logger.info("框架：世界区块 {} 个，可见网格 {} 个（视距 {}）",
@@ -1063,11 +1081,13 @@ namespace Sliver_Era
             // 未加载区块跳过
             if (chunk == nullptr)
                 return;
+            const 计时时钟::time_point start = 计时时钟::now();
             if (!世界网格.网格重建(*chunk, query))
             {
                 engine::logger.error("框架：区块网格重建失败 ({},{},{})", cx, cy, cz);
                 提示.错误显示("区块网格重建失败");
             }
+            世界重建采样.采样(毫秒差(start, 计时时钟::now()));
         };
 
         // 目标区块
