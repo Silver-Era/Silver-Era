@@ -453,6 +453,7 @@ namespace Sliver_Era
         //按注册顺序调度模块
         registry.update(dt);
         //输入帧首（应用焦点转移）并驱动玩家
+        输入.热重载更新(dt);
         输入.帧首();
         player_control(dt);
         //更新全部实体组件（编号升序）

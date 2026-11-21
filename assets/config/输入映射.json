@@ -1,0 +1,14 @@
+{
+  "mapping": [
+    { "key": "W", "command": "前进" },
+    { "key": "S", "command": "后退" },
+    { "key": "A", "command": "左移" },
+    { "key": "D", "command": "右移" },
+    { "key": "SPACE", "command": "跳跃" },
+    { "key": "ESCAPE", "command": "菜单" }
+  ],
+  "axes": [
+    { "axis": "鼠标X", "source": "pointer.dx", "scale": 0.002, "clamp": 0.2 },
+    { "axis": "鼠标Y", "source": "pointer.dy", "scale": 0.002, "clamp": 0.2 }
+  ]
+}

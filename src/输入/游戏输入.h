@@ -1,17 +1,35 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <string>
 
 #include "Engine/EngineFoundation/src/event/Event_Broker/事件中转器.h"
 #include "Engine/EngineRenderer/src/render/Renderer/渲染器.h"
 #include "Engine/EngineSystem/src/input/focus/Focus_Manager/焦点系统.h"
 #include "Engine/EngineSystem/src/input/mapping/Input_Manager/输入管理器.h"
+#include "输入映射配置.h"
 
 namespace Sliver_Era
 {
     // 玩家输入对象名
     inline constexpr const char* 玩家输入对象 = "玩家";
+
+    /*
+    手柄状态
+    当前仅占位；接入引擎手柄事件后填充。
+    */
+    struct 手柄状态
+    {
+        // 是否连接
+        bool 是否连接 = false;
+        // 左摇杆 X/Y
+        float 左摇杆[2] = { 0.0f, 0.0f };
+        // 右摇杆 X/Y
+        float 右摇杆[2] = { 0.0f, 0.0f };
+        // 左右扳机
+        float 扳机[2] = { 0.0f, 0.0f };
+    };
 
     /*
     游戏输入
@@ -29,6 +47,8 @@ namespace Sliver_Era
         bool 可用(void) const;
         // 帧首应用焦点转移
         void 帧首(void);
+        // 热重载更新（每帧调用，内部限频到每秒一次）
+        void 热重载更新(float dt);
 
         // 物理键按住查询
         bool 键按住(engine::Input_Key key) const;
@@ -36,12 +56,16 @@ namespace Sliver_Era
         float 轴值(const char* axis) const;
         // 当前主对象名
         const std::string& 主对象获取(void) const;
+        // 手柄状态（占位，当前恒未连接）
+        手柄状态 手柄状态获取(void) const;
 
     private:
         // 创建玩家映射对象
         bool 对象创建(void);
         // 焦点转移到玩家
         bool 焦点转移(void);
+        // 应用外部映射配置
+        bool 映射重载(void);
 
     private:
         // 事件中转器
@@ -56,6 +80,16 @@ namespace Sliver_Era
         engine::Renderer* renderer = nullptr;
         // 游戏侧事件终端权限密钥
         std::int64_t 事件密钥 = 0;
+        // 输入映射配置
+        输入映射配置 映射配置{};
+        // 映射文件修改时间
+        std::filesystem::file_time_type 映射文件时间{};
+        // 是否已记录映射文件时间
+        bool 映射文件已记录 = false;
+        // 映射缺失是否已告警
+        bool 映射缺失告警 = false;
+        // 热重载计时（秒）
+        float 热重载累计 = 0.0f;
         // 是否可用
         bool ready = false;
     };

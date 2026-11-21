@@ -94,6 +94,16 @@ namespace Sliver_Era
         }
 
         //创建玩家映射对象并转移焦点
+        映射配置.默认填充();
+        const std::filesystem::path mapping_path = 映射配置默认路径();
+        if (映射配置加载(mapping_path, 映射配置))
+        {
+            std::error_code ec;
+            映射文件时间 = std::filesystem::last_write_time(mapping_path, ec);
+            映射文件已记录 = !ec;
+        }
+        else
+            映射缺失告警 = true;
         if (!对象创建() || !焦点转移())
         {
             engine::logger.error("游戏输入：玩家输入对象建立失败");
@@ -131,6 +141,74 @@ namespace Sliver_Era
             焦点.frame_begin();
     }
 
+    void 游戏输入::热重载更新(float dt)
+    {
+        //未接入不检查
+        if (!ready)
+            return;
+
+        //限制到每秒一次
+        热重载累计 += dt;
+        if (热重载累计 < 1.0f)
+            return;
+        热重载累计 = 0.0f;
+
+        //文件不存在只告警一次
+        const std::filesystem::path path = 映射配置默认路径();
+        std::error_code ec;
+        const std::filesystem::file_time_type write_time =
+            std::filesystem::last_write_time(path, ec);
+        if (ec)
+        {
+            if (!映射缺失告警)
+            {
+                engine::logger.warn("游戏输入：映射文件不存在，继续使用当前配置");
+                映射缺失告警 = true;
+            }
+            return;
+        }
+        映射缺失告警 = false;
+
+        //修改时间未变化则跳过
+        if (映射文件已记录 && write_time == 映射文件时间)
+            return;
+        映射文件时间 = write_time;
+        映射文件已记录 = true;
+
+        //重新加载并下发
+        if (映射重载())
+            engine::logger.info("游戏输入：键位配置已热重载");
+    }
+
+    bool 游戏输入::映射重载(void)
+    {
+        //读取新配置（失败保留旧配置）
+        输入映射配置 loaded;
+        if (!映射配置加载(映射配置默认路径(), loaded))
+            return false;
+        映射配置 = std::move(loaded);
+
+        //构造重载事件
+        const nlohmann::json json = 映射配置转JSON(映射配置);
+        auto evt = 事件终端.build("游戏输入", "Input_Manager",
+            engine::input_event::category, engine::input_event::reload);
+        if (!evt)
+        {
+            engine::logger.error("游戏输入：重载事件构造失败");
+            return false;
+        }
+        evt->config[engine::input_event::field_object] = 玩家输入对象;
+        evt->config["mapping"] = json["mapping"];
+        evt->config["axes"] = json["axes"];
+        return 事件终端.send(evt, 事件密钥);
+    }
+
+    手柄状态 游戏输入::手柄状态获取(void) const
+    {
+        //占位：当前不读取手柄
+        return 手柄状态{};
+    }
+
     bool 游戏输入::键按住(engine::Input_Key key) const
     {
         //未接入视为未按住
@@ -156,40 +234,9 @@ namespace Sliver_Era
     {
         using Json = nlohmann::json;
 
-        //映射表：移动与跳跃语义
-        Json mapping = Json::array();
-        const char* keys[] = { "W", "S", "A", "D", "SPACE", "ESCAPE" };
-        const char* commands[] = { "前进", "后退", "左移", "右移", "跳跃", "菜单" };
-        for (int index = 0; index < 6; ++index)
-        {
-            Json item = Json::object();
-            item["key"] = keys[index];
-            item["command"] = commands[index];
-            mapping.push_back(item);
-        }
-
-        //轴表：鼠标位移转为视角增量
-        Json axes = Json::array();
-        Json axis_x = Json::object();
-        axis_x["axis"] = "鼠标X";
-        axis_x["source"] = "pointer.dx";
-        axis_x["mode"] = "displacement";
-        axis_x["scale"] = 0.002;
-        axis_x["clamp"] = 0.2;
-        axes.push_back(axis_x);
-        Json axis_y = Json::object();
-        axis_y["axis"] = "鼠标Y";
-        axis_y["source"] = "pointer.dy";
-        axis_y["mode"] = "displacement";
-        axis_y["scale"] = 0.002;
-        axis_y["clamp"] = 0.2;
-        axes.push_back(axis_y);
-
-        //对象配置
-        Json config = Json::object();
+        // 外部配置（缺省已填默认值）
+        Json config = 映射配置转JSON(映射配置);
         config["name"] = 玩家输入对象;
-        config["mapping"] = mapping;
-        config["axes"] = axes;
 
         //构造创建事件并发送
         auto evt = 事件终端.build("游戏输入", "Input_Manager",

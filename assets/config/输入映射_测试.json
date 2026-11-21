@@ -1,0 +1,8 @@
+{
+  "mapping": [
+    { "key": "X", "command": "测试命令" }
+  ],
+  "axes": [
+    { "axis": "测试轴", "source": "pointer.x", "scale": 1.0, "clamp": 1.0 }
+  ]
+}
