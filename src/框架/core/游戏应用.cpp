@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
+#include "世界/方块交互.h"
 #include "游戏模块.h"
 
 namespace Sliver_Era
@@ -464,6 +465,8 @@ namespace Sliver_Era
         //相机跟随玩家
         if (玩家 != nullptr)
             相机.更新(玩家->状态获取(), dt);
+        //方块交互
+        interaction_process();
     }
 
     bool 游戏应用::modules_build(void)
@@ -660,8 +663,7 @@ namespace Sliver_Era
     }
 
     void 游戏应用::player_control(float)
-    {
-        //玩家或输入不可用则不驱动
+    {        //玩家或输入不可用则不驱动
         if (玩家 == nullptr || !输入.可用())
             return;
 
@@ -698,6 +700,95 @@ namespace Sliver_Era
         //着地时跳跃
         if (输入.键按住(engine::INPUT_KEY_SPACE) && state.on_ground)
             玩家->速度设置(state.velocity[0], 5.0f, state.velocity[2]);
+    }
+
+    void 游戏应用::interaction_process(void)
+    {
+        //输入或玩家不可用则不处理
+        if (!输入.可用() || 玩家 == nullptr)
+            return;
+
+        //鼠标按键状态与按下沿
+        const bool left = 输入.键按住(engine::INPUT_KEY_MOUSE_LEFT);
+        const bool right = 输入.键按住(engine::INPUT_KEY_MOUSE_RIGHT);
+        const bool left_edge = left && !mouse_left_held;
+        const bool right_edge = right && !mouse_right_held;
+        mouse_left_held = left;
+        mouse_right_held = right;
+        // 无双键按下沿则跳过
+        if (!left_edge && !right_edge)
+            return;
+
+        // 射线起点为相机眼点，方向为注视 - 眼点
+        const 相机状态& camera_state = 相机.状态获取();
+        const float direction[3] = {
+            camera_state.target[0] - camera_state.position[0],
+            camera_state.target[1] - camera_state.position[1],
+            camera_state.target[2] - camera_state.position[2] };
+        const 方块查询 query = [this](std::int32_t x, std::int32_t y, std::int32_t z)
+        {
+            return world_block_get(x, y, z);
+        };
+        const 射线命中 hit = 方块射线检测(camera_state.position, direction, 6.0f, query);
+        // 未命中方块
+        if (!hit.命中)
+            return;
+
+        // 左键破坏，右键放置草方块
+        bool changed = false;
+        if (left_edge)
+            changed = 命中破坏(世界区块, hit);
+        else if (right_edge)
+            changed = 命中放置(世界区块, hit, 方块类型::草);
+
+        // 修改后重建受影响网格
+        if (changed)
+            chunk_mesh_refresh(hit.x, hit.y, hit.z);
+    }
+
+    void 游戏应用::chunk_mesh_refresh(std::int32_t x, std::int32_t y, std::int32_t z)
+    {
+        // 世界坐标 → 区块坐标（向下取整）
+        const std::int32_t chunk_x = x >= 0 ? x / 区块边长 : (x - 区块边长 + 1) / 区块边长;
+        const std::int32_t chunk_y = y >= 0 ? y / 区块边长 : (y - 区块边长 + 1) / 区块边长;
+        const std::int32_t chunk_z = z >= 0 ? z / 区块边长 : (z - 区块边长 + 1) / 区块边长;
+        // 局部坐标用于判断是否在区块边界
+        const std::int32_t local_x = x - chunk_x * 区块边长;
+        const std::int32_t local_y = y - chunk_y * 区块边长;
+        const std::int32_t local_z = z - chunk_z * 区块边长;
+
+        // 跨区块邻居查询
+        const 方块查询 query = [this](std::int32_t bx, std::int32_t by, std::int32_t bz)
+        {
+            return world_block_get(bx, by, bz);
+        };
+
+        // 重建单个区块网格
+        const auto rebuild = [this, &query](std::int32_t cx, std::int32_t cy, std::int32_t cz)
+        {
+            区块数据* chunk = 世界区块.区块获取(cx, cy, cz);
+            // 未加载区块跳过
+            if (chunk == nullptr)
+                return;
+            if (!世界网格.网格重建(*chunk, query))
+                engine::logger.error("框架：区块网格重建失败 ({},{},{})", cx, cy, cz);
+        };
+
+        // 目标区块
+        rebuild(chunk_x, chunk_y, chunk_z);
+        // 边界修改需要同步相邻区块的面剔除
+        if (local_x == 0)
+            rebuild(chunk_x - 1, chunk_y, chunk_z);
+        else if (local_x == 区块边长 - 1)
+            rebuild(chunk_x + 1, chunk_y, chunk_z);
+        if (local_y == 0)
+            rebuild(chunk_x, chunk_y - 1, chunk_z);
+        else if (local_y == 区块边长 - 1)
+            rebuild(chunk_x, chunk_y + 1, chunk_z);
+        if (local_z == 0)
+            rebuild(chunk_x, chunk_y, chunk_z - 1);
+        else if (local_z == 区块边长 - 1)
+            rebuild(chunk_x, chunk_y, chunk_z + 1);
     }
 
     void 游戏应用::frame_draw(void)

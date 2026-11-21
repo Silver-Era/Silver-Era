@@ -11,6 +11,7 @@
 #include "实体/实体注册表.h"
 #include "实体/玩家.h"
 #include "相机/游戏相机.h"
+#include "世界/方块交互.h"
 
 /*
 主程序
@@ -127,6 +128,14 @@ int main(int argc, char** argv)
     {
         const bool ok = Sliver_Era::相机自检运行();
         Sliver_Era::日志信息("相机自检：{}", ok ? "通过" : "失败");
+        return 退出(ok ? 0 : 1);
+    }
+
+    //方块交互自检不进入渲染
+    if (config.交互自检)
+    {
+        const bool ok = Sliver_Era::交互自检运行();
+        Sliver_Era::日志信息("方块交互自检：{}", ok ? "通过" : "失败");
         return 退出(ok ? 0 : 1);
     }
 

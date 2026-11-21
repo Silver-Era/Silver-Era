@@ -63,6 +63,10 @@ namespace Sliver_Era
         方块类型 world_block_get(std::int32_t x, std::int32_t y, std::int32_t z) const;
         // 玩家输入驱动（移动、视角与跳跃）
         void player_control(float dt);
+        // 方块交互（射线拾取、破坏与放置）
+        void interaction_process(void);
+        // 重建指定世界坐标所在区块及边界相邻区块网格
+        void chunk_mesh_refresh(std::int32_t x, std::int32_t y, std::int32_t z);
         // 模块构建与注册
         bool modules_build(void);
         // 模块调度自检
@@ -108,6 +112,9 @@ namespace Sliver_Era
         游戏相机 相机{};
         //F5 上一帧按住状态（切换用）
         bool f5_held = false;
+        //鼠标左键 / 右键上一帧按住状态（边沿检测）
+        bool mouse_left_held = false;
+        bool mouse_right_held = false;
         //输入模块
         std::unique_ptr<游戏模块> 模块_输入;
         //世界模块
