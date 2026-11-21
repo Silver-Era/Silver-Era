@@ -4,11 +4,12 @@
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 #include "框架/资产路径.h"
 #include "框架/游戏应用.h"
+#include "框架/运行日志.h"
 
 /*
 主程序
 <1>解析配置路径与命令行（默认值 → JSON → 命令行）
-<2>配置/路径自检模式直接运行校验
+<2>初始化运行日志并执行配置/路径/日志自检
 <3>构造游戏应用并执行初始化、主循环与关闭
 */
 int main(int argc, char** argv)
@@ -38,13 +39,42 @@ int main(int argc, char** argv)
         return 2;
     }
 
+    //日志自检不写运行日志
+    if (config.日志自检)
+        return Sliver_Era::运行日志自检运行() ? 0 : 1;
+
+    //初始化运行日志（失败时退回控制台日志）
+    const std::filesystem::path log_path = Sliver_Era::运行日志默认路径();
+    if (!Sliver_Era::运行日志初始化(Sliver_Era::日志级别解析(config.日志级别), log_path))
+        engine::logger.warn("框架：运行日志初始化失败，仅输出控制台日志");
+
+    //统一退出入口：关闭运行日志后返回
+    auto 退出 = [&](int code)
+    {
+        Sliver_Era::运行日志关闭();
+        return code;
+    };
+
+    //启动信息
+    Sliver_Era::日志信息("启动：exe 目录 {}", Sliver_Era::路径文本(Sliver_Era::可执行文件目录()));
+    Sliver_Era::日志信息("启动：配置 {}", Sliver_Era::路径文本(config_path));
+    Sliver_Era::日志信息("启动：日志级别 {}", config.日志级别);
+
     //路径自检不进入渲染
     if (config.路径自检)
-        return Sliver_Era::资产路径自检运行() ? 0 : 1;
+    {
+        const bool ok = Sliver_Era::资产路径自检运行();
+        Sliver_Era::日志信息("路径自检：{}", ok ? "通过" : "失败");
+        return 退出(ok ? 0 : 1);
+    }
 
     //配置自检不进入渲染
     if (config.配置自检)
-        return Sliver_Era::配置自检运行(config_path) ? 0 : 1;
+    {
+        const bool ok = Sliver_Era::配置自检运行(config_path);
+        Sliver_Era::日志信息("配置自检：{}", ok ? "通过" : "失败");
+        return 退出(ok ? 0 : 1);
+    }
 
     //构造游戏应用
     Sliver_Era::游戏应用 app;
@@ -52,13 +82,15 @@ int main(int argc, char** argv)
     if (!app.init(config))
     {
         app.shutdown();
-        return 1;
+        Sliver_Era::日志错误("启动：应用初始化失败");
+        return 退出(1);
     }
 
     //运行主循环
     const int exit_code = app.run();
 
     //关闭
+    Sliver_Era::日志信息("退出：应用返回 {}", exit_code);
     app.shutdown();
-    return exit_code;
+    return 退出(exit_code);
 }

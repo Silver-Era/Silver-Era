@@ -308,6 +308,21 @@ namespace Sliver_Era
                 engine::logger.warn("配置：场景.环境光 非法，保留默认值");
         }
 
+        //日志
+        if (root.contains("日志") && root["日志"].is_object())
+        {
+            const Json& section = root["日志"];
+            std::string level;
+            const 读取结果 result = 取文本(section, "级别", level);
+            if (result == 读取结果::成功
+                && (level == "debug" || level == "info" || level == "warn" || level == "error"))
+                config.日志级别 = level;
+            else if (result == 读取结果::非法
+                || (result == 读取结果::成功
+                    && level != "debug" && level != "info" && level != "warn" && level != "error"))
+                engine::logger.warn("配置：日志.级别 非法，保留默认值");
+        }
+
         engine::logger.info("配置：已加载 {}", 路径文本(path));
         return true;
     }
@@ -481,6 +496,24 @@ namespace Sliver_Era
                 std::string value;
                 if (!参数读取文本(argc, argv, index, value))
                     return false;
+            }
+            //日志级别
+            else if (argument == "--log-level")
+            {
+                std::string value;
+                if (!参数读取文本(argc, argv, index, value))
+                    return false;
+                if (value != "debug" && value != "info" && value != "warn" && value != "error")
+                    return false;
+                config.日志级别 = value;
+            }
+            /*
+            日志自检
+            校验四级写入、级别过滤与文件行数。
+            */
+            else if (argument == "--log-test")
+            {
+                config.日志自检 = true;
             }
             //隐藏窗口
             else if (argument == "--hidden")
