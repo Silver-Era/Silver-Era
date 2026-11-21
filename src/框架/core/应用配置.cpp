@@ -156,6 +156,17 @@ namespace Sliver_Era
                 config.多重采样 = 1;
                 config.状态自检 = true;
             }
+            /*
+            模块调度自检
+            隐藏窗口校验模块注册、初始化正序、更新正序与关闭逆序。
+            */
+            else if (argument == "--module-test")
+            {
+                config.隐藏窗口 = true;
+                config.垂直同步 = false;
+                config.多重采样 = 1;
+                config.模块自检 = true;
+            }
         }
 
         return true;

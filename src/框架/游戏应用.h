@@ -1,12 +1,17 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 
 #include "Engine/EngineRenderer/src/render/Renderer/渲染器.h"
 #include "应用配置.h"
+#include "模块注册表.h"
 
 namespace Sliver_Era
 {
+    //游戏模块（完整定义见 游戏模块.h；此处仅前置声明）
+    class 游戏模块;
+
     /*
     应用状态
     启动：初始化阶段；游戏中：推进固定更新；暂停：只渲染不更新；退出：终止主循环。
@@ -45,7 +50,11 @@ namespace Sliver_Era
     private:
         // 场景基线构建（地面与基准立方体）
         bool scene_build(void);
-        // 固定步长更新（本轮仅累计模拟时间）
+        // 模块构建与注册
+        bool modules_build(void);
+        // 模块调度自检
+        bool run_module_test(void);
+        // 固定步长更新（累计模拟时间并调度模块）
         void update(float dt);
         // 每帧绘制（登记网格项）
         void frame_draw(void);
@@ -70,6 +79,16 @@ namespace Sliver_Era
         double simulated_seconds = 0.0;
         //应用状态
         应用状态 state = 应用状态::启动;
+        //模块注册表
+        模块注册表 registry{};
+        //输入模块
+        std::unique_ptr<游戏模块> 模块_输入;
+        //世界模块
+        std::unique_ptr<游戏模块> 模块_世界;
+        //实体模块
+        std::unique_ptr<游戏模块> 模块_实体;
+        //资源模块
+        std::unique_ptr<游戏模块> 模块_资源;
         //是否初始化完成
         bool ready = false;
     };

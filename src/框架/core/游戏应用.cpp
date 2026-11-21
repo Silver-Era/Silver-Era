@@ -2,9 +2,13 @@
 
 #include <chrono>
 #include <cmath>
+#include <new>
+#include <string>
 #include <thread>
+#include <vector>
 
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
+#include "游戏模块.h"
 
 namespace Sliver_Era
 {
@@ -37,6 +41,53 @@ namespace Sliver_Era
             }
             return "未知";
         }
+
+        //模块调度追踪开关（仅模块自检开启）
+        bool g_模块追踪 = false;
+        //模块调度轨迹
+        std::vector<std::string> g_模块轨迹;
+
+        //记录一条模块轨迹
+        void 轨迹记录(const std::string& entry)
+        {
+            if (g_模块追踪)
+                g_模块轨迹.push_back(entry);
+        }
+
+        /*
+        空壳模块
+        只记录生命周期轨迹，用于验证注册表顺序；后续由真实模块替换。
+        */
+        class 空壳模块 final : public 游戏模块
+        {
+        public:
+            explicit 空壳模块(const char* name) : name(name) {}
+
+            const char* 名称(void) const override
+            {
+                return name;
+            }
+
+            bool init(void) override
+            {
+                轨迹记录(std::string(name) + ":init");
+                return true;
+            }
+
+            void update(float) override
+            {
+                轨迹记录(std::string(name) + ":update");
+            }
+
+            void shutdown(void) override
+            {
+                轨迹记录(std::string(name) + ":shutdown");
+            }
+
+        private:
+            //模块名
+            const char* name;
+        };
     }
 
     游戏应用::~游戏应用(void)
@@ -71,6 +122,8 @@ namespace Sliver_Era
             engine::logger.error("框架：渲染器初始化失败");
             return false;
         }
+        //渲染器就绪后即置位，后续任一步失败都走统一回收
+        ready = true;
 
         //记录渲染层版本
         engine::logger.info("框架：渲染器版本 {}", engine::renderer_version());
@@ -94,7 +147,16 @@ namespace Sliver_Era
             return false;
         }
 
-        ready = true;
+        //模块构建与注册
+        g_模块追踪 = config.模块自检;
+        g_模块轨迹.clear();
+        if (!modules_build())
+        {
+            engine::logger.error("框架：模块构建失败");
+            shutdown();
+            return false;
+        }
+
         //初始化完成即进入游戏中
         if (!state_set(应用状态::游戏中))
         {
@@ -102,8 +164,8 @@ namespace Sliver_Era
             shutdown();
             return false;
         }
-        engine::logger.info("框架：初始化完成（{}×{}，MSAA {}×）",
-            config.窗口宽度, config.窗口高度, config.多重采样);
+        engine::logger.info("框架：初始化完成（{}×{}，MSAA {}×，模块 {} 个）",
+            config.窗口宽度, config.窗口高度, config.多重采样, registry.数量());
         return true;
     }
 
@@ -115,6 +177,10 @@ namespace Sliver_Era
             engine::logger.error("框架：未初始化，拒绝进入主循环");
             return 1;
         }
+
+        //模块调度自检不进入渲染主循环
+        if (config.模块自检)
+            return run_module_test() ? 0 : 1;
 
         using clock = std::chrono::steady_clock;
         clock::time_point last_time = clock::now();
@@ -310,9 +376,95 @@ namespace Sliver_Era
 
     void 游戏应用::update(float dt)
     {
-        //累计模拟时间（本轮无游戏逻辑，仅作为固定步长驱动源）
+        //累计模拟时间
         simulated_seconds += static_cast<double>(dt);
         ++update_count;
+        //按注册顺序调度模块
+        registry.update(dt);
+    }
+
+    bool 游戏应用::modules_build(void)
+    {
+        //创建四个空壳模块（内存分配禁用异常）
+        模块_输入.reset(new (std::nothrow) 空壳模块("输入"));
+        模块_世界.reset(new (std::nothrow) 空壳模块("世界"));
+        模块_实体.reset(new (std::nothrow) 空壳模块("实体"));
+        模块_资源.reset(new (std::nothrow) 空壳模块("资源"));
+
+        //任一分配失败即中止
+        if (!模块_输入 || !模块_世界 || !模块_实体 || !模块_资源)
+        {
+            engine::logger.error("框架：模块分配失败");
+            return false;
+        }
+
+        //固定注册顺序：输入 → 世界 → 实体 → 资源
+        if (!registry.注册(模块_输入.get())
+            || !registry.注册(模块_世界.get())
+            || !registry.注册(模块_实体.get())
+            || !registry.注册(模块_资源.get()))
+        {
+            engine::logger.error("框架：模块注册失败");
+            return false;
+        }
+
+        //正序初始化
+        if (!registry.init())
+        {
+            engine::logger.error("框架：模块初始化失败");
+            return false;
+        }
+
+        return true;
+    }
+
+    bool 游戏应用::run_module_test(void)
+    {
+        //初始化轨迹必须为注册正序
+        const std::vector<std::string> 期望初始化 = {
+            "输入:init", "世界:init", "实体:init", "资源:init" };
+        if (g_模块轨迹 != 期望初始化)
+        {
+            engine::logger.error("框架：模块初始化顺序不符（{} 条）", g_模块轨迹.size());
+            return false;
+        }
+
+        //重名注册必须被拒绝
+        if (registry.注册(模块_输入.get()))
+        {
+            engine::logger.error("框架：重名模块未被拒绝");
+            return false;
+        }
+
+        //更新轨迹必须为注册正序（两轮）
+        g_模块轨迹.clear();
+        update(固定步长);
+        update(固定步长);
+        const std::vector<std::string> 期望更新 = {
+            "输入:update", "世界:update", "实体:update", "资源:update",
+            "输入:update", "世界:update", "实体:update", "资源:update" };
+        if (g_模块轨迹 != 期望更新)
+        {
+            engine::logger.error("框架：模块更新顺序不符（{} 条）", g_模块轨迹.size());
+            return false;
+        }
+
+        //关闭轨迹必须为注册逆序
+        g_模块轨迹.clear();
+        registry.shutdown();
+        const std::vector<std::string> 期望关闭 = {
+            "资源:shutdown", "实体:shutdown", "世界:shutdown", "输入:shutdown" };
+        if (g_模块轨迹 != 期望关闭)
+        {
+            engine::logger.error("框架：模块关闭顺序不符（{} 条）", g_模块轨迹.size());
+            return false;
+        }
+
+        //自检结束
+        g_模块追踪 = false;
+        state_set(应用状态::退出);
+        engine::logger.info("框架：模块自检通过（4 模块，顺序 输入→世界→实体→资源）");
+        return true;
     }
 
     void 游戏应用::shutdown(void)
@@ -320,6 +472,13 @@ namespace Sliver_Era
         //未初始化无需清理
         if (!ready)
             return;
+
+        //先逆序关闭模块（模块可能持有渲染资源）
+        registry.shutdown();
+        模块_输入.reset();
+        模块_世界.reset();
+        模块_实体.reset();
+        模块_资源.reset();
 
         //回收基线网格
         if (ground_mesh != 0)
