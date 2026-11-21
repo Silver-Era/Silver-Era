@@ -165,6 +165,15 @@ namespace Sliver_Era
             return false;
         }
 
+        //世界区块：原点同层半径 1（9 个）
+        if (!世界区块.半径更新(区块坐标{ 0, 0, 0 }, 1))
+        {
+            engine::logger.error("框架：世界区块初始化失败");
+            shutdown();
+            return false;
+        }
+        engine::logger.info("框架：世界区块 {} 个（半径 1）", 世界区块.区块数量());
+
         //初始化完成即进入游戏中
         if (!state_set(应用状态::游戏中))
         {
@@ -495,6 +504,9 @@ namespace Sliver_Era
         模块_世界.reset();
         模块_实体.reset();
         模块_资源.reset();
+
+        //清空世界区块
+        世界区块.清空();
 
         //回收基线网格（释放缓存引用）
         if (ground_mesh != 0)

@@ -523,6 +523,14 @@ namespace Sliver_Era
             {
                 config.体素自检 = true;
             }
+            /*
+            区块管理器自检
+            纯数据校验，不初始化渲染器，直接从主程序返回。
+            */
+            else if (argument == "--chunk-test")
+            {
+                config.区块自检 = true;
+            }
             //隐藏窗口
             else if (argument == "--hidden")
             {

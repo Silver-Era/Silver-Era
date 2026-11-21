@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "Engine/EngineRenderer/src/render/Renderer/渲染器.h"
+#include "世界/区块管理器.h"
 #include "应用配置.h"
 #include "模块注册表.h"
 #include "资源缓存.h"
@@ -84,6 +85,8 @@ namespace Sliver_Era
         模块注册表 registry{};
         //资源缓存
         资源缓存 缓存{};
+        //世界区块管理器
+        区块管理器 世界区块{};
         //输入模块
         std::unique_ptr<游戏模块> 模块_输入;
         //世界模块

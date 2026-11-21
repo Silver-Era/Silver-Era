@@ -6,6 +6,7 @@
 #include "框架/游戏应用.h"
 #include "框架/运行日志.h"
 #include "世界/区块数据.h"
+#include "世界/区块管理器.h"
 
 /*
 主程序
@@ -82,6 +83,14 @@ int main(int argc, char** argv)
     {
         const bool ok = Sliver_Era::体素自检运行();
         Sliver_Era::日志信息("体素自检：{}", ok ? "通过" : "失败");
+        return 退出(ok ? 0 : 1);
+    }
+
+    //区块管理器自检不进入渲染
+    if (config.区块自检)
+    {
+        const bool ok = Sliver_Era::区块管理器自检运行();
+        Sliver_Era::日志信息("区块管理器自检：{}", ok ? "通过" : "失败");
         return 退出(ok ? 0 : 1);
     }
 
