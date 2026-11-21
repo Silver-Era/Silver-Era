@@ -7,6 +7,7 @@
 #include "世界/区块管理器.h"
 #include "世界/区块网格集.h"
 #include "世界/区块流式加载.h"
+#include "世界/世界时间.h"
 #include "实体/实体注册表.h"
 #include "实体/玩家.h"
 #include "输入/游戏输入.h"
@@ -87,6 +88,8 @@ namespace Sliver_Era
         void update(float dt);
         // 每帧绘制（登记网格项）
         void frame_draw(void);
+        // 将世界钟推导的光照与清屏色写入渲染器
+        void 世界光照明应用(void);
         // 变换矩阵构建（列主序，绕 Y 轴旋转 + 缩放 + 平移）
         void transform_build(float out[16], const float position[3], float yaw,
             const float scale[3]) const;
@@ -138,10 +141,14 @@ namespace Sliver_Era
         bool esc_held = false;
         //F3 上一帧按住状态（调试面板切换用）
         bool f3_held = false;
+        //F6 上一帧按住状态（天气切换用）
+        bool f6_held = false;
         //平滑帧率
         float frame_rate = 0.0f;
         //当前游戏设置
         游戏设置 设置{};
+        //世界时间与天气
+        世界时间 世界钟{};
         //存档数据
         存档数据 存档{};
         //鼠标左键 / 右键上一帧按住状态（边沿检测）

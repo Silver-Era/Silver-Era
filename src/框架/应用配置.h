@@ -82,6 +82,8 @@ namespace Sliver_Era
         bool 流式自检 = false;
         //地形生成自检
         bool 地形自检 = false;
+        //世界时间自检
+        bool 时间自检 = false;
 
         //相机位置（世界坐标）
         float 相机位置[3] = { 0.0f, 6.0f, 14.0f };
@@ -104,6 +106,8 @@ namespace Sliver_Era
         float 光照强度 = 0.85f;
         //环境光强度
         float 环境光 = 0.18f;
+        //世界起始时刻（小时，0..24）
+        float 起始时刻 = 8.0f;
     };
 
     /*
@@ -134,7 +138,7 @@ namespace Sliver_Era
           --log-level LEVEL、--log-test、--voxel-test、--chunk-test、--meshgen-test、--entity-test、
           --player-test、--input-test、--camera-test、--interact-test、--binding-test、--ui-test、
           --debug-test、--settings-test、--overlay-test、--save-test、--savefile-test、--suite-test、
-          --stream-test、--terrain-test
+          --stream-test、--terrain-test、--time HOUR、--time-test
     */
     bool 配置解析(应用配置& config, int argc, char** argv);
 }

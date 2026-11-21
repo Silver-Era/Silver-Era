@@ -51,6 +51,29 @@ namespace Sliver_Era
         }
 
         /*
+        读取浮点参数
+        成功时写入 out 并返回真；缺失或非法返回假。
+        */
+        bool 参数读取浮点(int argc, char** argv, int& index, float& out)
+        {
+            //缺少参数值
+            if (index + 1 >= argc)
+                return false;
+
+            //解析十进制浮点
+            const char* text = argv[index + 1];
+            char* end = nullptr;
+            const float value = std::strtof(text, &end);
+            //非法、空串或非有限值
+            if (end == text || *end != '\0' || !std::isfinite(value))
+                return false;
+
+            out = value;
+            ++index;
+            return true;
+        }
+
+        /*
         读取文本参数
         成功时写入 out 并返回真；缺失返回假。
         */
@@ -306,6 +329,12 @@ namespace Sliver_Era
                 config.环境光 = number;
             else if (取浮点(section, "环境光", 0.0f, 1.0f, number) == 读取结果::非法)
                 engine::logger.warn("配置：场景.环境光 非法，保留默认值");
+
+            number = config.起始时刻;
+            if (取浮点(section, "起始时刻", 0.0f, 24.0f, number) == 读取结果::成功)
+                config.起始时刻 = number;
+            else if (取浮点(section, "起始时刻", 0.0f, 24.0f, number) == 读取结果::非法)
+                engine::logger.warn("配置：场景.起始时刻 非法，保留默认值");
         }
 
         //日志
@@ -670,6 +699,25 @@ namespace Sliver_Era
             else if (argument == "--terrain-test")
             {
                 config.地形自检 = true;
+            }
+            /*
+            世界时间自检
+            纯数据校验，不初始化渲染器，直接从主程序返回。
+            */
+            else if (argument == "--time-test")
+            {
+                config.时间自检 = true;
+            }
+            /*
+            世界起始时刻
+            以小时为单位覆盖配置，范围 0..24。
+            */
+            else if (argument == "--time")
+            {
+                float value = 0.0f;
+                if (!参数读取浮点(argc, argv, index, value) || value < 0.0f || value > 24.0f)
+                    return false;
+                config.起始时刻 = value;
             }
             //隐藏窗口
             else if (argument == "--hidden")

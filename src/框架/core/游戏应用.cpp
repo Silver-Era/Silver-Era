@@ -210,6 +210,12 @@ namespace Sliver_Era
         renderer.scene().clear_color_set(config.清屏色);
         renderer.scene().light_set(config.光照方向, config.光照颜色, config.光照强度, config.环境光);
 
+        //世界钟：按启动配置的起始时刻建立并应用首帧光照
+        世界钟.初始化(1200.0f, config.起始时刻);
+        世界光照明应用();
+        engine::logger.info("世界：时间 {:.2f} 时（{}）",
+            世界钟.时刻获取(), 世界钟.天气名称获取());
+
         //场景基线资源
         if (!scene_build())
         {
@@ -580,6 +586,9 @@ namespace Sliver_Era
         //累计模拟时间
         simulated_seconds += static_cast<double>(dt);
         ++update_count;
+        //推进世界时间并同步光照与天空色
+        世界钟.推进(dt);
+        世界光照明应用();
         //按注册顺序调度模块
         registry.update(dt);
         //输入帧首（应用焦点转移）并驱动玩家
@@ -604,6 +613,29 @@ namespace Sliver_Era
         if (f5 && !f5_held)
             相机.模式切换();
         f5_held = f5;
+        //F6 按下沿循环切换天气（晴 → 阴 → 雨）
+        const bool f6 = 输入.键按住(engine::INPUT_KEY_F6);
+        if (f6 && !f6_held)
+        {
+            天气类型 next = 天气类型::晴;
+            switch (世界钟.天气获取())
+            {
+            case 天气类型::晴:
+                next = 天气类型::阴;
+                break;
+            case 天气类型::阴:
+                next = 天气类型::雨;
+                break;
+            case 天气类型::雨:
+                next = 天气类型::晴;
+                break;
+            }
+            世界钟.天气设置(next);
+            世界光照明应用();
+            engine::logger.info("世界：天气切换为 {}（时刻 {:.2f} 时）",
+                世界钟.天气名称获取(), 世界钟.时刻获取());
+        }
+        f6_held = f6;
         //相机跟随玩家
         if (玩家 != nullptr)
             相机.更新(玩家->状态获取(), dt);
@@ -1228,6 +1260,15 @@ namespace Sliver_Era
 
         //登记绘制项
         renderer.resource().mesh_draw(cube_mesh, cube_transform, 立方体颜色);
+    }
+
+    void 游戏应用::世界光照明应用(void)
+    {
+        //世界钟推导的光照参数
+        const 光照参数 light = 世界钟.光照获取();
+        //写入场景光照与清屏色
+        renderer.scene().light_set(light.方向, light.颜色, light.强度, light.环境光);
+        renderer.scene().clear_color_set(light.清屏色);
     }
 
     void 游戏应用::transform_build(float out[16], const float position[3], float yaw,
