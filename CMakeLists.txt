@@ -7,18 +7,13 @@
 #   EngineFoundation → EngineSystem → EngineRenderer → 本作
 #   本作只链接「已经构建好的」引擎静态库，不拉入任何下层源码。
 #
-# 外部库布局（与 src/ 平级，统一放在 external/）：
-#   external/Json、external/bullet3、external/Lua、external/Sol2、
-#   external/SDL3、external/VulkanMemoryAllocator、external/vulkan
-#   第三方头与导入库均为项目内副本，构建脚本只写相对路径。
-#   Engine 三层属于第一方层（两份配置合计约 1 GB），不重复拷贝进 external，
-#   而是按 Engine/版本缓存 的锁定版本接入；external/ 只收第三方库。
-#
-# 版本锁定（本作自有，不随 Engine/版本锁.cmake 漂移）：
-#   cmake/引擎版本锁.cmake 固定六条版本哈希（三层 × Debug/Release），
-#   构建期直接解析到 Engine/版本缓存/<层>/x64-<配置>/<哈希>/ 的冻结副本。
-#   引擎下层继续迭代时，本作仍停留在已验证的自洽版本，不会被带入不兼容改动；
-#   升级必须显式修改本文件中的哈希并重新完成双配置验证。
+# 外部依赖布局（与 src/ 平级）：
+#   external/Engine/x64-<Debug|Release>/
+#       include/   Engine 三层的对外头快照（已合并）
+#       lib/       EngineFoundation.lib / EngineSystem.lib / EngineRenderer.lib
+#       shaders/   渲染层 SPIR-V（随可执行文件同目录部署）
+#   版本来源记录在 cmake/引擎版本锁.cmake；配置期核对头快照里的版次锚点哈希，
+#   副本被替换或未同步时直接报错。
 #
 # 用法（工作区根目录，需在 Visual Studio 开发人员环境中执行）：
 #   cmake -S . -B out/build/x64-Debug  -G Ninja -DCMAKE_BUILD_TYPE=Debug
@@ -62,58 +57,62 @@ if(MSVC AND CMAKE_GENERATOR MATCHES "Ninja" AND CMAKE_VERSION VERSION_GREATER_EQ
 endif()
 
 # =============================================================================
-# 1. 引擎版本解析 —— 严格锁定到本作声明的六条哈希
+# 1. 外部 Engine 副本与版本核对
 # =============================================================================
 include("${PROJECT_ROOT_DIR}/cmake/引擎版本锁.cmake")
-set(BYJY_ENGINE_CACHE_ROOT "${BYJY_PROJECT_ROOT}/Engine/版本缓存")
+set(SLIVER_ERA_ENGINE_BUNDLE "${PROJECT_ROOT_DIR}/external/Engine")
 
-foreach(_byjy_layer IN ITEMS EngineFoundation EngineSystem EngineRenderer)
-    if("${_byjy_layer}" STREQUAL "EngineFoundation")
-        set(_byjy_prefix "BYJY_ENGINE_FOUNDATION")
-    elseif("${_byjy_layer}" STREQUAL "EngineSystem")
-        set(_byjy_prefix "BYJY_ENGINE_SYSTEM")
-    else()
-        set(_byjy_prefix "BYJY_RENDERER")
-    endif()
-
-    foreach(_byjy_cfg IN ITEMS Debug Release)
-        set(_byjy_version "${SLIVER_ERA_LOCK_${_byjy_layer}_${_byjy_cfg}}")
-        if("${_byjy_version}" STREQUAL "")
-            message(FATAL_ERROR "本作未锁定 ${_byjy_layer} / ${_byjy_cfg} 的版本（cmake/引擎版本锁.cmake）")
+foreach(_byjy_cfg IN ITEMS Debug Release)
+    set(_byjy_bundle_cfg "${SLIVER_ERA_ENGINE_BUNDLE}/x64-${_byjy_cfg}")
+    foreach(_byjy_check IN ITEMS include lib shaders)
+        if(NOT IS_DIRECTORY "${_byjy_bundle_cfg}/${_byjy_check}")
+            message(FATAL_ERROR "外部 Engine 副本缺少 ${_byjy_cfg}/${_byjy_check}：${_byjy_bundle_cfg}/${_byjy_check}")
         endif()
+    endforeach()
 
-        set(_byjy_root "${BYJY_ENGINE_CACHE_ROOT}/${_byjy_layer}/x64-${_byjy_cfg}/${_byjy_version}")
-        set(_byjy_lib  "${_byjy_root}/lib/${_byjy_layer}.lib")
-        set(_byjy_inc  "${_byjy_root}/include")
-        if(NOT EXISTS "${_byjy_lib}" OR NOT IS_DIRECTORY "${_byjy_inc}")
+    # 核对头快照里的版次锚点哈希与本作记录的锁定版本
+    foreach(_byjy_layer IN ITEMS EngineFoundation EngineSystem EngineRenderer)
+        set(_byjy_token "engine_foundation")
+        if("${_byjy_layer}" STREQUAL "EngineSystem")
+            set(_byjy_token "engine_system")
+        elseif("${_byjy_layer}" STREQUAL "EngineRenderer")
+            set(_byjy_token "renderer")
+        endif()
+        set(_byjy_anchor "${_byjy_bundle_cfg}/include/Engine/${_byjy_layer}/版本锚点.h")
+        if(NOT EXISTS "${_byjy_anchor}")
+            message(FATAL_ERROR "外部 Engine 副本缺少 ${_byjy_layer} 的版次锚点：${_byjy_anchor}")
+        endif()
+        file(STRINGS "${_byjy_anchor}" _byjy_stamp_lines REGEX "byjy_stamp_${_byjy_token}_")
+        set(_byjy_found "")
+        foreach(_byjy_line IN LISTS _byjy_stamp_lines)
+            if(_byjy_line MATCHES "byjy_stamp_${_byjy_token}_([0-9a-f]+)")
+                set(_byjy_found "${CMAKE_MATCH_1}")
+                break()
+            endif()
+        endforeach()
+        if(NOT "${_byjy_found}" STREQUAL "${SLIVER_ERA_LOCK_${_byjy_layer}_${_byjy_cfg}}")
             message(FATAL_ERROR
-                "找不到 ${_byjy_layer} / ${_byjy_cfg} 的锁定版本 ${_byjy_version}\n"
-                "  期望目录：${_byjy_root}\n"
-                "  处理方式：① 先构建引擎该层该配置以产出版本缓存；\n"
-                "            ② 或把 cmake/引擎版本锁.cmake 改为缓存中确实存在的版本。")
+                "外部 Engine 副本版本与锁定记录不一致（${_byjy_layer} / ${_byjy_cfg}）\n"
+                "  副本锚点：${_byjy_found}\n"
+                "  锁定记录：${SLIVER_ERA_LOCK_${_byjy_layer}_${_byjy_cfg}}\n"
+                "  处理方式：重新从对应版本缓存导出 external/Engine/x64-${_byjy_cfg}，或更新 cmake/引擎版本锁.cmake。")
         endif()
-
-        set(${_byjy_prefix}_LIB_${_byjy_cfg} "${_byjy_lib}")
-        set(${_byjy_prefix}_SNAPSHOT_${_byjy_cfg} "${_byjy_inc}")
-        # 供版本工具做全链一致性校验与依赖版本记录
-        set(BYJY_RESOLVED_VERSION_${_byjy_layer}_${_byjy_cfg} "${_byjy_version}")
-        set(BYJY_RESOLVED_ROOT_${_byjy_layer}_${_byjy_cfg} "${_byjy_root}")
     endforeach()
 endforeach()
 
-# 与 Engine/版本锁.cmake 的差异仅作提示：本作不跟随共享锁漂移
-if(EXISTS "${BYJY_PROJECT_ROOT}/Engine/版本锁.cmake")
-    include("${BYJY_PROJECT_ROOT}/Engine/版本锁.cmake")
-    foreach(_byjy_layer IN ITEMS EngineFoundation EngineSystem EngineRenderer)
-        foreach(_byjy_cfg IN ITEMS Debug Release)
-            if(NOT "${BYJY_LOCK_${_byjy_layer}_${_byjy_cfg}}" STREQUAL "${SLIVER_ERA_LOCK_${_byjy_layer}_${_byjy_cfg}}")
-                message(STATUS
-                    "版本锁提示：${_byjy_layer} / ${_byjy_cfg} 引擎当前为 ${BYJY_LOCK_${_byjy_layer}_${_byjy_cfg}}，"
-                    "本作仍锁定 ${SLIVER_ERA_LOCK_${_byjy_layer}_${_byjy_cfg}}")
-            endif()
-        endforeach()
-    endforeach()
-endif()
+# 供版本工具记录与锚点注入的分配置路径
+foreach(_byjy_cfg IN ITEMS Debug Release)
+    set(_byjy_bundle_cfg "${SLIVER_ERA_ENGINE_BUNDLE}/x64-${_byjy_cfg}")
+    set(BYJY_ENGINE_SYSTEM_LIB_${_byjy_cfg}     "${_byjy_bundle_cfg}/lib/EngineSystem.lib")
+    set(BYJY_ENGINE_FOUNDATION_LIB_${_byjy_cfg} "${_byjy_bundle_cfg}/lib/EngineFoundation.lib")
+    set(BYJY_RENDERER_LIB_${_byjy_cfg}          "${_byjy_bundle_cfg}/lib/EngineRenderer.lib")
+    set(BYJY_ENGINE_SYSTEM_SNAPSHOT_${_byjy_cfg}     "${_byjy_bundle_cfg}/include")
+    set(BYJY_ENGINE_FOUNDATION_SNAPSHOT_${_byjy_cfg} "${_byjy_bundle_cfg}/include")
+    set(BYJY_RENDERER_SNAPSHOT_${_byjy_cfg}          "${_byjy_bundle_cfg}/include")
+    set(BYJY_RESOLVED_VERSION_EngineFoundation_${_byjy_cfg} "${SLIVER_ERA_LOCK_EngineFoundation_${_byjy_cfg}}")
+    set(BYJY_RESOLVED_VERSION_EngineSystem_${_byjy_cfg}     "${SLIVER_ERA_LOCK_EngineSystem_${_byjy_cfg}}")
+    set(BYJY_RESOLVED_VERSION_EngineRenderer_${_byjy_cfg}   "${SLIVER_ERA_LOCK_EngineRenderer_${_byjy_cfg}}")
+endforeach()
 
 # =============================================================================
 # 2. 接入 Engine 聚合层（EngineSystem + EngineFoundation）
@@ -148,22 +147,14 @@ foreach(_byjy_pair IN ITEMS "EngineSystem|BYJY_ENGINE_SYSTEM_LIB" "EngineFoundat
     string(REPLACE "|" ";" _byjy_parts "${_byjy_pair}")
     list(GET _byjy_parts 0 _byjy_target)
     list(GET _byjy_parts 1 _byjy_base)
-    foreach(_byjy_cfg IN ITEMS DEBUG RELEASE)
-        set(_byjy_cfg_lib "${${_byjy_base}_${_byjy_cfg}}")
-        if(NOT "${_byjy_cfg_lib}" STREQUAL "" AND EXISTS "${_byjy_cfg_lib}")
-            set_target_properties(${_byjy_target} PROPERTIES
-                IMPORTED_LOCATION_${_byjy_cfg} "${_byjy_cfg_lib}")
-        endif()
-    endforeach()
-    if(EXISTS "${${_byjy_base}_Release}")
+    foreach(_byjy_cfg IN ITEMS Debug Release)
+        string(TOUPPER "${_byjy_cfg}" _byjy_cfg_upper)
         set_target_properties(${_byjy_target} PROPERTIES
-            IMPORTED_LOCATION_RELWITHDEBINFO "${${_byjy_base}_Release}"
-            IMPORTED_LOCATION_MINSIZEREL "${${_byjy_base}_Release}")
-    endif()
-endforeach()
-
-foreach(_byjy_cfg IN ITEMS Debug Release)
-    byjy_banben_hedui("Sliver-Era" EngineSystem "${_byjy_cfg}")
+            IMPORTED_LOCATION_${_byjy_cfg_upper} "${${_byjy_base}_${_byjy_cfg}}")
+    endforeach()
+    set_target_properties(${_byjy_target} PROPERTIES
+        IMPORTED_LOCATION_RELWITHDEBINFO "${${_byjy_base}_Release}"
+        IMPORTED_LOCATION_MINSIZEREL "${${_byjy_base}_Release}")
 endforeach()
 
 # =============================================================================
@@ -188,22 +179,14 @@ byjy_jieru_xiaceng(
     "BYJY_RENDERER_LIB_PATH"
 )
 
-foreach(_byjy_cfg IN ITEMS DEBUG RELEASE)
-    set(_byjy_cfg_lib "${BYJY_RENDERER_LIB_${_byjy_cfg}}")
-    if(NOT "${_byjy_cfg_lib}" STREQUAL "" AND EXISTS "${_byjy_cfg_lib}")
-        set_target_properties(EngineRenderer PROPERTIES
-            IMPORTED_LOCATION_${_byjy_cfg} "${_byjy_cfg_lib}")
-    endif()
-endforeach()
-if(EXISTS "${BYJY_RENDERER_LIB_Release}")
-    set_target_properties(EngineRenderer PROPERTIES
-        IMPORTED_LOCATION_RELWITHDEBINFO "${BYJY_RENDERER_LIB_Release}"
-        IMPORTED_LOCATION_MINSIZEREL "${BYJY_RENDERER_LIB_Release}")
-endif()
-
 foreach(_byjy_cfg IN ITEMS Debug Release)
-    byjy_banben_hedui("Sliver-Era" EngineRenderer "${_byjy_cfg}")
+    string(TOUPPER "${_byjy_cfg}" _byjy_cfg_upper)
+    set_target_properties(EngineRenderer PROPERTIES
+        IMPORTED_LOCATION_${_byjy_cfg_upper} "${BYJY_RENDERER_LIB_${_byjy_cfg}}")
 endforeach()
+set_target_properties(EngineRenderer PROPERTIES
+    IMPORTED_LOCATION_RELWITHDEBINFO "${BYJY_RENDERER_LIB_Release}"
+    IMPORTED_LOCATION_MINSIZEREL "${BYJY_RENDERER_LIB_Release}")
 
 # 记录本层构建时使用的下层版本（供后续层或工具判断版本新鲜度）
 byjy_banben_jilu("${CMAKE_BINARY_DIR}")
@@ -223,18 +206,12 @@ foreach(_byjy_cfg IN ITEMS Debug Release)
         string(REPLACE "|" ";" _byjy_parts "${_byjy_pair}")
         list(GET _byjy_parts 0 _byjy_layer)
         list(GET _byjy_parts 1 _byjy_base)
-        set(_byjy_snap "${${_byjy_base}_${_byjy_cfg}}")
-        if(NOT IS_DIRECTORY "${_byjy_snap}")
-            message(FATAL_ERROR
-                "Sliver-Era：${_byjy_layer} 的 ${_byjy_cfg} 头快照目录不存在：${_byjy_snap}\n"
-                "  请先构建引擎对应配置的版本缓存。")
-        endif()
-        byjy_jiaoyan_xiacengtou("Sliver-Era(${_byjy_cfg})" "${_byjy_snap}" "${_byjy_layer}"
+        byjy_jiaoyan_xiacengtou("Sliver-Era(${_byjy_cfg})" "${${_byjy_base}_${_byjy_cfg}}" "${_byjy_layer}"
             "${PROJECT_ROOT_DIR}/src")
     endforeach()
 endforeach()
 
-# 本作包含根：三层快照在前、项目根在后（工程内一律写 Engine/... 全路径）
+# 本作包含根：外部 Engine 头快照在前、项目根在后（工程内一律写 Engine/... 全路径）
 set(BYJY_APP_INC
     "${BYJY_CORE_SNAPSHOT}"
     "${BYJY_SYSTEM_SNAPSHOT}"
@@ -242,33 +219,12 @@ set(BYJY_APP_INC
     "${BYJY_PROJECT_ROOT}"
 )
 
-# 第三方库包含根与导入库（项目内副本，与 src/ 平级的 external/）
-set(SLIVER_ERA_EXTERNAL_ROOT "${PROJECT_ROOT_DIR}/external")
-set(SLIVER_ERA_EXTERNAL_INC
-    "${SLIVER_ERA_EXTERNAL_ROOT}/Json"
-    "${SLIVER_ERA_EXTERNAL_ROOT}/bullet3/src"
-    "${SLIVER_ERA_EXTERNAL_ROOT}/Lua"
-    "${SLIVER_ERA_EXTERNAL_ROOT}/Sol2/include"
-    "${SLIVER_ERA_EXTERNAL_ROOT}/SDL3/include"
-    "${SLIVER_ERA_EXTERNAL_ROOT}/SDL3/include/build_config"
-    "${SLIVER_ERA_EXTERNAL_ROOT}/VulkanMemoryAllocator/include"
-    "${SLIVER_ERA_EXTERNAL_ROOT}/vulkan"
-)
-set(SLIVER_ERA_EXTERNAL_LINK
-    "${SLIVER_ERA_EXTERNAL_ROOT}/vulkan/vulkan-1.lib"
-)
-
 # =============================================================================
 # 5. 渲染层着色器部署
 # =============================================================================
-# 着色器与 EngineRenderer.lib 同版次：从其库路径上溯两级得到版本根，取其 shaders/。
 foreach(_byjy_cfg IN ITEMS Debug Release)
-    get_filename_component(_byjy_renderer_root "${BYJY_RENDERER_LIB_${_byjy_cfg}}/../.." ABSOLUTE)
-    set(BYJY_RENDERER_SHADERS_${_byjy_cfg} "${_byjy_renderer_root}/shaders")
+    set(BYJY_RENDERER_SHADERS_${_byjy_cfg} "${SLIVER_ERA_ENGINE_BUNDLE}/x64-${_byjy_cfg}/shaders")
 endforeach()
-if(NOT IS_DIRECTORY "${BYJY_RENDERER_SHADERS_Debug}" AND NOT IS_DIRECTORY "${BYJY_RENDERER_SHADERS_Release}")
-    message(FATAL_ERROR "未找到渲染层着色器目录：${BYJY_RENDERER_SHADERS_Debug}")
-endif()
 set(BYJY_RENDERER_SHADERS
     "$<IF:$<CONFIG:Debug>,${BYJY_RENDERER_SHADERS_Debug},${BYJY_RENDERER_SHADERS_Release}>")
 
@@ -284,11 +240,8 @@ if(NOT SLIVER_ERA_SOURCES)
 endif()
 
 add_executable(sliver_era ${SLIVER_ERA_SOURCES})
-target_include_directories(sliver_era PRIVATE ${BYJY_APP_INC} ${SLIVER_ERA_EXTERNAL_INC})
-target_link_libraries(sliver_era PRIVATE
-    EngineFoundation EngineSystem EngineRenderer
-    ${SLIVER_ERA_EXTERNAL_LINK}
-)
+target_include_directories(sliver_era PRIVATE ${BYJY_APP_INC})
+target_link_libraries(sliver_era PRIVATE EngineFoundation EngineSystem EngineRenderer)
 
 if(MSVC)
     # /utf-8：源码与执行字符集统一 UTF-8（工程文件名、标识符、文案均含中文）
