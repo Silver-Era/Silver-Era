@@ -1,0 +1,57 @@
+#pragma once
+
+#include <cstdint>
+
+#include "物品类型.h"
+
+namespace Sliver_Era
+{
+    /*
+    物品格
+    一格物品的类型与数量；数量为 0 表示空格。
+    */
+    struct 物品格
+    {
+        //物品类型
+        物品类型 物品 = 物品类型::无;
+        //堆叠数量
+        std::uint32_t 数量 = 0;
+    };
+
+    /*
+    物品栏
+    固定 9 格，按格堆叠；添加先补未满堆叠再占空格。
+    */
+    class 物品栏
+    {
+    public:
+        // 清空全部格子并复位选中
+        void 清空(void);
+        // 添加物品，返回实际入包数量
+        std::uint32_t 添加(物品类型 type, std::uint32_t count);
+        // 移除物品，返回实际移除数量
+        std::uint32_t 移除(物品类型 type, std::uint32_t count);
+        // 指定物品的总数量
+        std::uint32_t 数量获取(物品类型 type) const;
+        // 指定格子快照（越界返回空格）
+        物品格 格子获取(std::int32_t index) const;
+        // 已用格数（数量大于 0）
+        std::int32_t 已用格数(void) const;
+        // 选中格设置（越界忽略）
+        void 选中设置(std::int32_t index);
+        // 选中格获取
+        std::int32_t 选中获取(void) const;
+
+    private:
+        //九个物品格
+        物品格 格子[物品栏格数]{};
+        //当前选中格
+        std::int32_t 选中 = 0;
+    };
+
+    /*
+    物品栏自检
+    校验堆叠拆分、跨格添加、满包溢出、移除归零、选中与映射。
+    */
+    bool 物品栏自检运行(void);
+}

@@ -1040,9 +1040,19 @@ namespace Sliver_Era
         bool changed = false;
         if (left_edge)
         {
+            // 记录破坏前的方块类型用于掉落
+            const 方块类型 broken = world_block_get(hit.x, hit.y, hit.z);
             changed = 命中破坏(世界区块, hit);
             if (changed)
+            {
                 修改记录添加(hit.x, hit.y, hit.z, 方块类型::空气);
+                // 掉落物直接入包（水暂不采集）
+                const 物品类型 drop = 物品从方块(broken);
+                if (drop != 物品类型::无 && drop != 物品类型::水
+                    && 背包.添加(drop, 1) > 0)
+                    engine::logger.info("玩法：获得 {} ×1（共 {}）",
+                        物品类型名称(drop), 背包.数量获取(drop));
+            }
         }
         else if (right_edge)
         {
