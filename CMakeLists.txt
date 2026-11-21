@@ -259,6 +259,15 @@ set_target_properties(sliver_era PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>"
 )
 
+# 运行时资产：每次构建后复制到可执行文件同目录（配置、后续的关卡/角色资产）
+add_custom_command(TARGET sliver_era POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${PROJECT_ROOT_DIR}/assets"
+            "$<TARGET_FILE_DIR:sliver_era>/assets"
+    COMMENT "部署游戏资产 → $<TARGET_FILE_DIR:sliver_era>/assets"
+    VERBATIM
+)
+
 # 着色器随可执行文件同目录部署
 add_custom_command(TARGET sliver_era POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory

@@ -1,13 +1,14 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <string>
 
 namespace Sliver_Era
 {
     /*
     应用配置
-    窗口、渲染器与场景基线的启动参数；命令行可覆盖其中一部分。
+    窗口、渲染器与场景基线的启动参数；默认值 → JSON → 命令行。
     */
     struct 应用配置
     {
@@ -35,6 +36,8 @@ namespace Sliver_Era
         bool 状态自检 = false;
         //模块调度自检（注册/初始化/更新/关闭顺序）
         bool 模块自检 = false;
+        //配置加载自检
+        bool 配置自检 = false;
 
         //相机位置（世界坐标）
         float 相机位置[3] = { 0.0f, 6.0f, 14.0f };
@@ -60,10 +63,30 @@ namespace Sliver_Era
     };
 
     /*
+    配置加载
+    从 JSON 文件读取并覆盖配置；文件缺失或解析失败时保留默认值并返回假。
+    非法字段回落默认值或钳制到合法区间，并记录警告。
+    */
+    bool 配置加载(应用配置& config, const std::filesystem::path& path);
+
+    /*
+    配置路径预扫描
+    在正式解析前取出 --config 指定的路径；未指定时保持 path 不变。
+    */
+    void 配置路径解析(int argc, char** argv, std::filesystem::path& path);
+
+    /*
+    配置自检
+    校验默认配置、缺失文件与非法值配置的加载与归一结果。
+    */
+    bool 配置自检运行(const std::filesystem::path& default_path);
+
+    /*
     配置解析
     解析命令行覆盖项并写回配置；未知参数忽略。
     支持：--width N、--height N、--frames N、--updates N、--fps N、--msaa N、
-          --title TEXT、--vsync on|off、--hidden、--self-test、--state-test、--module-test
+          --title TEXT、--vsync on|off、--config PATH、--hidden、--self-test、
+          --state-test、--module-test、--config-test
     */
     bool 配置解析(应用配置& config, int argc, char** argv);
 }

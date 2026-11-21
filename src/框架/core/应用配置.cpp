@@ -1,14 +1,31 @@
 #include "应用配置.h"
 
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
-#include <string>
+#include <exception>
+#include <fstream>
 #include <string_view>
+
+#include <nlohmann/json.hpp>
+
+#include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 
 namespace Sliver_Era
 {
     namespace
     {
+        //JSON 类型别名
+        using Json = nlohmann::json;
+
+        //字段读取结果
+        enum class 读取结果
+        {
+            缺失,
+            非法,
+            成功
+        };
+
         /*
         读取无符号整数参数
         成功时写入 out 并返回真；缺失或非法返回假。
@@ -46,6 +63,348 @@ namespace Sliver_Era
             ++index;
             return !out.empty();
         }
+
+        //路径转 UTF-8 文本（日志用）
+        std::string 路径文本(const std::filesystem::path& path)
+        {
+            const std::u8string u8 = path.u8string();
+            return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
+        }
+
+        //UTF-8 文本转路径
+        std::filesystem::path 文本路径(const std::string& text)
+        {
+            const std::u8string u8(reinterpret_cast<const char8_t*>(text.data()), text.size());
+            return std::filesystem::path(u8);
+        }
+
+        //字段：无符号整数
+        读取结果 取无符号(const Json& object, const char* key,
+            std::uint64_t minimum, std::uint64_t maximum, std::uint64_t& out)
+        {
+            if (!object.contains(key))
+                return 读取结果::缺失;
+            if (!object[key].is_number())
+                return 读取结果::非法;
+
+            const double value = object[key].get<double>();
+            //要求整数且在区间内
+            if (value < static_cast<double>(minimum) || value > static_cast<double>(maximum)
+                || std::floor(value) != value)
+                return 读取结果::非法;
+
+            out = static_cast<std::uint64_t>(value);
+            return 读取结果::成功;
+        }
+
+        //字段：浮点数
+        读取结果 取浮点(const Json& object, const char* key,
+            float minimum, float maximum, float& out)
+        {
+            if (!object.contains(key))
+                return 读取结果::缺失;
+            if (!object[key].is_number())
+                return 读取结果::非法;
+
+            const float value = object[key].get<float>();
+            if (!(value >= minimum && value <= maximum))
+                return 读取结果::非法;
+
+            out = value;
+            return 读取结果::成功;
+        }
+
+        //字段：布尔
+        读取结果 取布尔(const Json& object, const char* key, bool& out)
+        {
+            if (!object.contains(key))
+                return 读取结果::缺失;
+            if (!object[key].is_boolean())
+                return 读取结果::非法;
+
+            out = object[key].get<bool>();
+            return 读取结果::成功;
+        }
+
+        //字段：非空文本
+        读取结果 取文本(const Json& object, const char* key, std::string& out)
+        {
+            if (!object.contains(key))
+                return 读取结果::缺失;
+            if (!object[key].is_string())
+                return 读取结果::非法;
+
+            const std::string value = object[key].get<std::string>();
+            if (value.empty() || value.size() > 128)
+                return 读取结果::非法;
+
+            out = value;
+            return 读取结果::成功;
+        }
+
+        //字段：浮点数组
+        读取结果 取浮点数组(const Json& object, const char* key,
+            float* out, std::size_t count, float minimum, float maximum)
+        {
+            if (!object.contains(key))
+                return 读取结果::缺失;
+            if (!object[key].is_array() || object[key].size() != count)
+                return 读取结果::非法;
+
+            for (std::size_t index = 0; index < count; ++index)
+            {
+                const Json& item = object[key][index];
+                if (!item.is_number())
+                    return 读取结果::非法;
+                const float value = item.get<float>();
+                if (!(value >= minimum && value <= maximum))
+                    return 读取结果::非法;
+                out[index] = value;
+            }
+            return 读取结果::成功;
+        }
+    }
+
+    bool 配置加载(应用配置& config, const std::filesystem::path& path)
+    {
+        //打开配置文件
+        std::ifstream file(path, std::ios::binary);
+        if (!file)
+        {
+            engine::logger.warn("配置：未找到 {}，使用默认值", 路径文本(path));
+            return false;
+        }
+
+        //解析 JSON
+        Json root;
+        try
+        {
+            file >> root;
+        }
+        catch (const std::exception& error)
+        {
+            engine::logger.warn("配置：解析失败 {}（{}），使用默认值", 路径文本(path), error.what());
+            return false;
+        }
+        if (!root.is_object())
+        {
+            engine::logger.warn("配置：根节点不是对象（{}），使用默认值", 路径文本(path));
+            return false;
+        }
+
+        //窗口
+        if (root.contains("窗口") && root["窗口"].is_object())
+        {
+            const Json& section = root["窗口"];
+            std::uint64_t number = 0;
+            if (取无符号(section, "宽度", 320, 16384, number) == 读取结果::成功)
+                config.窗口宽度 = static_cast<std::uint32_t>(number);
+            else if (取无符号(section, "宽度", 320, 16384, number) == 读取结果::非法)
+                engine::logger.warn("配置：窗口.宽度 非法，保留默认值");
+
+            if (取无符号(section, "高度", 240, 16384, number) == 读取结果::成功)
+                config.窗口高度 = static_cast<std::uint32_t>(number);
+            else if (取无符号(section, "高度", 240, 16384, number) == 读取结果::非法)
+                engine::logger.warn("配置：窗口.高度 非法，保留默认值");
+
+            std::string title;
+            if (取文本(section, "标题", title) == 读取结果::成功)
+                config.窗口标题 = title;
+            else if (取文本(section, "标题", title) == 读取结果::非法)
+                engine::logger.warn("配置：窗口.标题 非法，保留默认值");
+
+            bool vsync = true;
+            if (取布尔(section, "垂直同步", vsync) == 读取结果::成功)
+                config.垂直同步 = vsync;
+            else if (取布尔(section, "垂直同步", vsync) == 读取结果::非法)
+                engine::logger.warn("配置：窗口.垂直同步 非法，保留默认值");
+        }
+
+        //渲染
+        if (root.contains("渲染") && root["渲染"].is_object())
+        {
+            const Json& section = root["渲染"];
+            std::uint64_t number = 0;
+
+            const 读取结果 msaa = 取无符号(section, "多重采样", 1, 8, number);
+            if (msaa == 读取结果::成功
+                && (number == 1 || number == 2 || number == 4 || number == 8))
+                config.多重采样 = static_cast<std::uint32_t>(number);
+            else if (msaa == 读取结果::非法
+                || (msaa == 读取结果::成功 && number != 1 && number != 2 && number != 4 && number != 8))
+                engine::logger.warn("配置：渲染.多重采样 仅支持 1/2/4/8，保留默认值");
+
+            const 读取结果 fps = 取无符号(section, "帧率上限", 0, 1000, number);
+            if (fps == 读取结果::成功)
+                config.帧率上限 = static_cast<std::uint32_t>(number);
+            else if (fps == 读取结果::非法)
+                engine::logger.warn("配置：渲染.帧率上限 非法，保留默认值");
+        }
+
+        //相机
+        if (root.contains("相机") && root["相机"].is_object())
+        {
+            const Json& section = root["相机"];
+            float values[3] = {};
+            if (取浮点数组(section, "位置", values, 3, -100000.0f, 100000.0f) == 读取结果::成功)
+                std::memcpy(config.相机位置, values, sizeof(values));
+            else if (取浮点数组(section, "位置", values, 3, -100000.0f, 100000.0f) == 读取结果::非法)
+                engine::logger.warn("配置：相机.位置 非法，保留默认值");
+
+            if (取浮点数组(section, "注视", values, 3, -100000.0f, 100000.0f) == 读取结果::成功)
+                std::memcpy(config.相机注视, values, sizeof(values));
+            else if (取浮点数组(section, "注视", values, 3, -100000.0f, 100000.0f) == 读取结果::非法)
+                engine::logger.warn("配置：相机.注视 非法，保留默认值");
+
+            //视场角按度读取，内部存弧度
+            float fov_deg = 60.0f;
+            if (取浮点(section, "视场角", 10.0f, 120.0f, fov_deg) == 读取结果::成功)
+                config.相机视场角 = fov_deg * 0.017453292f;
+            else if (取浮点(section, "视场角", 10.0f, 120.0f, fov_deg) == 读取结果::非法)
+                engine::logger.warn("配置：相机.视场角 非法，保留默认值");
+
+            float near_plane = config.相机近平面;
+            float far_plane = config.相机远平面;
+            if (取浮点(section, "近平面", 0.001f, 10000.0f, near_plane) == 读取结果::成功)
+                config.相机近平面 = near_plane;
+            if (取浮点(section, "远平面", 0.1f, 1000000.0f, far_plane) == 读取结果::成功)
+                config.相机远平面 = far_plane;
+            //近远平面交叉校验
+            if (!(config.相机远平面 > config.相机近平面))
+            {
+                engine::logger.warn("配置：相机远平面不大于近平面，恢复默认值");
+                config.相机近平面 = 0.1f;
+                config.相机远平面 = 2000.0f;
+            }
+        }
+
+        //场景
+        if (root.contains("场景") && root["场景"].is_object())
+        {
+            const Json& section = root["场景"];
+            float values[4] = {};
+            if (取浮点数组(section, "清屏色", values, 4, 0.0f, 1.0f) == 读取结果::成功)
+                std::memcpy(config.清屏色, values, sizeof(values));
+            else if (取浮点数组(section, "清屏色", values, 4, 0.0f, 1.0f) == 读取结果::非法)
+                engine::logger.warn("配置：场景.清屏色 非法，保留默认值");
+
+            float direction[3] = {};
+            if (取浮点数组(section, "光照方向", direction, 3, -1.0f, 1.0f) == 读取结果::成功)
+            {
+                //全零方向非法
+                if (direction[0] == 0.0f && direction[1] == 0.0f && direction[2] == 0.0f)
+                    engine::logger.warn("配置：场景.光照方向 全零，保留默认值");
+                else
+                    std::memcpy(config.光照方向, direction, sizeof(direction));
+            }
+            else if (取浮点数组(section, "光照方向", direction, 3, -1.0f, 1.0f) == 读取结果::非法)
+                engine::logger.warn("配置：场景.光照方向 非法，保留默认值");
+
+            float color[3] = {};
+            if (取浮点数组(section, "光照颜色", color, 3, 0.0f, 1.0f) == 读取结果::成功)
+                std::memcpy(config.光照颜色, color, sizeof(color));
+            else if (取浮点数组(section, "光照颜色", color, 3, 0.0f, 1.0f) == 读取结果::非法)
+                engine::logger.warn("配置：场景.光照颜色 非法，保留默认值");
+
+            float number = config.光照强度;
+            if (取浮点(section, "光照强度", 0.0f, 100.0f, number) == 读取结果::成功)
+                config.光照强度 = number;
+            else if (取浮点(section, "光照强度", 0.0f, 100.0f, number) == 读取结果::非法)
+                engine::logger.warn("配置：场景.光照强度 非法，保留默认值");
+
+            number = config.环境光;
+            if (取浮点(section, "环境光", 0.0f, 1.0f, number) == 读取结果::成功)
+                config.环境光 = number;
+            else if (取浮点(section, "环境光", 0.0f, 1.0f, number) == 读取结果::非法)
+                engine::logger.warn("配置：场景.环境光 非法，保留默认值");
+        }
+
+        engine::logger.info("配置：已加载 {}", 路径文本(path));
+        return true;
+    }
+
+    void 配置路径解析(int argc, char** argv, std::filesystem::path& path)
+    {
+        for (int index = 1; index < argc; ++index)
+        {
+            if (std::string_view(argv[index]) != "--config")
+                continue;
+
+            //缺少参数值则保持默认路径
+            if (index + 1 >= argc)
+                return;
+
+            const std::string text = argv[index + 1];
+            if (!text.empty())
+                path = 文本路径(text);
+            return;
+        }
+    }
+
+    bool 配置自检运行(const std::filesystem::path& default_path)
+    {
+        bool ok = true;
+
+        //默认配置必须可加载
+        应用配置 loaded{};
+        if (!配置加载(loaded, default_path))
+        {
+            engine::logger.error("配置自检：默认配置加载失败");
+            ok = false;
+        }
+        if (loaded.窗口宽度 < 320 || loaded.窗口高度 < 240)
+        {
+            engine::logger.error("配置自检：窗口尺寸非法");
+            ok = false;
+        }
+        if (loaded.多重采样 != 1 && loaded.多重采样 != 2
+            && loaded.多重采样 != 4 && loaded.多重采样 != 8)
+        {
+            engine::logger.error("配置自检：多重采样非法");
+            ok = false;
+        }
+        if (!(loaded.相机远平面 > loaded.相机近平面))
+        {
+            engine::logger.error("配置自检：相机近远平面非法");
+            ok = false;
+        }
+
+        //缺失文件必须保留默认值且返回假
+        应用配置 missing{};
+        const std::uint32_t default_width = missing.窗口宽度;
+        if (配置加载(missing, default_path.parent_path() / std::filesystem::path(u8"不存在的配置.json")))
+        {
+            engine::logger.error("配置自检：缺失文件未被识别");
+            ok = false;
+        }
+        if (missing.窗口宽度 != default_width)
+        {
+            engine::logger.error("配置自检：缺失文件破坏了默认值");
+            ok = false;
+        }
+
+        //非法值必须回落默认值
+        应用配置 invalid{};
+        const std::filesystem::path invalid_path = default_path.parent_path()
+            / std::filesystem::path(u8"非法配置_测试.json");
+        if (!配置加载(invalid, invalid_path))
+        {
+            engine::logger.error("配置自检：非法值配置读取失败");
+            ok = false;
+        }
+        if (invalid.窗口宽度 != 1600 || invalid.多重采样 != 4)
+        {
+            engine::logger.error("配置自检：非法值未回落默认值");
+            ok = false;
+        }
+        if (!(invalid.相机远平面 > invalid.相机近平面))
+        {
+            engine::logger.error("配置自检：非法近远平面未修正");
+            ok = false;
+        }
+
+        engine::logger.info("配置自检：{}", ok ? "通过" : "失败");
+        return ok;
     }
 
     bool 配置解析(应用配置& config, int argc, char** argv)
@@ -127,6 +486,13 @@ namespace Sliver_Era
                 else
                     return false;
             }
+            //配置文件路径（已由预扫描处理，这里只消费参数值）
+            else if (argument == "--config")
+            {
+                std::string value;
+                if (!参数读取文本(argc, argv, index, value))
+                    return false;
+            }
             //隐藏窗口
             else if (argument == "--hidden")
             {
@@ -166,6 +532,14 @@ namespace Sliver_Era
                 config.垂直同步 = false;
                 config.多重采样 = 1;
                 config.模块自检 = true;
+            }
+            /*
+            配置加载自检
+            校验默认配置、缺失文件与非法值配置的加载与归一。
+            */
+            else if (argument == "--config-test")
+            {
+                config.配置自检 = true;
             }
         }
 

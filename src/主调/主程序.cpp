@@ -1,26 +1,42 @@
 #include <cstdio>
+#include <filesystem>
 
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 #include "框架/游戏应用.h"
 
 /*
 主程序
-<1>解析命令行配置（窗口尺寸、最大帧数、隐藏窗口、自检）
-<2>构造游戏应用并执行初始化、主循环与关闭
-<3>返回进程退出码
+<1>解析配置路径与命令行（默认值 → JSON → 命令行）
+<2>配置自检模式直接运行配置校验
+<3>构造游戏应用并执行初始化、主循环与关闭
 */
 int main(int argc, char** argv)
 {
     //设置日志根目录（空串表示整个项目）
     engine::logger.root_set("");
 
-    //解析命令行
+    //默认配置路径：可执行文件目录/assets/config/游戏配置.json
+    const std::filesystem::path exe_path = std::filesystem::absolute(argv[0]);
+    std::filesystem::path config_path = exe_path.parent_path()
+        / std::filesystem::path(u8"assets/config/游戏配置.json");
+
+    //预扫描 --config
+    Sliver_Era::配置路径解析(argc, argv, config_path);
+
+    //默认值 → JSON
     Sliver_Era::应用配置 config{};
+    Sliver_Era::配置加载(config, config_path);
+
+    //JSON → 命令行
     if (!Sliver_Era::配置解析(config, argc, argv))
     {
         engine::logger.error("框架：命令行参数非法");
         return 2;
     }
+
+    //配置自检不进入渲染
+    if (config.配置自检)
+        return Sliver_Era::配置自检运行(config_path) ? 0 : 1;
 
     //构造游戏应用
     Sliver_Era::游戏应用 app;
