@@ -21,6 +21,8 @@ namespace Sliver_Era
         constexpr float 区块颜色[4] = { 0.30f, 0.60f, 0.25f, 1.0f };
         //基准立方体颜色（RGBA）
         constexpr float 立方体颜色[4] = { 0.85f, 0.56f, 0.30f, 1.0f };
+        //掉落物颜色（RGBA）
+        constexpr float 掉落物颜色[4] = { 0.95f, 0.78f, 0.25f, 1.0f };
         //固定更新步长（秒）
         constexpr float 固定步长 = 1.0f / 60.0f;
         //单帧最大追赶步数（防止死亡螺旋）
@@ -650,6 +652,9 @@ namespace Sliver_Era
         }
         //更新全部实体组件（编号升序）
         实体表.更新(dt);
+        //掉落物推进与拾取
+        if (玩家 != nullptr)
+            掉落物.更新(dt, 玩家->状态获取().position, 背包);
         //F5 按下沿切换相机模式
         const bool f5 = 输入.键按住(engine::INPUT_KEY_F5);
         if (f5 && !f5_held)
@@ -891,6 +896,8 @@ namespace Sliver_Era
 
         //清空世界区块
         世界区块.清空();
+        //清空掉落物
+        掉落物.清空();
         //卸载全部区块网格
         世界网格.清空();
         //清空实体（玩家组件指针先失效）
@@ -1079,16 +1086,19 @@ namespace Sliver_Era
             if (changed)
             {
                 修改记录添加(hit.x, hit.y, hit.z, 方块类型::空气);
-                // 按掉落表逐项入包
+                // 按掉落表生成世界掉落物（方块中心）
                 const 掉落表 drops = 方块掉落获取(broken);
+                const float drop_x = static_cast<float>(hit.x) + 0.5f;
+                const float drop_y = static_cast<float>(hit.y) + 0.5f;
+                const float drop_z = static_cast<float>(hit.z) + 0.5f;
                 for (std::int32_t index = 0; index < drops.数量; ++index)
                 {
                     const 掉落项& drop = drops.项[index];
-                    const std::uint32_t added = 背包.添加(drop.物品, drop.数量);
-                    if (added > 0)
-                        engine::logger.info("玩法：获得 {} ×{}（共 {}）",
-                            物品类型名称(drop.物品), added,
-                            背包.数量获取(drop.物品));
+                    if (掉落物.生成(drop_x, drop_y, drop_z, drop.物品, drop.数量))
+                        engine::logger.info("玩法：掉落 {}", 物品类型名称(drop.物品));
+                    else
+                        engine::logger.warn("玩法：掉落物容量已满，丢弃 {}",
+                            物品类型名称(drop.物品));
                 }
             }
         }
@@ -1328,6 +1338,23 @@ namespace Sliver_Era
                 static_cast<float>(entry.first.z * 区块边长) };
             transform_build(chunk_transform, chunk_position, 0.0f, unit_scale);
             renderer.resource().mesh_draw(entry.second.first, chunk_transform, 区块颜色);
+        }
+
+        //世界掉落物：小型旋转立方体
+        if (cube_mesh != 0)
+        {
+            for (std::int32_t index = 0; index < 掉落物容量; ++index)
+            {
+                const 掉落实体 drop = 掉落物.快照获取(index);
+                //跳过空槽
+                if (!drop.活动)
+                    continue;
+                float drop_transform[16] = {};
+                const float drop_scale[3] = { 0.25f, 0.25f, 0.25f };
+                transform_build(drop_transform, drop.position,
+                    simulated_seconds * 2.0f + static_cast<float>(index), drop_scale);
+                renderer.resource().mesh_draw(cube_mesh, drop_transform, 掉落物颜色);
+            }
         }
 
         //立方体变换（以玩家脚底为基准，朝向取玩家偏航）
