@@ -12,6 +12,7 @@
 #endif
 
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
+#include "Engine/EngineFoundation/src/time/Timer/计时器.h"
 #include "世界/方块交互.h"
 #include "世界/地形生成.h"
 #include "世界/生物群系.h"
@@ -54,13 +55,13 @@ namespace Sliver_Era
         //单帧最大追赶步数（防止死亡螺旋）
         constexpr int 最大追赶步数 = 5;
 
-        //世界重建耗时计时时钟
-        using 计时时钟 = std::chrono::steady_clock;
+        //世界重建耗时计时时钟（引擎时钟别名）
+        using 计时时钟 = engine::Clock;
 
-        //两个时间点之间的毫秒差
-        double 毫秒差(计时时钟::time_point from, 计时时钟::time_point to)
+        //两个时间点之间的毫秒差（引擎计时单位换算）
+        double 毫秒差(engine::TimePoint from, engine::TimePoint to)
         {
-            return std::chrono::duration<double, std::milli>(to - from).count();
+            return engine::Timer::Milli_units(to - from);
         }
 
         //状态名称（日志用）
@@ -573,7 +574,7 @@ namespace Sliver_Era
             return ok ? 0 : 1;
         }
 
-        using clock = std::chrono::steady_clock;
+        using clock = engine::Clock;
         clock::time_point last_time = clock::now();
         //固定步长累加器（秒）
         double accumulator = 0.0;
