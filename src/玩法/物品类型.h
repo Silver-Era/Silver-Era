@@ -20,6 +20,9 @@ namespace Sliver_Era
         水 = 5
     };
 
+    // 物品类型总数（含「无」）
+    inline constexpr std::uint8_t 物品类型数量 = 6;
+
     // 单格堆叠上限
     inline constexpr std::uint32_t 物品堆叠上限 = 64;
     // 物品栏格数

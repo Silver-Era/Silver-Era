@@ -93,6 +93,21 @@ namespace Sliver_Era
         return 格子[index];
     }
 
+    void 物品栏::格子设置(std::int32_t index, 物品类型 item, std::uint32_t count)
+    {
+        //越界忽略
+        if (index < 0 || index >= 物品栏格数)
+            return;
+        //无效物品或零数量清空
+        if (item == 物品类型::无 || count == 0)
+        {
+            格子[index] = 物品格{};
+            return;
+        }
+        格子[index].物品 = item;
+        格子[index].数量 = count > 物品堆叠上限 ? 物品堆叠上限 : count;
+    }
+
     物品格 物品栏::选中格子获取(void) const
     {
         return 格子获取(选中);

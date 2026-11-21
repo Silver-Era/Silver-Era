@@ -40,12 +40,23 @@ namespace Sliver_Era
             edits.push_back(item);
         }
 
+        // 物品栏
+        Json inventory = Json::array();
+        for (const auto& slot : save.物品栏)
+        {
+            Json item = Json::object();
+            item["item"] = static_cast<std::uint32_t>(slot.物品);
+            item["count"] = slot.数量;
+            inventory.push_back(item);
+        }
+
         // 根节点
         Json root = Json::object();
         root["version"] = save.版本;
         root["seed"] = save.种子;
         root["player"] = player;
         root["edits"] = edits;
+        root["inventory"] = inventory;
         return root;
     }
 
@@ -113,6 +124,30 @@ namespace Sliver_Era
             edit.z = item["z"].get<std::int32_t>();
             edit.方块 = static_cast<方块类型>(block);
             loaded.修改记录.push_back(edit);
+        }
+
+        // 物品栏（旧档可缺失，按空包处理）
+        if (root.contains("inventory"))
+        {
+            const nlohmann::json& inventory = root["inventory"];
+            if (!inventory.is_array() || inventory.size() > 存档物品格数)
+                return false;
+            std::size_t index = 0;
+            for (const auto& item : inventory)
+            {
+                if (!item.is_object() || !item.contains("item") || !item.contains("count"))
+                    return false;
+                if (!item["item"].is_number_unsigned() || !item["count"].is_number_unsigned())
+                    return false;
+                const std::uint32_t id = item["item"].get<std::uint32_t>();
+                const std::uint32_t count = item["count"].get<std::uint32_t>();
+                // 物品编号与堆叠数量必须合法
+                if (id >= 物品类型数量 || count > 物品堆叠上限)
+                    return false;
+                loaded.物品栏[index].物品 = static_cast<物品类型>(id);
+                loaded.物品栏[index].数量 = count;
+                ++index;
+            }
         }
 
         out = std::move(loaded);

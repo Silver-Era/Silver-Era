@@ -121,6 +121,11 @@ namespace Sliver_Era
         存档 = 存档默认创建(默认世界种子);
         存档读取(存档文件路径(), 存档);
 
+        //恢复背包
+        for (std::size_t index = 0; index < 存档物品格数; ++index)
+            背包.格子设置(static_cast<std::int32_t>(index),
+                存档.物品栏[index].物品, 存档.物品栏[index].数量);
+
         //用户设置（saves/设置.json）覆盖启动配置
         设置 = 设置默认获取(config);
         if (设置加载(设置文件路径(), 设置))
@@ -947,6 +952,13 @@ namespace Sliver_Era
             存档.玩家.position[2] = player_state.position[2];
             存档.玩家.yaw = player_state.yaw;
             存档.玩家.pitch = player_state.pitch;
+            //保存背包
+            for (std::size_t index = 0; index < 存档物品格数; ++index)
+            {
+                const 物品格 slot = 背包.格子获取(static_cast<std::int32_t>(index));
+                存档.物品栏[index].物品 = slot.物品;
+                存档.物品栏[index].数量 = slot.数量;
+            }
             存档写入(存档文件路径(), 存档);
         }
 

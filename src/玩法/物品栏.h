@@ -35,6 +35,8 @@ namespace Sliver_Era
         std::uint32_t 数量获取(物品类型 type) const;
         // 指定格子快照（越界返回空格）
         物品格 格子获取(std::int32_t index) const;
+        // 直接设置格子（读档用；越界忽略，零数量清空，超上限钳制）
+        void 格子设置(std::int32_t index, 物品类型 item, std::uint32_t count);
         // 选中格快照
         物品格 选中格子获取(void) const;
         // 已用格数（数量大于 0）
