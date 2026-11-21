@@ -56,19 +56,24 @@ namespace Sliver_Era
             "白银纪元",
             engine::Ui_Color{ 0.95f, 0.93f, 0.85f, 1.0f });
 
-        // 开始 / 退出按钮
+        // 开始 / 设置 / 退出按钮
         开始按钮 = ui->button_create(菜单面板,
-            engine::Ui_Rect{ center_x - 110.0f * scale_x, 430.0f * scale_y,
+            engine::Ui_Rect{ center_x - 110.0f * scale_x, 420.0f * scale_y,
                 220.0f * scale_x, 56.0f * scale_y },
             "开始游戏", &游戏界面::开始点击, this);
+        设置按钮 = ui->button_create(菜单面板,
+            engine::Ui_Rect{ center_x - 110.0f * scale_x, 490.0f * scale_y,
+                220.0f * scale_x, 56.0f * scale_y },
+            "设置", &游戏界面::设置点击, this);
         退出按钮 = ui->button_create(菜单面板,
-            engine::Ui_Rect{ center_x - 110.0f * scale_x, 510.0f * scale_y,
+            engine::Ui_Rect{ center_x - 110.0f * scale_x, 560.0f * scale_y,
                 220.0f * scale_x, 56.0f * scale_y },
             "退出", &游戏界面::退出点击, this);
 
         // 任一控件创建失败
         if (准星横 == 0 || 准星竖 == 0 || 信息标签 == 0
-            || 菜单面板 == 0 || 标题标签 == 0 || 开始按钮 == 0 || 退出按钮 == 0)
+            || 菜单面板 == 0 || 标题标签 == 0 || 开始按钮 == 0 || 设置按钮 == 0
+            || 退出按钮 == 0)
         {
             engine::logger.error("游戏界面：控件创建失败");
             return false;
@@ -76,7 +81,7 @@ namespace Sliver_Era
 
         // 初始显示菜单，隐藏 HUD
         菜单显隐设置(true);
-        engine::logger.info("游戏界面：已建立（控件 7 个）");
+        engine::logger.info("游戏界面：已建立（控件 8 个）");
         return true;
     }
 
@@ -90,8 +95,10 @@ namespace Sliver_Era
         菜单面板 = 0;
         标题标签 = 0;
         开始按钮 = 0;
+        设置按钮 = 0;
         退出按钮 = 0;
         退出请求 = false;
+        设置请求 = false;
     }
 
     bool 游戏界面::可用(void) const
@@ -114,6 +121,8 @@ namespace Sliver_Era
         if (标题标签 != 0)
             ++count;
         if (开始按钮 != 0)
+            ++count;
+        if (设置按钮 != 0)
             ++count;
         if (退出按钮 != 0)
             ++count;
@@ -141,6 +150,7 @@ namespace Sliver_Era
         ui->visible_set(菜单面板, visible);
         ui->visible_set(标题标签, visible);
         ui->visible_set(开始按钮, visible);
+        ui->visible_set(设置按钮, visible);
         ui->visible_set(退出按钮, visible);
 
         // HUD 与菜单互斥
@@ -162,12 +172,30 @@ namespace Sliver_Era
         return requested;
     }
 
+    bool 游戏界面::设置请求取走(void)
+    {
+        // 取走即清零
+        const bool requested = 设置请求;
+        设置请求 = false;
+        return requested;
+    }
+
     void 游戏界面::开始点击(engine::Ui_Handle, void* user)
     {
         // 关闭菜单
         游戏界面* self = static_cast<游戏界面*>(user);
         if (self != nullptr)
             self->菜单显隐设置(false);
+    }
+
+    void 游戏界面::设置点击(engine::Ui_Handle, void* user)
+    {
+        // 登记设置请求
+        游戏界面* self = static_cast<游戏界面*>(user);
+        if (self == nullptr)
+            return;
+        self->菜单显隐设置(false);
+        self->设置请求 = true;
     }
 
     void 游戏界面::退出点击(engine::Ui_Handle, void* user)

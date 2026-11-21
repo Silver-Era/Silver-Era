@@ -95,12 +95,27 @@ namespace Sliver_Era
         shutdown();
     }
 
-    bool 游戏应用::init(const 应用配置& config)
+    bool 游戏应用::init(const 应用配置& config_in)
     {
         //重复初始化直接返回
         if (ready)
             return true;
 
+        //可变启动配置（用户设置可覆盖）
+        应用配置 config = config_in;
+
+        //用户设置（saves/设置.json）覆盖启动配置
+        设置 = 设置默认获取(config);
+        if (设置加载(设置文件路径(), 设置))
+        {
+            config.窗口宽度 = 设置.分辨率宽度;
+            config.窗口高度 = 设置.分辨率高度;
+            config.多重采样 = 设置.多重采样;
+            config.垂直同步 = 设置.垂直同步;
+        }
+        设置归一(设置);
+
+        //记录最终启动配置
         this->config = config;
 
         //渲染器配置
@@ -157,6 +172,15 @@ namespace Sliver_Era
             static_cast<float>(config.窗口宽度), static_cast<float>(config.窗口高度)))
         {
             engine::logger.error("框架：调试面板初始化失败");
+            shutdown();
+            return false;
+        }
+
+        //建立设置面板（默认隐藏）
+        if (!设置面板.初始化(renderer.ui().ui_context(),
+            static_cast<float>(config.窗口宽度), static_cast<float>(config.窗口高度), 设置))
+        {
+            engine::logger.error("框架：设置界面初始化失败");
             shutdown();
             return false;
         }
@@ -274,7 +298,7 @@ namespace Sliver_Era
         //界面自检不进入渲染主循环
         if (config.界面自检)
         {
-            bool ok = 界面.可用() && 界面.控件数量() >= 7;
+            bool ok = 界面.可用() && 界面.控件数量() >= 8;
             const bool menu_shown = 界面.菜单是否显示();
             界面.菜单显隐设置(!menu_shown);
             ok = ok && 界面.菜单是否显示() == !menu_shown;
@@ -530,11 +554,32 @@ namespace Sliver_Era
         if (dt > 0.0f)
             frame_rate = frame_rate * 0.9f + (1.0f / dt) * 0.1f;
 
-        //ESC 按下沿切换主菜单
+        //ESC 按下沿：设置面板优先关闭，否则切换主菜单
         const bool esc = 输入.键按住(engine::INPUT_KEY_ESCAPE);
         if (esc && !esc_held)
-            界面.菜单显隐设置(!界面.菜单是否显示());
+        {
+            if (设置面板.是否显示())
+                设置面板.显隐设置(false);
+            else
+                界面.菜单显隐设置(!界面.菜单是否显示());
+        }
         esc_held = esc;
+
+        //主菜单设置请求
+        if (界面.设置请求取走())
+        {
+            界面.菜单显隐设置(false);
+            设置面板.刷新();
+            设置面板.显隐设置(true);
+        }
+
+        //设置保存请求（重启后生效）
+        if (设置面板.保存请求取走())
+        {
+            设置 = 设置面板.设置获取();
+            if (设置保存(设置文件路径(), 设置))
+                engine::logger.info("设置：已保存，重启后生效");
+        }
 
         //刷新 HUD 信息
         if (玩家 != nullptr)
@@ -551,7 +596,7 @@ namespace Sliver_Era
         if (f3 && !f3_held)
             调试.显隐切换();
         f3_held = f3;
-        if (界面.菜单是否显示())
+        if (界面.菜单是否显示() || 设置面板.是否显示())
             调试.显示设置(false);
 
         //刷新调试数据
@@ -701,6 +746,9 @@ namespace Sliver_Era
 
         //清空调试面板句柄
         调试.关闭();
+
+        //清空设置面板句柄
+        设置面板.关闭();
 
         //关闭渲染器（窗口、设备与默认资源）
         renderer.shutdown();

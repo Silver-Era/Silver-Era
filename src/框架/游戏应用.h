@@ -12,6 +12,7 @@
 #include "相机/游戏相机.h"
 #include "界面/游戏界面.h"
 #include "界面/调试面板.h"
+#include "界面/设置界面.h"
 #include "应用配置.h"
 #include "模块注册表.h"
 #include "资源缓存.h"
@@ -116,6 +117,8 @@ namespace Sliver_Era
         游戏界面 界面{};
         //调试面板
         调试面板 调试{};
+        //设置界面
+        设置界面 设置面板{};
         //F5 上一帧按住状态（切换用）
         bool f5_held = false;
         //ESC 上一帧按住状态（菜单切换用）
@@ -124,6 +127,8 @@ namespace Sliver_Era
         bool f3_held = false;
         //平滑帧率
         float frame_rate = 0.0f;
+        //当前游戏设置
+        游戏设置 设置{};
         //鼠标左键 / 右键上一帧按住状态（边沿检测）
         bool mouse_left_held = false;
         bool mouse_right_held = false;

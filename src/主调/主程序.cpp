@@ -13,6 +13,7 @@
 #include "相机/游戏相机.h"
 #include "世界/方块交互.h"
 #include "输入/输入映射配置.h"
+#include "框架/游戏设置.h"
 
 /*
 主程序
@@ -145,6 +146,14 @@ int main(int argc, char** argv)
     {
         const bool ok = Sliver_Era::映射配置自检运行();
         Sliver_Era::日志信息("映射配置自检：{}", ok ? "通过" : "失败");
+        return 退出(ok ? 0 : 1);
+    }
+
+    //设置自检不进入渲染
+    if (config.设置自检)
+    {
+        const bool ok = Sliver_Era::设置自检运行();
+        Sliver_Era::日志信息("设置自检：{}", ok ? "通过" : "失败");
         return 退出(ok ? 0 : 1);
     }
 

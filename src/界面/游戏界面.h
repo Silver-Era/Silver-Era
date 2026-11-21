@@ -31,10 +31,14 @@ namespace Sliver_Era
         bool 菜单是否显示(void) const;
         // 取走退出请求（取走即清零）
         bool 退出请求取走(void);
+        // 取走设置请求（取走即清零）
+        bool 设置请求取走(void);
 
     private:
         // 开始按钮回调
         static void 开始点击(engine::Ui_Handle handle, void* user);
+        // 设置按钮回调
+        static void 设置点击(engine::Ui_Handle handle, void* user);
         // 退出按钮回调
         static void 退出点击(engine::Ui_Handle handle, void* user);
 
@@ -53,11 +57,15 @@ namespace Sliver_Era
         engine::Ui_Handle 标题标签 = 0;
         // 开始按钮
         engine::Ui_Handle 开始按钮 = 0;
+        // 设置按钮
+        engine::Ui_Handle 设置按钮 = 0;
         // 退出按钮
         engine::Ui_Handle 退出按钮 = 0;
         // 菜单是否显示
         bool 菜单显示 = true;
         // 退出请求
         bool 退出请求 = false;
+        // 设置请求
+        bool 设置请求 = false;
     };
 }
