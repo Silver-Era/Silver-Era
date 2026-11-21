@@ -721,6 +721,24 @@ namespace Sliver_Era
                 合成面板.刷新(配方数据);
         }
         c_held = c;
+        //滚轮循环切换快捷栏选中格
+        if (输入.键按住(engine::INPUT_KEY_WHEEL_UP))
+            背包.选中循环(-1);
+        if (输入.键按住(engine::INPUT_KEY_WHEEL_DOWN))
+            背包.选中循环(1);
+        //数字键直选快捷栏
+        const engine::Input_Key 数字键[9] = {
+            engine::INPUT_KEY_1, engine::INPUT_KEY_2, engine::INPUT_KEY_3,
+            engine::INPUT_KEY_4, engine::INPUT_KEY_5, engine::INPUT_KEY_6,
+            engine::INPUT_KEY_7, engine::INPUT_KEY_8, engine::INPUT_KEY_9 };
+        for (std::int32_t index = 0; index < 9; ++index)
+        {
+            if (输入.键按住(数字键[index]))
+            {
+                背包.选中设置(index);
+                break;
+            }
+        }
         //相机跟随玩家
         if (玩家 != nullptr)
             相机.更新(玩家->状态获取(), dt);

@@ -41,6 +41,8 @@ namespace Sliver_Era
         std::int32_t 已用格数(void) const;
         // 选中格设置（越界忽略）
         void 选中设置(std::int32_t index);
+        // 选中格循环移动（按格数回绕）
+        void 选中循环(std::int32_t delta);
         // 选中格获取
         std::int32_t 选中获取(void) const;
 

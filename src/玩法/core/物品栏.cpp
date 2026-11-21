@@ -117,6 +117,15 @@ namespace Sliver_Era
         选中 = index;
     }
 
+    void 物品栏::选中循环(std::int32_t delta)
+    {
+        //按格数回绕，负数补正
+        std::int32_t next = (选中 + delta) % 物品栏格数;
+        if (next < 0)
+            next += 物品栏格数;
+        选中 = next;
+    }
+
     std::int32_t 物品栏::选中获取(void) const
     {
         return 选中;
