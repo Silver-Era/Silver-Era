@@ -143,6 +143,15 @@ namespace Sliver_Era
             return false;
         }
 
+        //建立界面（准星、信息标签与主菜单）
+        if (!界面.初始化(renderer.ui().ui_context(),
+            static_cast<float>(config.窗口宽度), static_cast<float>(config.窗口高度)))
+        {
+            engine::logger.error("框架：界面初始化失败");
+            shutdown();
+            return false;
+        }
+
         //相机基线
         renderer.scene().camera_position_set(
             config.相机位置[0], config.相机位置[1], config.相机位置[2]);
@@ -249,6 +258,22 @@ namespace Sliver_Era
                 && !输入.键按住(engine::INPUT_KEY_W);
             engine::logger.info("输入自检：{}（主对象 {}）", ok ? "通过" : "失败",
                 输入.主对象获取());
+            state_set(应用状态::退出);
+            return ok ? 0 : 1;
+        }
+
+        //界面自检不进入渲染主循环
+        if (config.界面自检)
+        {
+            bool ok = 界面.可用() && 界面.控件数量() >= 7;
+            const bool menu_shown = 界面.菜单是否显示();
+            界面.菜单显隐设置(!menu_shown);
+            ok = ok && 界面.菜单是否显示() == !menu_shown;
+            界面.信息刷新(1.0f, 2.0f, 3.0f, "第一人称", 60.0f);
+            ok = ok && !界面.退出请求取走();
+            界面.菜单显隐设置(menu_shown);
+            engine::logger.info("界面自检：{}（控件 {} 个）", ok ? "通过" : "失败",
+                界面.控件数量());
             state_set(应用状态::退出);
             return ok ? 0 : 1;
         }
@@ -468,6 +493,30 @@ namespace Sliver_Era
             相机.更新(玩家->状态获取(), dt);
         //方块交互
         interaction_process();
+
+        //平滑帧率
+        if (dt > 0.0f)
+            frame_rate = frame_rate * 0.9f + (1.0f / dt) * 0.1f;
+
+        //ESC 按下沿切换主菜单
+        const bool esc = 输入.键按住(engine::INPUT_KEY_ESCAPE);
+        if (esc && !esc_held)
+            界面.菜单显隐设置(!界面.菜单是否显示());
+        esc_held = esc;
+
+        //刷新 HUD 信息
+        if (玩家 != nullptr)
+        {
+            const 玩家状态& player_state = 玩家->状态获取();
+            const char* mode_name = 相机.模式获取() == 相机模式::第一人称
+                ? "第一人称" : "第三人称";
+            界面.信息刷新(player_state.position[0], player_state.position[1],
+                player_state.position[2], mode_name, frame_rate);
+        }
+
+        //界面退出请求
+        if (界面.退出请求取走())
+            state_set(应用状态::退出);
     }
 
     bool 游戏应用::modules_build(void)
@@ -586,6 +635,9 @@ namespace Sliver_Era
 
         //退出系统输入
         输入.关闭();
+
+        //清空界面句柄
+        界面.关闭();
 
         //关闭渲染器（窗口、设备与默认资源）
         renderer.shutdown();

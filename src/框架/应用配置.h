@@ -64,6 +64,8 @@ namespace Sliver_Era
         bool 交互自检 = false;
         //输入映射配置自检
         bool 绑定自检 = false;
+        //界面自检
+        bool 界面自检 = false;
 
         //相机位置（世界坐标）
         float 相机位置[3] = { 0.0f, 6.0f, 14.0f };
@@ -114,7 +116,7 @@ namespace Sliver_Era
           --title TEXT、--vsync on|off、--config PATH、--hidden、--self-test、
           --state-test、--module-test、--config-test、--path-test、--resource-test、
           --log-level LEVEL、--log-test、--voxel-test、--chunk-test、--meshgen-test、--entity-test、
-          --player-test、--input-test、--camera-test、--interact-test、--binding-test
+          --player-test、--input-test、--camera-test、--interact-test、--binding-test、--ui-test
     */
     bool 配置解析(应用配置& config, int argc, char** argv);
 }
