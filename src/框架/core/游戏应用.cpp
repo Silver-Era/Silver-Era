@@ -1094,10 +1094,26 @@ namespace Sliver_Era
         }
         else if (right_edge)
         {
-            changed = 命中放置(世界区块, hit, 方块类型::草);
-            if (changed)
-                修改记录添加(hit.x + hit.法向[0], hit.y + hit.法向[1],
-                    hit.z + hit.法向[2], 方块类型::草);
+            // 读取选中格；空手不放置
+            const 物品格 selected = 背包.选中格子获取();
+            if (selected.数量 > 0)
+            {
+                // 物品映射为方块（水与空气暂不放置）
+                const 方块类型 place_type = 方块从物品(selected.物品);
+                if (place_type != 方块类型::空气 && place_type != 方块类型::水
+                    && 命中放置(世界区块, hit, place_type))
+                {
+                    changed = true;
+                    // 记录放置并扣减一个物品
+                    const std::int32_t place_x = hit.x + hit.法向[0];
+                    const std::int32_t place_y = hit.y + hit.法向[1];
+                    const std::int32_t place_z = hit.z + hit.法向[2];
+                    修改记录添加(place_x, place_y, place_z, place_type);
+                    背包.移除(selected.物品, 1);
+                    engine::logger.info("玩法：放置 {}（剩余 {}）",
+                        方块类型名称(place_type), 背包.数量获取(selected.物品));
+                }
+            }
         }
 
         // 修改后重建受影响网格

@@ -93,6 +93,11 @@ namespace Sliver_Era
         return 格子[index];
     }
 
+    物品格 物品栏::选中格子获取(void) const
+    {
+        return 格子获取(选中);
+    }
+
     std::int32_t 物品栏::已用格数(void) const
     {
         std::int32_t used = 0;
