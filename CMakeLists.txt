@@ -5,13 +5,13 @@
 #
 # 分层契约（与 Engine/Application 其余层一致）：
 #   EngineFoundation → EngineSystem → EngineRenderer → 本作
-#   本作只链接「已经构建好的」引擎静态库，不拉入任何下层源码；
-#   引擎版本由 Engine/版本锁.cmake 锁定，本作再用 cmake/引擎版本锁.cmake 复核，
-#   防止引擎下层迭代时本作被意外带入不兼容版本。
+#   本作只链接「已经构建好的」引擎静态库，不拉入任何下层源码。
 #
-# 版本解析（cmake/版本工具.cmake）：
-#   锁空   → 跟随 Engine/<层>/out/build/x64-<配置> 的最新构建树
-#   锁非空 → 取 Engine/版本缓存/<层>/x64-<配置>/<版本哈希>
+# 版本锁定（本作自有，不随 Engine/版本锁.cmake 漂移）：
+#   cmake/引擎版本锁.cmake 固定六条版本哈希（三层 × Debug/Release），
+#   构建期直接解析到 Engine/版本缓存/<层>/x64-<配置>/<哈希>/ 的冻结副本。
+#   引擎下层继续迭代时，本作仍停留在已验证的自洽版本，不会被带入不兼容改动；
+#   升级必须显式修改本文件中的哈希并重新完成双配置验证。
 #
 # 用法（工作区根目录，需在 Visual Studio 开发人员环境中执行）：
 #   cmake -S . -B out/build/x64-Debug  -G Ninja -DCMAKE_BUILD_TYPE=Debug
@@ -55,32 +55,58 @@ if(MSVC AND CMAKE_GENERATOR MATCHES "Ninja" AND CMAKE_VERSION VERSION_GREATER_EQ
 endif()
 
 # =============================================================================
-# 1. 引擎版本锁复核
+# 1. 引擎版本解析 —— 严格锁定到本作声明的六条哈希
 # =============================================================================
-# 本作显式声明所依赖的引擎六条版本；与 Engine/版本锁.cmake 不一致即拒绝配置。
-# 这样引擎下层升级时，本作不会被静默带入新版本，必须先显式更新本文件再重新验证。
-set(BYJY_ENGINE_LOCK_FILE "${BYJY_PROJECT_ROOT}/Engine/版本锁.cmake")
-if(NOT EXISTS "${BYJY_ENGINE_LOCK_FILE}")
-    message(FATAL_ERROR "找不到引擎版本锁：${BYJY_ENGINE_LOCK_FILE}")
-endif()
 include("${PROJECT_ROOT_DIR}/cmake/引擎版本锁.cmake")
-include("${BYJY_ENGINE_LOCK_FILE}")
+set(BYJY_ENGINE_CACHE_ROOT "${BYJY_PROJECT_ROOT}/Engine/版本缓存")
 
 foreach(_byjy_layer IN ITEMS EngineFoundation EngineSystem EngineRenderer)
+    if("${_byjy_layer}" STREQUAL "EngineFoundation")
+        set(_byjy_prefix "BYJY_ENGINE_FOUNDATION")
+    elseif("${_byjy_layer}" STREQUAL "EngineSystem")
+        set(_byjy_prefix "BYJY_ENGINE_SYSTEM")
+    else()
+        set(_byjy_prefix "BYJY_RENDERER")
+    endif()
+
     foreach(_byjy_cfg IN ITEMS Debug Release)
-        set(_byjy_expected "${SLIVER_ERA_LOCK_${_byjy_layer}_${_byjy_cfg}}")
-        set(_byjy_actual   "${BYJY_LOCK_${_byjy_layer}_${_byjy_cfg}}")
-        if(NOT "${_byjy_expected}" STREQUAL "${_byjy_actual}")
-            message(FATAL_ERROR
-                "引擎版本锁不一致，拒绝继续配置。\n"
-                "  层：${_byjy_layer} / ${_byjy_cfg}\n"
-                "  本作锁定：${_byjy_expected}\n"
-                "  引擎当前：${_byjy_actual}\n"
-                "  处理方式：确认引擎版本可升级后，同步修改 cmake/引擎版本锁.cmake；\n"
-                "            或把 Engine/版本锁.cmake 恢复为本作锁定的版本。")
+        set(_byjy_version "${SLIVER_ERA_LOCK_${_byjy_layer}_${_byjy_cfg}}")
+        if("${_byjy_version}" STREQUAL "")
+            message(FATAL_ERROR "本作未锁定 ${_byjy_layer} / ${_byjy_cfg} 的版本（cmake/引擎版本锁.cmake）")
         endif()
+
+        set(_byjy_root "${BYJY_ENGINE_CACHE_ROOT}/${_byjy_layer}/x64-${_byjy_cfg}/${_byjy_version}")
+        set(_byjy_lib  "${_byjy_root}/lib/${_byjy_layer}.lib")
+        set(_byjy_inc  "${_byjy_root}/include")
+        if(NOT EXISTS "${_byjy_lib}" OR NOT IS_DIRECTORY "${_byjy_inc}")
+            message(FATAL_ERROR
+                "找不到 ${_byjy_layer} / ${_byjy_cfg} 的锁定版本 ${_byjy_version}\n"
+                "  期望目录：${_byjy_root}\n"
+                "  处理方式：① 先构建引擎该层该配置以产出版本缓存；\n"
+                "            ② 或把 cmake/引擎版本锁.cmake 改为缓存中确实存在的版本。")
+        endif()
+
+        set(${_byjy_prefix}_LIB_${_byjy_cfg} "${_byjy_lib}")
+        set(${_byjy_prefix}_SNAPSHOT_${_byjy_cfg} "${_byjy_inc}")
+        # 供版本工具做全链一致性校验与依赖版本记录
+        set(BYJY_RESOLVED_VERSION_${_byjy_layer}_${_byjy_cfg} "${_byjy_version}")
+        set(BYJY_RESOLVED_ROOT_${_byjy_layer}_${_byjy_cfg} "${_byjy_root}")
     endforeach()
 endforeach()
+
+# 与 Engine/版本锁.cmake 的差异仅作提示：本作不跟随共享锁漂移
+if(EXISTS "${BYJY_PROJECT_ROOT}/Engine/版本锁.cmake")
+    include("${BYJY_PROJECT_ROOT}/Engine/版本锁.cmake")
+    foreach(_byjy_layer IN ITEMS EngineFoundation EngineSystem EngineRenderer)
+        foreach(_byjy_cfg IN ITEMS Debug Release)
+            if(NOT "${BYJY_LOCK_${_byjy_layer}_${_byjy_cfg}}" STREQUAL "${SLIVER_ERA_LOCK_${_byjy_layer}_${_byjy_cfg}}")
+                message(STATUS
+                    "版本锁提示：${_byjy_layer} / ${_byjy_cfg} 引擎当前为 ${BYJY_LOCK_${_byjy_layer}_${_byjy_cfg}}，"
+                    "本作仍锁定 ${SLIVER_ERA_LOCK_${_byjy_layer}_${_byjy_cfg}}")
+            endif()
+        endforeach()
+    endforeach()
+endif()
 
 # =============================================================================
 # 2. 接入 Engine 聚合层（EngineSystem + EngineFoundation）
@@ -88,36 +114,6 @@ endforeach()
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/接入下层.cmake")
 include("${BYJY_PROJECT_ROOT}/Engine/EngineFoundation/cmake/版本工具.cmake")
 
-set(BYJY_ENGINE_LIB_PATH "" CACHE STRING
-    "Engine 聚合层静态库路径（分号列表，顺序同 EngineSystem;EngineFoundation）；留空则按版本锁解析")
-
-if("${BYJY_ENGINE_LIB_PATH}" STREQUAL "")
-    byjy_banben_jiexi_shuang(EngineSystem engine_system
-        "${BYJY_PROJECT_ROOT}/Engine/EngineSystem"
-        BYJY_ENGINE_SYSTEM_LIB BYJY_ENGINE_SYSTEM_SNAPSHOT BYJY_ENGINE_SYSTEM_VERSION)
-    byjy_banben_jiexi_shuang(EngineFoundation engine_foundation
-        "${BYJY_PROJECT_ROOT}/Engine/EngineFoundation"
-        BYJY_ENGINE_FOUNDATION_LIB BYJY_ENGINE_FOUNDATION_SNAPSHOT BYJY_ENGINE_FOUNDATION_VERSION)
-    if("${CMAKE_BUILD_TYPE}" STREQUAL "Release"
-       OR "${CMAKE_BUILD_TYPE}" STREQUAL "RelWithDebInfo"
-       OR "${CMAKE_BUILD_TYPE}" STREQUAL "MinSizeRel")
-        set(BYJY_ENGINE_LIB_PATH "${BYJY_ENGINE_SYSTEM_LIB_Release};${BYJY_ENGINE_FOUNDATION_LIB_Release}")
-    else()
-        set(BYJY_ENGINE_LIB_PATH "${BYJY_ENGINE_SYSTEM_LIB_Debug};${BYJY_ENGINE_FOUNDATION_LIB_Debug}")
-    endif()
-else()
-    list(LENGTH BYJY_ENGINE_LIB_PATH _byjy_override_count)
-    if(_byjy_override_count GREATER 1)
-        list(GET BYJY_ENGINE_LIB_PATH 0 _byjy_sys_lib)
-        list(GET BYJY_ENGINE_LIB_PATH 1 _byjy_core_lib)
-        set(BYJY_ENGINE_SYSTEM_LIB_Debug "${_byjy_sys_lib}")
-        set(BYJY_ENGINE_SYSTEM_LIB_Release "${_byjy_sys_lib}")
-        set(BYJY_ENGINE_FOUNDATION_LIB_Debug "${_byjy_core_lib}")
-        set(BYJY_ENGINE_FOUNDATION_LIB_Release "${_byjy_core_lib}")
-    endif()
-endif()
-
-# 分配置库路径与头快照根（与 OUT_LIB 同构的分号列表；锚点头按 $<CONFIG> 分别注入）
 set(BYJY_ENGINE_LIB_PATH_DEBUG
     "${BYJY_ENGINE_SYSTEM_LIB_Debug};${BYJY_ENGINE_FOUNDATION_LIB_Debug}")
 set(BYJY_ENGINE_LIB_PATH_RELEASE
@@ -126,6 +122,14 @@ set(BYJY_ENGINE_LIB_PATH_INCLUDE_DEBUG
     "${BYJY_ENGINE_SYSTEM_SNAPSHOT_Debug};${BYJY_ENGINE_FOUNDATION_SNAPSHOT_Debug}")
 set(BYJY_ENGINE_LIB_PATH_INCLUDE_RELEASE
     "${BYJY_ENGINE_SYSTEM_SNAPSHOT_Release};${BYJY_ENGINE_FOUNDATION_SNAPSHOT_Release}")
+
+if("${CMAKE_BUILD_TYPE}" STREQUAL "Release"
+   OR "${CMAKE_BUILD_TYPE}" STREQUAL "RelWithDebInfo"
+   OR "${CMAKE_BUILD_TYPE}" STREQUAL "MinSizeRel")
+    set(BYJY_ENGINE_LIB_PATH "${BYJY_ENGINE_LIB_PATH_RELEASE}")
+else()
+    set(BYJY_ENGINE_LIB_PATH "${BYJY_ENGINE_LIB_PATH_DEBUG}")
+endif()
 
 byjy_jieru_xiaceng(
     "${BYJY_PROJECT_ROOT}/Engine/cmake/对外接口.cmake"
@@ -158,29 +162,18 @@ endforeach()
 # =============================================================================
 # 3. 接入渲染核心（EngineRenderer）
 # =============================================================================
-set(BYJY_RENDERER_LIB_PATH "" CACHE STRING
-    "渲染层静态库路径（单库 EngineRenderer）；留空则按版本锁解析")
-
-if("${BYJY_RENDERER_LIB_PATH}" STREQUAL "")
-    byjy_banben_jiexi_shuang(EngineRenderer renderer
-        "${BYJY_PROJECT_ROOT}/Engine/EngineRenderer"
-        BYJY_RENDERER_LIB BYJY_RENDERER_SNAPSHOT BYJY_RENDERER_VERSION)
-    if("${CMAKE_BUILD_TYPE}" STREQUAL "Release"
-       OR "${CMAKE_BUILD_TYPE}" STREQUAL "RelWithDebInfo"
-       OR "${CMAKE_BUILD_TYPE}" STREQUAL "MinSizeRel")
-        set(BYJY_RENDERER_LIB_PATH "${BYJY_RENDERER_LIB_Release}")
-    else()
-        set(BYJY_RENDERER_LIB_PATH "${BYJY_RENDERER_LIB_Debug}")
-    endif()
-else()
-    set(BYJY_RENDERER_LIB_Debug "${BYJY_RENDERER_LIB_PATH}")
-    set(BYJY_RENDERER_LIB_Release "${BYJY_RENDERER_LIB_PATH}")
-endif()
-
 set(BYJY_RENDERER_LIB_PATH_DEBUG   "${BYJY_RENDERER_LIB_Debug}")
 set(BYJY_RENDERER_LIB_PATH_RELEASE "${BYJY_RENDERER_LIB_Release}")
 set(BYJY_RENDERER_LIB_PATH_INCLUDE_DEBUG   "${BYJY_RENDERER_SNAPSHOT_Debug}")
 set(BYJY_RENDERER_LIB_PATH_INCLUDE_RELEASE "${BYJY_RENDERER_SNAPSHOT_Release}")
+
+if("${CMAKE_BUILD_TYPE}" STREQUAL "Release"
+   OR "${CMAKE_BUILD_TYPE}" STREQUAL "RelWithDebInfo"
+   OR "${CMAKE_BUILD_TYPE}" STREQUAL "MinSizeRel")
+    set(BYJY_RENDERER_LIB_PATH "${BYJY_RENDERER_LIB_PATH_RELEASE}")
+else()
+    set(BYJY_RENDERER_LIB_PATH "${BYJY_RENDERER_LIB_PATH_DEBUG}")
+endif()
 
 byjy_jieru_xiaceng(
     "${BYJY_PROJECT_ROOT}/Engine/EngineRenderer/cmake/对外接口.cmake"
