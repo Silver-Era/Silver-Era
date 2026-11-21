@@ -10,6 +10,7 @@
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 #include "世界/方块交互.h"
 #include "世界/地形生成.h"
+#include "玩法/掉落规则.h"
 #include "游戏模块.h"
 
 namespace Sliver_Era
@@ -1046,12 +1047,17 @@ namespace Sliver_Era
             if (changed)
             {
                 修改记录添加(hit.x, hit.y, hit.z, 方块类型::空气);
-                // 掉落物直接入包（水暂不采集）
-                const 物品类型 drop = 物品从方块(broken);
-                if (drop != 物品类型::无 && drop != 物品类型::水
-                    && 背包.添加(drop, 1) > 0)
-                    engine::logger.info("玩法：获得 {} ×1（共 {}）",
-                        物品类型名称(drop), 背包.数量获取(drop));
+                // 按掉落表逐项入包
+                const 掉落表 drops = 方块掉落获取(broken);
+                for (std::int32_t index = 0; index < drops.数量; ++index)
+                {
+                    const 掉落项& drop = drops.项[index];
+                    const std::uint32_t added = 背包.添加(drop.物品, drop.数量);
+                    if (added > 0)
+                        engine::logger.info("玩法：获得 {} ×{}（共 {}）",
+                            物品类型名称(drop.物品), added,
+                            背包.数量获取(drop.物品));
+                }
             }
         }
         else if (right_edge)
