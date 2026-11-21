@@ -58,6 +58,8 @@ namespace Sliver_Era
         const std::string& 主对象获取(void) const;
         // 手柄状态（占位，当前恒未连接）
         手柄状态 手柄状态获取(void) const;
+        // 启用 / 禁用玩家输入对象（暂停时关闭）
+        bool 输入启用设置(bool enabled);
 
     private:
         // 创建玩家映射对象

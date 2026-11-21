@@ -13,6 +13,7 @@
 #include "界面/游戏界面.h"
 #include "界面/调试面板.h"
 #include "界面/设置界面.h"
+#include "界面/提示界面.h"
 #include "应用配置.h"
 #include "模块注册表.h"
 #include "资源缓存.h"
@@ -68,6 +69,8 @@ namespace Sliver_Era
         void player_control(float dt);
         // 方块交互（射线拾取、破坏与放置）
         void interaction_process(void);
+        // 覆盖层请求处理（暂停 / 错误）
+        void overlay_process(void);
         // 重建指定世界坐标所在区块及边界相邻区块网格
         void chunk_mesh_refresh(std::int32_t x, std::int32_t y, std::int32_t z);
         // 模块构建与注册
@@ -119,6 +122,8 @@ namespace Sliver_Era
         调试面板 调试{};
         //设置界面
         设置界面 设置面板{};
+        //提示界面
+        提示界面 提示{};
         //F5 上一帧按住状态（切换用）
         bool f5_held = false;
         //ESC 上一帧按住状态（菜单切换用）

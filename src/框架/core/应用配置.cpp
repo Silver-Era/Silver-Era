@@ -620,6 +620,17 @@ namespace Sliver_Era
             {
                 config.设置自检 = true;
             }
+            /*
+            提示界面自检
+            需要渲染器 UI 上下文，由游戏应用在初始化后校验。
+            */
+            else if (argument == "--overlay-test")
+            {
+                config.隐藏窗口 = true;
+                config.垂直同步 = false;
+                config.多重采样 = 1;
+                config.提示自检 = true;
+            }
             //隐藏窗口
             else if (argument == "--hidden")
             {

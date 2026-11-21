@@ -209,6 +209,25 @@ namespace Sliver_Era
         return 手柄状态{};
     }
 
+    bool 游戏输入::输入启用设置(bool enabled)
+    {
+        //未接入不处理
+        if (!ready)
+            return false;
+
+        //构造重载事件，仅更新能力位
+        auto evt = 事件终端.build("游戏输入", "Input_Manager",
+            engine::input_event::category, engine::input_event::reload);
+        if (!evt)
+        {
+            engine::logger.error("游戏输入：启用事件构造失败");
+            return false;
+        }
+        evt->config[engine::input_event::field_object] = 玩家输入对象;
+        evt->config[engine::input_event::field_enabled] = enabled;
+        return 事件终端.send(evt, 事件密钥);
+    }
+
     bool 游戏输入::键按住(engine::Input_Key key) const
     {
         //未接入视为未按住

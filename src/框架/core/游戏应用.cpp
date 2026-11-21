@@ -185,6 +185,15 @@ namespace Sliver_Era
             return false;
         }
 
+        //建立提示覆盖层（默认隐藏）
+        if (!提示.初始化(renderer.ui().ui_context(),
+            static_cast<float>(config.窗口宽度), static_cast<float>(config.窗口高度)))
+        {
+            engine::logger.error("框架：提示界面初始化失败");
+            shutdown();
+            return false;
+        }
+
         //相机基线
         renderer.scene().camera_position_set(
             config.相机位置[0], config.相机位置[1], config.相机位置[2]);
@@ -223,12 +232,15 @@ namespace Sliver_Era
         }
 
         //体素地面与区块网格
+        提示.加载显示("正在生成世界…");
         if (!world_build())
         {
+            提示.隐藏();
             engine::logger.error("框架：世界构建失败");
             shutdown();
             return false;
         }
+        提示.隐藏();
 
         //玩家实体
         实体* player_entity = 玩家创建(实体表);
@@ -330,6 +342,23 @@ namespace Sliver_Era
             ok = ok && !调试.是否显示();
             engine::logger.info("调试面板自检：{}（控件 {} 个）", ok ? "通过" : "失败",
                 调试.控件数量());
+            state_set(应用状态::退出);
+            return ok ? 0 : 1;
+        }
+
+        //提示界面自检不进入渲染主循环
+        if (config.提示自检)
+        {
+            bool ok = 提示.可用() && 提示.控件数量() >= 7;
+            提示.暂停显示();
+            ok = ok && 提示.是否显示();
+            提示.隐藏();
+            ok = ok && !提示.是否显示();
+            提示.错误显示("测试错误");
+            ok = ok && 提示.是否显示();
+            提示.隐藏();
+            engine::logger.info("提示界面自检：{}（控件 {} 个）", ok ? "通过" : "失败",
+                提示.控件数量());
             state_set(应用状态::退出);
             return ok ? 0 : 1;
         }
@@ -554,31 +583,12 @@ namespace Sliver_Era
         if (dt > 0.0f)
             frame_rate = frame_rate * 0.9f + (1.0f / dt) * 0.1f;
 
-        //ESC 按下沿：设置面板优先关闭，否则切换主菜单
-        const bool esc = 输入.键按住(engine::INPUT_KEY_ESCAPE);
-        if (esc && !esc_held)
-        {
-            if (设置面板.是否显示())
-                设置面板.显隐设置(false);
-            else
-                界面.菜单显隐设置(!界面.菜单是否显示());
-        }
-        esc_held = esc;
-
         //主菜单设置请求
         if (界面.设置请求取走())
         {
             界面.菜单显隐设置(false);
             设置面板.刷新();
             设置面板.显隐设置(true);
-        }
-
-        //设置保存请求（重启后生效）
-        if (设置面板.保存请求取走())
-        {
-            设置 = 设置面板.设置获取();
-            if (设置保存(设置文件路径(), 设置))
-                engine::logger.info("设置：已保存，重启后生效");
         }
 
         //刷新 HUD 信息
@@ -749,6 +759,9 @@ namespace Sliver_Era
 
         //清空设置面板句柄
         设置面板.关闭();
+
+        //清空提示界面句柄
+        提示.关闭();
 
         //关闭渲染器（窗口、设备与默认资源）
         renderer.shutdown();
@@ -935,7 +948,10 @@ namespace Sliver_Era
             if (chunk == nullptr)
                 return;
             if (!世界网格.网格重建(*chunk, query))
+            {
                 engine::logger.error("框架：区块网格重建失败 ({},{},{})", cx, cy, cz);
+                提示.错误显示("区块网格重建失败");
+            }
         };
 
         // 目标区块
@@ -955,8 +971,82 @@ namespace Sliver_Era
             rebuild(chunk_x, chunk_y, chunk_z + 1);
     }
 
+    void 游戏应用::overlay_process(void)
+    {
+        //输入不可用则不处理
+        if (!输入.可用())
+            return;
+
+        //ESC 按下沿：设置 → 暂停层 → 主菜单 → 暂停
+        const bool esc = 输入.键按住(engine::INPUT_KEY_ESCAPE);
+        const bool esc_edge = esc && !esc_held;
+        esc_held = esc;
+        if (esc_edge)
+        {
+            if (设置面板.是否显示())
+            {
+                设置面板.显隐设置(false);
+                if (state_get() == 应用状态::暂停)
+                    提示.暂停显示();
+            }
+            else if (提示.是否显示())
+            {
+                if (state_get() == 应用状态::暂停)
+                {
+                    提示.隐藏();
+                    state_set(应用状态::游戏中);
+                    输入.输入启用设置(true);
+                }
+                else
+                    提示.隐藏();
+            }
+            else if (界面.菜单是否显示())
+                界面.菜单显隐设置(false);
+            else
+            {
+                state_set(应用状态::暂停);
+                提示.暂停显示();
+                输入.输入启用设置(false);
+            }
+        }
+
+        //暂停层按钮
+        if (提示.是否显示())
+        {
+            if (提示.继续请求取走())
+            {
+                提示.隐藏();
+                state_set(应用状态::游戏中);
+                输入.输入启用设置(true);
+            }
+            if (提示.设置请求取走())
+            {
+                提示.隐藏();
+                设置面板.刷新();
+                设置面板.显隐设置(true);
+            }
+            if (提示.退出请求取走())
+                state_set(应用状态::退出);
+            if (提示.确定请求取走())
+                提示.隐藏();
+        }
+
+        //设置保存请求（重启后生效）
+        if (设置面板.保存请求取走())
+        {
+            设置 = 设置面板.设置获取();
+            if (设置保存(设置文件路径(), 设置))
+                engine::logger.info("设置：已保存，重启后生效");
+            if (state_get() == 应用状态::暂停)
+                提示.暂停显示();
+        }
+    }
+
     void 游戏应用::frame_draw(void)
     {
+        //覆盖层请求（暂停 / 错误）每帧处理，保证暂停时仍可操作
+        overlay_process();
+
         //相机状态写入渲染器
         const 相机状态& camera_state = 相机.状态获取();
         renderer.scene().camera_position_set(
