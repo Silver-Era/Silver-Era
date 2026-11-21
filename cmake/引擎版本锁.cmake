@@ -1,5 +1,6 @@
-# 本作锁定的引擎版本（与 Engine/版本锁.cmake 的六条必须逐项一致）
-# 引擎下层升级后，本文件需显式更新并重新完成 Debug / Release 双配置验证。
+# 本作 external/Engine 副本的版本记录（六条哈希）
+# 配置期会读取 external/Engine/x64-<配置>/include 下的版次锚点并逐项核对；
+# 只有重新导出 external 副本时才更新本文件，并重新完成 Debug / Release 双配置验证。
 set(SLIVER_ERA_LOCK_EngineFoundation_Debug "50e8d22be2f8")
 set(SLIVER_ERA_LOCK_EngineFoundation_Release "1e5ac2f94d4d")
 
