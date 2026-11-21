@@ -237,6 +237,10 @@ namespace Sliver_Era
         engine::logger.info("世界：时间 {:.2f} 时（{}）",
             世界钟.时刻获取(), 世界钟.天气名称获取());
 
+        //配方表：默认转换配方
+        配方数据 = 默认配方表获取();
+        engine::logger.info("玩法：配方 {} 条", 配方数据.数量());
+
         //场景基线资源
         if (!scene_build())
         {

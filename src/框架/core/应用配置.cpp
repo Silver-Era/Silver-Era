@@ -752,6 +752,14 @@ namespace Sliver_Era
                 config.掉落物自检 = true;
             }
             /*
+            合成配方自检
+            纯数据校验，不初始化渲染器，直接从主程序返回。
+            */
+            else if (argument == "--craft-test")
+            {
+                config.合成自检 = true;
+            }
+            /*
             世界起始时刻
             以小时为单位覆盖配置，范围 0..24。
             */
