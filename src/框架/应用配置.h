@@ -76,6 +76,8 @@ namespace Sliver_Era
         bool 存档自检 = false;
         //存档文件自检
         bool 存档文件自检 = false;
+        //全量纯数据自检
+        bool 全量自检 = false;
 
         //相机位置（世界坐标）
         float 相机位置[3] = { 0.0f, 6.0f, 14.0f };
@@ -127,7 +129,7 @@ namespace Sliver_Era
           --state-test、--module-test、--config-test、--path-test、--resource-test、
           --log-level LEVEL、--log-test、--voxel-test、--chunk-test、--meshgen-test、--entity-test、
           --player-test、--input-test、--camera-test、--interact-test、--binding-test、--ui-test、
-          --debug-test、--settings-test、--overlay-test、--save-test、--savefile-test
+          --debug-test、--settings-test、--overlay-test、--save-test、--savefile-test、--suite-test
     */
     bool 配置解析(应用配置& config, int argc, char** argv);
 }

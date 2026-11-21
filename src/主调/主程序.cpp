@@ -175,6 +175,33 @@ int main(int argc, char** argv)
         return 退出(ok ? 0 : 1);
     }
 
+    //全量纯数据自检（不初始化渲染器）
+    if (config.全量自检)
+    {
+        bool ok = true;
+        //逐项运行并输出结果
+        const auto report = [&ok](const char* name, bool pass)
+        {
+            ok = ok && pass;
+            Sliver_Era::日志信息("回归：{} {}", name, pass ? "通过" : "失败");
+        };
+        report("配置", Sliver_Era::配置自检运行(config_path));
+        report("资产路径", Sliver_Era::资产路径自检运行());
+        report("体素", Sliver_Era::体素自检运行());
+        report("区块管理器", Sliver_Era::区块管理器自检运行());
+        report("区块网格", Sliver_Era::区块网格自检运行());
+        report("实体", Sliver_Era::实体自检运行());
+        report("玩家", Sliver_Era::玩家自检运行());
+        report("相机", Sliver_Era::相机自检运行());
+        report("方块交互", Sliver_Era::交互自检运行());
+        report("映射配置", Sliver_Era::映射配置自检运行());
+        report("设置", Sliver_Era::设置自检运行());
+        report("存档数据", Sliver_Era::存档自检运行());
+        report("存档文件", Sliver_Era::存档文件自检运行());
+        Sliver_Era::日志信息("全量自检：{}", ok ? "通过" : "失败");
+        return 退出(ok ? 0 : 1);
+    }
+
     //构造游戏应用
     Sliver_Era::游戏应用 app;
     //初始化

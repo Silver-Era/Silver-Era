@@ -647,6 +647,14 @@ namespace Sliver_Era
             {
                 config.存档文件自检 = true;
             }
+            /*
+            全量纯数据自检
+            依次运行不依赖渲染器的全部自检。
+            */
+            else if (argument == "--suite-test")
+            {
+                config.全量自检 = true;
+            }
             //隐藏窗口
             else if (argument == "--hidden")
             {
