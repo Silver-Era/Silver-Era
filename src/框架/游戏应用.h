@@ -8,6 +8,7 @@
 #include "世界/区块网格集.h"
 #include "实体/实体注册表.h"
 #include "实体/玩家.h"
+#include "输入/游戏输入.h"
 #include "应用配置.h"
 #include "模块注册表.h"
 #include "资源缓存.h"
@@ -59,6 +60,8 @@ namespace Sliver_Era
         bool world_build(void);
         // 世界方块查询（未加载返回空气）
         方块类型 world_block_get(std::int32_t x, std::int32_t y, std::int32_t z) const;
+        // 玩家输入驱动（移动、视角与跳跃）
+        void player_control(float dt);
         // 模块构建与注册
         bool modules_build(void);
         // 模块调度自检
@@ -98,6 +101,8 @@ namespace Sliver_Era
         实体注册表 实体表{};
         //玩家组件（随实体表生命周期）
         玩家组件* 玩家 = nullptr;
+        //游戏输入
+        游戏输入 输入{};
         //输入模块
         std::unique_ptr<游戏模块> 模块_输入;
         //世界模块

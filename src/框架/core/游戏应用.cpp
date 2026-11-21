@@ -134,6 +134,14 @@ namespace Sliver_Era
         //记录渲染层版本
         engine::logger.info("框架：渲染器版本 {}", engine::renderer_version());
 
+        //接入游戏输入（渲染层事件桥 → 焦点 → 输入映射）
+        if (!输入.初始化(&renderer))
+        {
+            engine::logger.error("框架：游戏输入初始化失败");
+            shutdown();
+            return false;
+        }
+
         //相机基线
         renderer.scene().camera_position_set(
             config.相机位置[0], config.相机位置[1], config.相机位置[2]);
@@ -220,6 +228,17 @@ namespace Sliver_Era
         if (config.资源自检)
         {
             const bool ok = 缓存.自检();
+            state_set(应用状态::退出);
+            return ok ? 0 : 1;
+        }
+
+        //输入系统自检不进入渲染主循环
+        if (config.输入自检)
+        {
+            const bool ok = 输入.可用() && 输入.主对象获取() == 玩家输入对象
+                && !输入.键按住(engine::INPUT_KEY_W);
+            engine::logger.info("输入自检：{}（主对象 {}）", ok ? "通过" : "失败",
+                输入.主对象获取());
             state_set(应用状态::退出);
             return ok ? 0 : 1;
         }
@@ -423,6 +442,9 @@ namespace Sliver_Era
         ++update_count;
         //按注册顺序调度模块
         registry.update(dt);
+        //输入帧首（应用焦点转移）并驱动玩家
+        输入.帧首();
+        player_control(dt);
         //更新全部实体组件（编号升序）
         实体表.更新(dt);
     }
@@ -541,6 +563,9 @@ namespace Sliver_Era
         //关闭缓存（兜底卸载剩余条目）
         缓存.关闭();
 
+        //退出系统输入
+        输入.关闭();
+
         //关闭渲染器（窗口、设备与默认资源）
         renderer.shutdown();
         //清理完成后进入退出态
@@ -615,6 +640,47 @@ namespace Sliver_Era
         if (chunk == nullptr)
             return 方块类型::空气;
         return chunk->方块获取(local_x, local_y, local_z);
+    }
+
+    void 游戏应用::player_control(float)
+    {
+        //玩家或输入不可用则不驱动
+        if (玩家 == nullptr || !输入.可用())
+            return;
+
+        玩家状态& state = 玩家->状态获取();
+
+        //鼠标视角（位移型轴）
+        const float mouse_x = 输入.轴值("鼠标X");
+        const float mouse_y = 输入.轴值("鼠标Y");
+        if (mouse_x != 0.0f || mouse_y != 0.0f)
+            玩家->朝向设置(state.yaw - mouse_x, state.pitch - mouse_y);
+
+        //前后左右输入
+        const float forward = (输入.键按住(engine::INPUT_KEY_W) ? 1.0f : 0.0f)
+            - (输入.键按住(engine::INPUT_KEY_S) ? 1.0f : 0.0f);
+        const float right = (输入.键按住(engine::INPUT_KEY_D) ? 1.0f : 0.0f)
+            - (输入.键按住(engine::INPUT_KEY_A) ? 1.0f : 0.0f);
+
+        //存在移动输入时按朝向合成水平速度
+        if (forward != 0.0f || right != 0.0f)
+        {
+            //对角输入归一化
+            const float length = std::sqrt(forward * forward + right * right);
+            const float norm_forward = forward / length;
+            const float norm_right = right / length;
+            const float sin_yaw = std::sin(state.yaw);
+            const float cos_yaw = std::cos(state.yaw);
+            //前 = (-sin, 0, -cos)，右 = (cos, 0, -sin)
+            const float speed = 5.0f;
+            const float velocity_x = (-sin_yaw * norm_forward + cos_yaw * norm_right) * speed;
+            const float velocity_z = (-cos_yaw * norm_forward - sin_yaw * norm_right) * speed;
+            玩家->速度设置(velocity_x, state.velocity[1], velocity_z);
+        }
+
+        //着地时跳跃
+        if (输入.键按住(engine::INPUT_KEY_SPACE) && state.on_ground)
+            玩家->速度设置(state.velocity[0], 5.0f, state.velocity[2]);
     }
 
     void 游戏应用::frame_draw(void)

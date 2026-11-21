@@ -1,0 +1,219 @@
+#include "输入/游戏输入.h"
+
+#include <functional>
+#include <optional>
+#include <utility>
+
+#include <nlohmann/json.hpp>
+
+#include "Engine/EngineFoundation/src/log/日志系统运行包.h"
+
+namespace Sliver_Era
+{
+    namespace
+    {
+        /*
+        终端端口绑定
+        把终端的接入与发送端口接到本事务中转器；接收端口由各系统 attach 自动登记。
+        */
+        void 端口绑定(engine::Event_Terminal& terminal, engine::Event_Broker& broker)
+        {
+            //中转站接入端口
+            terminal->bind(engine::Port_ID::Broker_Attacher,
+                [&broker](const std::string& name, const std::uint64_t& acl_key,
+                    std::function<void(std::shared_ptr<engine::Event>)> receiver)
+                {
+                    broker.attach(name, acl_key, std::move(receiver));
+                });
+            //单事件发送端口
+            terminal->bind(engine::Port_ID::Evt_Sender,
+                [&broker](std::shared_ptr<engine::Event> evt)
+                {
+                    broker.receive(std::move(evt));
+                });
+        }
+    }
+
+    bool 游戏输入::初始化(engine::Renderer* renderer)
+    {
+        //空渲染器拒绝
+        if (renderer == nullptr)
+        {
+            engine::logger.error("游戏输入：渲染器为空");
+            return false;
+        }
+
+        //重复初始化直接返回
+        if (ready)
+            return true;
+        this->renderer = renderer;
+
+        //渲染层输入事件桥接入
+        engine::Event_Terminal* renderer_terminal = renderer->ui().input_event_terminal();
+        if (renderer_terminal == nullptr)
+        {
+            engine::logger.error("游戏输入：渲染层输入终端不可用");
+            return false;
+        }
+        端口绑定(*renderer_terminal, 中转器);
+        if (!renderer->ui().input_system_attach())
+        {
+            engine::logger.error("游戏输入：渲染层输入事件桥接入失败");
+            return false;
+        }
+
+        //游戏侧事件终端接入（用于创建对象与焦点请求）
+        const std::optional<std::int64_t> key = 事件终端.key();
+        if (!key.has_value())
+        {
+            engine::logger.error("游戏输入：游戏侧终端密钥生成失败");
+            return false;
+        }
+        事件密钥 = key.value();
+        端口绑定(事件终端, 中转器);
+        if (!事件终端.attach("游戏输入", 事件密钥))
+        {
+            engine::logger.error("游戏输入：游戏侧终端接入失败");
+            return false;
+        }
+
+        //焦点系统接入
+        端口绑定(焦点.event_terminal, 中转器);
+        if (!焦点.attach())
+        {
+            engine::logger.error("游戏输入：焦点系统接入失败");
+            return false;
+        }
+
+        //输入管理器接入
+        端口绑定(输入管理器.event_terminal, 中转器);
+        if (!输入管理器.attach())
+        {
+            engine::logger.error("游戏输入：输入管理器接入失败");
+            return false;
+        }
+
+        //创建玩家映射对象并转移焦点
+        if (!对象创建() || !焦点转移())
+        {
+            engine::logger.error("游戏输入：玩家输入对象建立失败");
+            return false;
+        }
+        //立即应用焦点转移，保证首帧前即可查询输入
+        焦点.frame_begin();
+
+        ready = true;
+        engine::logger.info("游戏输入：已接入（主对象 {}）", 焦点.current_main_get());
+        return true;
+    }
+
+    void 游戏输入::关闭(void)
+    {
+        //未接入无需清理
+        if (!ready)
+            return;
+
+        //退出渲染层输入事件桥
+        if (renderer != nullptr)
+            renderer->ui().input_system_detach();
+        ready = false;
+    }
+
+    bool 游戏输入::可用(void) const
+    {
+        return ready;
+    }
+
+    void 游戏输入::帧首(void)
+    {
+        //应用上一帧登记的焦点转移
+        if (ready)
+            焦点.frame_begin();
+    }
+
+    bool 游戏输入::键按住(engine::Input_Key key) const
+    {
+        //未接入视为未按住
+        if (!ready)
+            return false;
+        return 输入管理器.key_held_get(key);
+    }
+
+    float 游戏输入::轴值(const char* axis) const
+    {
+        //未接入返回零
+        if (!ready || axis == nullptr)
+            return 0.0f;
+        return static_cast<float>(输入管理器.object_axis_value_get(玩家输入对象, axis));
+    }
+
+    const std::string& 游戏输入::主对象获取(void) const
+    {
+        return 焦点.current_main_get();
+    }
+
+    bool 游戏输入::对象创建(void)
+    {
+        using Json = nlohmann::json;
+
+        //映射表：移动与跳跃语义
+        Json mapping = Json::array();
+        const char* keys[] = { "W", "S", "A", "D", "SPACE", "ESCAPE" };
+        const char* commands[] = { "前进", "后退", "左移", "右移", "跳跃", "菜单" };
+        for (int index = 0; index < 6; ++index)
+        {
+            Json item = Json::object();
+            item["key"] = keys[index];
+            item["command"] = commands[index];
+            mapping.push_back(item);
+        }
+
+        //轴表：鼠标位移转为视角增量
+        Json axes = Json::array();
+        Json axis_x = Json::object();
+        axis_x["axis"] = "鼠标X";
+        axis_x["source"] = "pointer.dx";
+        axis_x["mode"] = "displacement";
+        axis_x["scale"] = 0.002;
+        axis_x["clamp"] = 0.2;
+        axes.push_back(axis_x);
+        Json axis_y = Json::object();
+        axis_y["axis"] = "鼠标Y";
+        axis_y["source"] = "pointer.dy";
+        axis_y["mode"] = "displacement";
+        axis_y["scale"] = 0.002;
+        axis_y["clamp"] = 0.2;
+        axes.push_back(axis_y);
+
+        //对象配置
+        Json config = Json::object();
+        config["name"] = 玩家输入对象;
+        config["mapping"] = mapping;
+        config["axes"] = axes;
+
+        //构造创建事件并发送
+        auto evt = 事件终端.build("游戏输入", "Input_Manager",
+            engine::input_event::category, engine::input_event::create);
+        if (!evt)
+        {
+            engine::logger.error("游戏输入：创建事件构造失败");
+            return false;
+        }
+        evt->config = config;
+        return 事件终端.send(evt, 事件密钥);
+    }
+
+    bool 游戏输入::焦点转移(void)
+    {
+        //构造鼠标焦点事件（目标为玩家对象）
+        auto evt = 事件终端.build("游戏输入", "Focus_System",
+            engine::input_event::category, engine::input_event::mouse_focus);
+        if (!evt)
+        {
+            engine::logger.error("游戏输入：焦点事件构造失败");
+            return false;
+        }
+        evt->config[engine::input_event::field_object] = 玩家输入对象;
+        return 事件终端.send(evt, 事件密钥);
+    }
+}

@@ -555,6 +555,17 @@ namespace Sliver_Era
             {
                 config.玩家自检 = true;
             }
+            /*
+            输入系统自检
+            需要渲染器与系统输入事件桥，由游戏应用在初始化后校验。
+            */
+            else if (argument == "--input-test")
+            {
+                config.隐藏窗口 = true;
+                config.垂直同步 = false;
+                config.多重采样 = 1;
+                config.输入自检 = true;
+            }
             //隐藏窗口
             else if (argument == "--hidden")
             {
