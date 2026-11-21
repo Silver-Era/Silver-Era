@@ -22,8 +22,27 @@ namespace Sliver_Era
         return "未知";
     }
 
-    物品类型 物品从方块(方块类型 type)
+    const char* 物品类型短名(物品类型 type)
     {
+        switch (type)
+        {
+        case 物品类型::无:
+            return "";
+        case 物品类型::草:
+            return "草";
+        case 物品类型::土:
+            return "土";
+        case 物品类型::石:
+            return "石";
+        case 物品类型::沙:
+            return "沙";
+        case 物品类型::水:
+            return "水";
+        }
+        return "?";
+    }
+
+    物品类型 物品从方块(方块类型 type)    {
         switch (type)
         {
         case 方块类型::草:

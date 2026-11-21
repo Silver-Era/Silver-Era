@@ -1,0 +1,157 @@
+#include "界面/快捷栏.h"
+
+#include <format>
+#include <string>
+
+#include "Engine/EngineFoundation/src/log/日志系统运行包.h"
+
+namespace Sliver_Era
+{
+    namespace
+    {
+        //格子边长（1600×900 基准）
+        constexpr float 格子边长 = 56.0f;
+        //格子间距
+        constexpr float 格子间距 = 8.0f;
+        //底部留白
+        constexpr float 底部留白 = 20.0f;
+
+        //普通格颜色
+        const engine::Ui_Color 普通格色{ 0.08f, 0.09f, 0.11f, 0.72f };
+        //选中格颜色
+        const engine::Ui_Color 选中格色{ 0.85f, 0.78f, 0.45f, 0.88f };
+        //数量文字颜色
+        const engine::Ui_Color 文字色{ 0.96f, 0.94f, 0.88f, 1.0f };
+    }
+
+    bool 快捷栏::初始化(engine::Ui_Context* ui_in, float width, float height)
+    {
+        // 空上下文或非法尺寸拒绝
+        if (ui_in == nullptr || !(width > 0.0f) || !(height > 0.0f))
+        {
+            engine::logger.error("快捷栏：UI 上下文或窗口尺寸非法");
+            return false;
+        }
+
+        // 重复初始化直接返回
+        if (ui != nullptr)
+            return true;
+        ui = ui_in;
+
+        // 根节点未建立时补建
+        if (ui->root_get() == 0)
+            ui->build();
+        const engine::Ui_Handle root = ui->root_get();
+
+        // 等比缩放与底部居中
+        const float scale_x = width / 1600.0f;
+        const float scale_y = height / 900.0f;
+        const float slot_x = 格子边长 * scale_x;
+        const float slot_y = 格子边长 * scale_y;
+        const float gap_x = 格子间距 * scale_x;
+        const float total = static_cast<float>(物品栏格数) * slot_x
+            + static_cast<float>(物品栏格数 - 1) * gap_x;
+        const float start_x = (width - total) * 0.5f;
+        const float start_y = height - slot_y - 底部留白 * scale_y;
+
+        // 逐格创建面板与数量标签
+        bool created = true;
+        for (std::int32_t index = 0; index < 物品栏格数; ++index)
+        {
+            const float x = start_x + static_cast<float>(index) * (slot_x + gap_x);
+            格子面板[index] = ui->panel_create(root,
+                engine::Ui_Rect{ x, start_y, slot_x, slot_y }, 普通格色);
+            数量标签[index] = ui->label_create(root,
+                engine::Ui_Rect{ x + 4.0f * scale_x, start_y + 4.0f * scale_y,
+                    slot_x - 8.0f * scale_x, slot_y - 8.0f * scale_y },
+                "", 文字色);
+            // 任一控件缺失即判失败
+            if (格子面板[index] == 0 || 数量标签[index] == 0)
+                created = false;
+        }
+
+        // 控件创建失败
+        if (!created)
+        {
+            engine::logger.error("快捷栏：控件创建失败");
+            return false;
+        }
+
+        // 默认显示
+        显隐设置(true);
+        engine::logger.info("快捷栏：已建立（控件 {} 个）", 控件数量());
+        return true;
+    }
+
+    void 快捷栏::关闭(void)
+    {
+        // 只清句柄
+        ui = nullptr;
+        for (std::int32_t index = 0; index < 物品栏格数; ++index)
+        {
+            格子面板[index] = 0;
+            数量标签[index] = 0;
+        }
+        显示 = false;
+    }
+
+    bool 快捷栏::可用(void) const
+    {
+        return ui != nullptr && 格子面板[0] != 0;
+    }
+
+    std::int32_t 快捷栏::控件数量(void) const
+    {
+        std::int32_t count = 0;
+        for (std::int32_t index = 0; index < 物品栏格数; ++index)
+        {
+            if (格子面板[index] != 0)
+                ++count;
+            if (数量标签[index] != 0)
+                ++count;
+        }
+        return count;
+    }
+
+    void 快捷栏::刷新(const 物品栏& bag)
+    {
+        // 未初始化忽略
+        if (ui == nullptr)
+            return;
+
+        const std::int32_t selected = bag.选中获取();
+        for (std::int32_t index = 0; index < 物品栏格数; ++index)
+        {
+            // 格子内容
+            const 物品格 slot = bag.格子获取(index);
+            // 数量为 0 显示空文本
+            const std::string text = slot.数量 == 0
+                ? std::string()
+                : std::format("{}{}", 物品类型短名(slot.物品), slot.数量);
+            if (数量标签[index] != 0)
+                ui->label_set(数量标签[index], text);
+            // 选中格高亮
+            if (格子面板[index] != 0)
+                ui->color_set(格子面板[index],
+                    index == selected ? 选中格色 : 普通格色);
+        }
+    }
+
+    void 快捷栏::显隐设置(bool visible)
+    {
+        // 未初始化忽略
+        if (ui == nullptr)
+            return;
+        显示 = visible;
+        for (std::int32_t index = 0; index < 物品栏格数; ++index)
+        {
+            ui->visible_set(格子面板[index], visible);
+            ui->visible_set(数量标签[index], visible);
+        }
+    }
+
+    bool 快捷栏::是否显示(void) const
+    {
+        return 显示;
+    }
+}

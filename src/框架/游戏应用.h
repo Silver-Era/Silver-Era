@@ -17,6 +17,7 @@
 #include "界面/调试面板.h"
 #include "界面/设置界面.h"
 #include "界面/提示界面.h"
+#include "界面/快捷栏.h"
 #include "存档/存档文件.h"
 #include "玩法/物品栏.h"
 #include "应用配置.h"
@@ -137,6 +138,8 @@ namespace Sliver_Era
         设置界面 设置面板{};
         //提示界面
         提示界面 提示{};
+        //快捷栏
+        快捷栏 热栏{};
         //F5 上一帧按住状态（切换用）
         bool f5_held = false;
         //ESC 上一帧按住状态（菜单切换用）

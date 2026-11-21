@@ -1,0 +1,43 @@
+#pragma once
+
+#include <cstdint>
+
+#include "Engine/EngineRenderer/src/render/UI/用户界面.h"
+#include "玩法/物品栏.h"
+
+namespace Sliver_Era
+{
+    /*
+    快捷栏
+    底部居中九格物品栏；选中格高亮，格子显示短名与数量。
+    */
+    class 快捷栏
+    {
+    public:
+        // 初始化（需 UI 上下文已建立）
+        bool 初始化(engine::Ui_Context* ui, float width, float height);
+        // 关闭（只清句柄）
+        void 关闭(void);
+        // 是否可用
+        bool 可用(void) const;
+        // 控件数量
+        std::int32_t 控件数量(void) const;
+
+        // 刷新背包内容
+        void 刷新(const 物品栏& bag);
+        // 显隐设置
+        void 显隐设置(bool visible);
+        // 是否显示
+        bool 是否显示(void) const;
+
+    private:
+        // UI 上下文
+        engine::Ui_Context* ui = nullptr;
+        // 格子面板
+        engine::Ui_Handle 格子面板[物品栏格数] = {};
+        // 数量标签
+        engine::Ui_Handle 数量标签[物品栏格数] = {};
+        // 是否显示
+        bool 显示 = true;
+    };
+}

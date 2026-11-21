@@ -182,6 +182,15 @@ namespace Sliver_Era
             return false;
         }
 
+        //建立快捷栏（底部九格）
+        if (!热栏.初始化(renderer.ui().ui_context(),
+            static_cast<float>(config.窗口宽度), static_cast<float>(config.窗口高度)))
+        {
+            engine::logger.error("框架：快捷栏初始化失败");
+            shutdown();
+            return false;
+        }
+
         //建立调试面板（默认隐藏）
         if (!调试.初始化(renderer.ui().ui_context(),
             static_cast<float>(config.窗口宽度), static_cast<float>(config.窗口高度)))
@@ -355,6 +364,24 @@ namespace Sliver_Era
             界面.菜单显隐设置(menu_shown);
             engine::logger.info("界面自检：{}（控件 {} 个）", ok ? "通过" : "失败",
                 界面.控件数量());
+            state_set(应用状态::退出);
+            return ok ? 0 : 1;
+        }
+
+        //快捷栏自检不进入渲染主循环
+        if (config.快捷栏自检)
+        {
+            bool ok = 热栏.可用() && 热栏.控件数量() >= 18;
+            物品栏 bag;
+            bag.添加(物品类型::草, 12);
+            bag.选中设置(3);
+            热栏.刷新(bag);
+            热栏.显隐设置(false);
+            ok = ok && !热栏.是否显示();
+            热栏.显隐设置(true);
+            ok = ok && 热栏.是否显示();
+            engine::logger.info("快捷栏自检：{}（控件 {} 个）", ok ? "通过" : "失败",
+                热栏.控件数量());
             state_set(应用状态::退出);
             return ok ? 0 : 1;
         }
@@ -717,6 +744,8 @@ namespace Sliver_Era
             界面.信息刷新(player_state.position[0], player_state.position[1],
                 player_state.position[2], mode_name, frame_rate);
         }
+        //刷新快捷栏
+        热栏.刷新(背包);
 
         //F3 按下沿切换调试面板（菜单打开时隐藏）
         const bool f3 = 输入.键按住(engine::INPUT_KEY_F3);
@@ -891,6 +920,9 @@ namespace Sliver_Era
 
         //清空提示界面句柄
         提示.关闭();
+
+        //清空快捷栏句柄
+        热栏.关闭();
 
         //关闭渲染器（窗口、设备与默认资源）
         renderer.shutdown();
@@ -1253,6 +1285,9 @@ namespace Sliver_Era
     {
         //覆盖层请求（暂停 / 错误）每帧处理，保证暂停时仍可操作
         overlay_process();
+
+        //菜单或设置面板打开时隐藏快捷栏
+        热栏.显隐设置(!界面.菜单是否显示() && !设置面板.是否显示());
 
         //相机状态写入渲染器
         const 相机状态& camera_state = 相机.状态获取();
