@@ -46,6 +46,8 @@ namespace Sliver_Era
         std::string 日志级别 = "info";
         //日志自检
         bool 日志自检 = false;
+        //体素模型自检
+        bool 体素自检 = false;
 
         //相机位置（世界坐标）
         float 相机位置[3] = { 0.0f, 6.0f, 14.0f };
@@ -95,7 +97,7 @@ namespace Sliver_Era
     支持：--width N、--height N、--frames N、--updates N、--fps N、--msaa N、
           --title TEXT、--vsync on|off、--config PATH、--hidden、--self-test、
           --state-test、--module-test、--config-test、--path-test、--resource-test、
-          --log-level LEVEL、--log-test
+          --log-level LEVEL、--log-test、--voxel-test
     */
     bool 配置解析(应用配置& config, int argc, char** argv);
 }

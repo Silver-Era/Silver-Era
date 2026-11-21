@@ -515,6 +515,14 @@ namespace Sliver_Era
             {
                 config.日志自检 = true;
             }
+            /*
+            体素模型自检
+            纯数据校验，不初始化渲染器，直接从主程序返回。
+            */
+            else if (argument == "--voxel-test")
+            {
+                config.体素自检 = true;
+            }
             //隐藏窗口
             else if (argument == "--hidden")
             {
