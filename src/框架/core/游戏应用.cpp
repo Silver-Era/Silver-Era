@@ -152,6 +152,15 @@ namespace Sliver_Era
             return false;
         }
 
+        //建立调试面板（默认隐藏）
+        if (!调试.初始化(renderer.ui().ui_context(),
+            static_cast<float>(config.窗口宽度), static_cast<float>(config.窗口高度)))
+        {
+            engine::logger.error("框架：调试面板初始化失败");
+            shutdown();
+            return false;
+        }
+
         //相机基线
         renderer.scene().camera_position_set(
             config.相机位置[0], config.相机位置[1], config.相机位置[2]);
@@ -274,6 +283,29 @@ namespace Sliver_Era
             界面.菜单显隐设置(menu_shown);
             engine::logger.info("界面自检：{}（控件 {} 个）", ok ? "通过" : "失败",
                 界面.控件数量());
+            state_set(应用状态::退出);
+            return ok ? 0 : 1;
+        }
+
+        //调试面板自检不进入渲染主循环
+        if (config.调试自检)
+        {
+            bool ok = 调试.可用() && 调试.控件数量() >= 6 && !调试.是否显示();
+            调试.显隐切换();
+            ok = ok && 调试.是否显示();
+            调试数据 data{};
+            data.fps = 60.0f;
+            data.frame_ms = 16.6f;
+            data.player[0] = 1.0f;
+            data.player[1] = 2.0f;
+            data.player[2] = 3.0f;
+            data.chunks = 9;
+            data.meshes = 9;
+            调试.刷新(data);
+            调试.显隐切换();
+            ok = ok && !调试.是否显示();
+            engine::logger.info("调试面板自检：{}（控件 {} 个）", ok ? "通过" : "失败",
+                调试.控件数量());
             state_set(应用状态::退出);
             return ok ? 0 : 1;
         }
@@ -514,6 +546,34 @@ namespace Sliver_Era
                 player_state.position[2], mode_name, frame_rate);
         }
 
+        //F3 按下沿切换调试面板（菜单打开时隐藏）
+        const bool f3 = 输入.键按住(engine::INPUT_KEY_F3);
+        if (f3 && !f3_held)
+            调试.显隐切换();
+        f3_held = f3;
+        if (界面.菜单是否显示())
+            调试.显示设置(false);
+
+        //刷新调试数据
+        const engine::Frame_Stats stats = renderer.frame_stats_get();
+        调试数据 debug_data{};
+        debug_data.frame_ms = stats.frame_ms;
+        debug_data.fps = frame_rate;
+        debug_data.frames = stats.frames;
+        debug_data.updates = update_count;
+        debug_data.draw_items = stats.draw_items;
+        debug_data.drawn_items = stats.drawn_items;
+        debug_data.chunks = 世界区块.区块数量();
+        debug_data.meshes = 世界网格.网格数量();
+        if (玩家 != nullptr)
+        {
+            const 玩家状态& player_state = 玩家->状态获取();
+            debug_data.player[0] = player_state.position[0];
+            debug_data.player[1] = player_state.position[1];
+            debug_data.player[2] = player_state.position[2];
+        }
+        调试.刷新(debug_data);
+
         //界面退出请求
         if (界面.退出请求取走())
             state_set(应用状态::退出);
@@ -638,6 +698,9 @@ namespace Sliver_Era
 
         //清空界面句柄
         界面.关闭();
+
+        //清空调试面板句柄
+        调试.关闭();
 
         //关闭渲染器（窗口、设备与默认资源）
         renderer.shutdown();
