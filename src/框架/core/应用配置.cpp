@@ -145,6 +145,17 @@ namespace Sliver_Era
                 config.固定更新次数 = 3;
                 config.最大帧数 = 600;
             }
+            /*
+            状态机自检
+            隐藏窗口按时间脚本切换 暂停 → 游戏中 → 退出，验证暂停不推进更新。
+            */
+            else if (argument == "--state-test")
+            {
+                config.隐藏窗口 = true;
+                config.垂直同步 = false;
+                config.多重采样 = 1;
+                config.状态自检 = true;
+            }
         }
 
         return true;

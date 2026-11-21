@@ -31,6 +31,8 @@ namespace Sliver_Era
         std::uint32_t 帧率上限 = 0;
         //固定更新次数（0 = 不限制；自检用）
         std::uint64_t 固定更新次数 = 0;
+        //状态机自检（暂停/恢复/退出脚本）
+        bool 状态自检 = false;
 
         //相机位置（世界坐标）
         float 相机位置[3] = { 0.0f, 6.0f, 14.0f };
@@ -59,7 +61,7 @@ namespace Sliver_Era
     配置解析
     解析命令行覆盖项并写回配置；未知参数忽略。
     支持：--width N、--height N、--frames N、--updates N、--fps N、--msaa N、
-          --title TEXT、--vsync on|off、--hidden、--self-test
+          --title TEXT、--vsync on|off、--hidden、--self-test、--state-test
     */
     bool 配置解析(应用配置& config, int argc, char** argv);
 }

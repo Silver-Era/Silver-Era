@@ -20,6 +20,23 @@ namespace Sliver_Era
         constexpr float 固定步长 = 1.0f / 60.0f;
         //单帧最大追赶步数（防止死亡螺旋）
         constexpr int 最大追赶步数 = 5;
+
+        //状态名称（日志用）
+        const char* 状态名称(应用状态 state)
+        {
+            switch (state)
+            {
+            case 应用状态::启动:
+                return "启动";
+            case 应用状态::游戏中:
+                return "游戏中";
+            case 应用状态::暂停:
+                return "暂停";
+            case 应用状态::退出:
+                return "退出";
+            }
+            return "未知";
+        }
     }
 
     游戏应用::~游戏应用(void)
@@ -78,6 +95,13 @@ namespace Sliver_Era
         }
 
         ready = true;
+        //初始化完成即进入游戏中
+        if (!state_set(应用状态::游戏中))
+        {
+            engine::logger.error("框架：进入游戏中状态失败");
+            shutdown();
+            return false;
+        }
         engine::logger.info("框架：初始化完成（{}×{}，MSAA {}×）",
             config.窗口宽度, config.窗口高度, config.多重采样);
         return true;
@@ -97,9 +121,23 @@ namespace Sliver_Era
         //固定步长累加器（秒）
         double accumulator = 0.0;
 
+        //状态自检脚本状态
+        const clock::time_point test_start = clock::now();
+        bool paused_once = false;
+        bool resumed_once = false;
+        std::uint64_t paused_updates = 0;
+        bool state_test_ok = false;
+
         //主循环：事件泵与呈现由渲染器统一推进
-        while (!renderer.close_requested())
+        while (state_get() != 应用状态::退出)
         {
+            //窗口关闭请求即进入退出
+            if (renderer.close_requested())
+            {
+                state_set(应用状态::退出);
+                break;
+            }
+
             const clock::time_point frame_start = clock::now();
             //帧间隔（限制上限，避免卡顿后跳步）
             float dt = std::chrono::duration<float>(frame_start - last_time).count();
@@ -107,17 +145,63 @@ namespace Sliver_Era
                 dt = 0.1f;
             last_time = frame_start;
 
-            //固定步长更新（单帧最多追赶固定步数，超限丢弃余量）
-            accumulator += static_cast<double>(dt);
-            int steps = 0;
-            while (accumulator >= static_cast<double>(固定步长) && steps < 最大追赶步数)
+            //状态自检脚本：0.10 s 暂停、0.30 s 恢复、0.60 s 退出
+            if (config.状态自检)
             {
-                update(固定步长);
-                accumulator -= static_cast<double>(固定步长);
-                ++steps;
+                const double elapsed = std::chrono::duration<double>(frame_start - test_start).count();
+                if (!paused_once && elapsed > 0.10)
+                {
+                    paused_once = true;
+                    paused_updates = update_count;
+                    state_set(应用状态::暂停);
+                }
+                else if (paused_once && !resumed_once && elapsed > 0.30)
+                {
+                    //暂停期间固定更新不得增长
+                    if (update_count != paused_updates)
+                    {
+                        engine::logger.error("框架：暂停期间固定更新仍在推进（{}/{}）",
+                            update_count, paused_updates);
+                        state_set(应用状态::退出);
+                        return 1;
+                    }
+                    resumed_once = true;
+                    state_set(应用状态::游戏中);
+                }
+                else if (resumed_once && elapsed > 0.60)
+                {
+                    //恢复后固定更新必须继续增长
+                    if (update_count <= paused_updates)
+                    {
+                        engine::logger.error("框架：恢复后固定更新未推进");
+                        state_set(应用状态::退出);
+                        return 1;
+                    }
+                    state_test_ok = true;
+                    state_set(应用状态::退出);
+                    break;
+                }
             }
-            if (steps >= 最大追赶步数)
+
+            //固定步长更新：仅游戏中推进
+            if (state_get() == 应用状态::游戏中)
+            {
+                accumulator += static_cast<double>(dt);
+                int steps = 0;
+                while (accumulator >= static_cast<double>(固定步长) && steps < 最大追赶步数)
+                {
+                    update(固定步长);
+                    accumulator -= static_cast<double>(固定步长);
+                    ++steps;
+                }
+                if (steps >= 最大追赶步数)
+                    accumulator = 0.0;
+            }
+            else
+            {
+                //暂停 / 启动不累积，避免恢复时瞬间追赶
                 accumulator = 0.0;
+            }
 
             //登记本帧绘制项
             frame_draw();
@@ -131,6 +215,10 @@ namespace Sliver_Era
 
             ++frame_index;
 
+            //自检时降低空转占用
+            if (config.状态自检 || config.最大帧数 != 0)
+                std::this_thread::sleep_for(std::chrono::milliseconds(2));
+
             //帧率上限（垂直同步开启时以垂直同步为准）
             if (config.帧率上限 > 0 && !config.垂直同步)
             {
@@ -142,10 +230,23 @@ namespace Sliver_Era
 
             //达到固定更新次数后主动退出（自检）
             if (config.固定更新次数 != 0 && update_count >= config.固定更新次数)
+            {
+                state_set(应用状态::退出);
                 break;
+            }
             //达到最大帧数后主动退出（自检兜底）
             if (config.最大帧数 != 0 && frame_index >= config.最大帧数)
+            {
+                state_set(应用状态::退出);
                 break;
+            }
+        }
+
+        //状态自检未闭环视为失败
+        if (config.状态自检 && !state_test_ok)
+        {
+            engine::logger.error("框架：状态自检未完成");
+            return 1;
         }
 
         //自检要求固定更新次数未达标视为失败
@@ -162,6 +263,49 @@ namespace Sliver_Era
         engine::logger.info("框架：帧统计 主机 {:.2f} ms，绘制项 {}，实绘 {}，GPU {:.2f} ms",
             stats.frame_ms, stats.draw_items, stats.drawn_items, stats.gpu_frame_ms);
         return 0;
+    }
+
+    bool 游戏应用::state_set(应用状态 next)
+    {
+        const 应用状态 current = state;
+        //同态切换视为无效
+        if (current == next)
+            return false;
+
+        //合法迁移：启动 → 游戏中 / 退出；游戏中 ↔ 暂停；任意 → 退出
+        bool valid = false;
+        switch (current)
+        {
+        case 应用状态::启动:
+            valid = (next == 应用状态::游戏中 || next == 应用状态::退出);
+            break;
+        case 应用状态::游戏中:
+            valid = (next == 应用状态::暂停 || next == 应用状态::退出);
+            break;
+        case 应用状态::暂停:
+            valid = (next == 应用状态::游戏中 || next == 应用状态::退出);
+            break;
+        case 应用状态::退出:
+            valid = false;
+            break;
+        }
+
+        //非法迁移拒绝并记录
+        if (!valid)
+        {
+            engine::logger.warn("框架：非法状态切换 {} → {}",
+                状态名称(current), 状态名称(next));
+            return false;
+        }
+
+        state = next;
+        engine::logger.info("框架：状态 {} → {}", 状态名称(current), 状态名称(next));
+        return true;
+    }
+
+    应用状态 游戏应用::state_get(void) const
+    {
+        return state;
     }
 
     void 游戏应用::update(float dt)
@@ -191,6 +335,8 @@ namespace Sliver_Era
 
         //关闭渲染器（窗口、设备与默认资源）
         renderer.shutdown();
+        //清理完成后进入退出态
+        state = 应用状态::退出;
         ready = false;
     }
 

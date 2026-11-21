@@ -8,6 +8,18 @@
 namespace Sliver_Era
 {
     /*
+    应用状态
+    启动：初始化阶段；游戏中：推进固定更新；暂停：只渲染不更新；退出：终止主循环。
+    */
+    enum class 应用状态
+    {
+        启动,
+        游戏中,
+        暂停,
+        退出
+    };
+
+    /*
     游戏应用
     持有渲染器与场景基线资源，负责初始化、主循环与关闭。
     */
@@ -23,6 +35,10 @@ namespace Sliver_Era
         bool init(const 应用配置& config);
         // 运行主循环，返回进程退出码
         int run(void);
+        // 统一状态切换入口（非法切换拒绝并记录警告）
+        bool state_set(应用状态 next);
+        // 当前状态查询
+        应用状态 state_get(void) const;
         // 关闭（幂等）
         void shutdown(void);
 
@@ -52,6 +68,8 @@ namespace Sliver_Era
         std::uint64_t update_count = 0;
         //累计模拟时间（秒）
         double simulated_seconds = 0.0;
+        //应用状态
+        应用状态 state = 应用状态::启动;
         //是否初始化完成
         bool ready = false;
     };
