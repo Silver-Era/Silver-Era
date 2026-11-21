@@ -227,10 +227,15 @@ namespace Sliver_Era
             return false;
         }
 
-        //世界区块：原点同层半径 1（9 个）
-        if (!世界区块.半径更新(区块坐标{ 0, 0, 0 }, 1))
+        //世界区块：视距来自用户设置，初始加载按较大预算快速完成
+        流式.初始化(&世界区块, static_cast<std::int32_t>(设置.视距));
+        const 区块坐标 world_centre{ 0, 0, 0 };
+        std::vector<区块坐标> initial_changed;
+        for (int round = 0; round < 512 && !流式.是否完成(world_centre); ++round)
+            流式.更新(world_centre, 64, initial_changed);
+        if (!流式.是否完成(world_centre))
         {
-            engine::logger.error("框架：世界区块初始化失败");
+            engine::logger.error("框架：世界区块初始加载失败");
             shutdown();
             return false;
         }
@@ -585,6 +590,40 @@ namespace Sliver_Era
         //相机跟随玩家
         if (玩家 != nullptr)
             相机.更新(玩家->状态获取(), dt);
+
+        //区块流式加载（每次预算 2）
+        if (玩家 != nullptr)
+        {
+            const 玩家状态& player_state = 玩家->状态获取();
+            const std::int32_t block_x = static_cast<std::int32_t>(
+                std::floor(player_state.position[0]));
+            const std::int32_t block_z = static_cast<std::int32_t>(
+                std::floor(player_state.position[2]));
+            const std::int32_t centre_x = block_x >= 0 ? block_x / 区块边长
+                : (block_x - 区块边长 + 1) / 区块边长;
+            const std::int32_t centre_z = block_z >= 0 ? block_z / 区块边长
+                : (block_z - 区块边长 + 1) / 区块边长;
+            const 区块坐标 centre{ centre_x, 0, centre_z };
+            std::vector<区块坐标> changed;
+            流式.更新(centre, 2, changed);
+            if (!changed.empty())
+            {
+                const 方块查询 query = [this](std::int32_t x, std::int32_t y, std::int32_t z)
+                {
+                    return world_block_get(x, y, z);
+                };
+                for (const 区块坐标& key : changed)
+                {
+                    区块数据* chunk = 世界区块.区块获取(key.x, key.y, key.z);
+                    // 已卸载则释放网格，否则重建
+                    if (chunk != nullptr)
+                        世界网格.网格重建(*chunk, query);
+                    else
+                        世界网格.网格释放(key);
+                }
+            }
+        }
+
         //方块交互
         interaction_process();
 
@@ -854,8 +893,8 @@ namespace Sliver_Era
             }
         }
 
-        engine::logger.info("框架：世界区块 {} 个，可见网格 {} 个（半径 1）",
-            世界区块.区块数量(), 世界网格.网格数量());
+        engine::logger.info("框架：世界区块 {} 个，可见网格 {} 个（视距 {}）",
+            世界区块.区块数量(), 世界网格.网格数量(), 流式.视距获取());
         return true;
     }
 

@@ -8,6 +8,7 @@
 #include "世界/区块数据.h"
 #include "世界/区块管理器.h"
 #include "世界/区块网格生成.h"
+#include "世界/区块流式加载.h"
 #include "实体/实体注册表.h"
 #include "实体/玩家.h"
 #include "相机/游戏相机.h"
@@ -189,6 +190,7 @@ int main(int argc, char** argv)
         report("资产路径", Sliver_Era::资产路径自检运行());
         report("体素", Sliver_Era::体素自检运行());
         report("区块管理器", Sliver_Era::区块管理器自检运行());
+        report("区块流式", Sliver_Era::区块流式自检运行());
         report("区块网格", Sliver_Era::区块网格自检运行());
         report("实体", Sliver_Era::实体自检运行());
         report("玩家", Sliver_Era::玩家自检运行());
@@ -199,6 +201,14 @@ int main(int argc, char** argv)
         report("存档数据", Sliver_Era::存档自检运行());
         report("存档文件", Sliver_Era::存档文件自检运行());
         Sliver_Era::日志信息("全量自检：{}", ok ? "通过" : "失败");
+        return 退出(ok ? 0 : 1);
+    }
+
+    //区块流式加载自检不进入渲染
+    if (config.流式自检)
+    {
+        const bool ok = Sliver_Era::区块流式自检运行();
+        Sliver_Era::日志信息("区块流式自检：{}", ok ? "通过" : "失败");
         return 退出(ok ? 0 : 1);
     }
 

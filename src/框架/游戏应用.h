@@ -6,6 +6,7 @@
 #include "Engine/EngineRenderer/src/render/Renderer/渲染器.h"
 #include "世界/区块管理器.h"
 #include "世界/区块网格集.h"
+#include "世界/区块流式加载.h"
 #include "实体/实体注册表.h"
 #include "实体/玩家.h"
 #include "输入/游戏输入.h"
@@ -111,6 +112,8 @@ namespace Sliver_Era
         区块管理器 世界区块{};
         //区块网格集
         区块网格集 世界网格{};
+        //区块流式加载
+        区块流式加载 流式{};
         //实体注册表
         实体注册表 实体表{};
         //玩家组件（随实体表生命周期）

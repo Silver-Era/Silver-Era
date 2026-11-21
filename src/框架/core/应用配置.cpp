@@ -655,6 +655,14 @@ namespace Sliver_Era
             {
                 config.全量自检 = true;
             }
+            /*
+            区块流式加载自检
+            纯数据校验，不初始化渲染器，直接从主程序返回。
+            */
+            else if (argument == "--stream-test")
+            {
+                config.流式自检 = true;
+            }
             //隐藏窗口
             else if (argument == "--hidden")
             {
