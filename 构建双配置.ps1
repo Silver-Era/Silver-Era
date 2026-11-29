@@ -45,21 +45,21 @@ Import-Module $devShell
 Enter-VsDevShell -VsInstallPath $vsPath -SkipAutomaticLocation -DevCmdArguments "-arch=x64 -host_arch=x64" | Out-Null
 
 # 层顺序即依赖顺序（下层必须先于上层构建）
-# Test 层现在只链接三个测试子工程的静态库，故子工程必须排在主层之前。
+# 测试用例已随各层存放：三个引擎层之后，依次构建各自的测试工程，最后是 SilverTester。
 $layers = @(
-    @{ Name = "EngineFoundation"; Dir = Join-Path $ProjectRoot "Engine\EngineFoundation" },
-    @{ Name = "EngineSystem";     Dir = Join-Path $ProjectRoot "Engine\EngineSystem" },
-    @{ Name = "EngineRenderer";   Dir = Join-Path $ProjectRoot "Engine\EngineRenderer" },
-    @{ Name = "TestFoundation";   Dir = Join-Path $ProjectRoot "Test\tests\Foundation" },
-    @{ Name = "TestSystem";       Dir = Join-Path $ProjectRoot "Test\tests\System" },
-    @{ Name = "TestRenderer";     Dir = Join-Path $ProjectRoot "Test\tests\Renderer" },
-    @{ Name = "Test";             Dir = Join-Path $ProjectRoot "Test" }
+    @{ Name = "EngineFoundation";     Dir = Join-Path $ProjectRoot "Engine\EngineFoundation" },
+    @{ Name = "EngineSystem";         Dir = Join-Path $ProjectRoot "Engine\EngineSystem" },
+    @{ Name = "EngineRenderer";       Dir = Join-Path $ProjectRoot "Engine\EngineRenderer" },
+    @{ Name = "EngineFoundationTests"; Dir = Join-Path $ProjectRoot "Engine\EngineFoundation\tests" },
+    @{ Name = "EngineSystemTests";     Dir = Join-Path $ProjectRoot "Engine\EngineSystem\tests" },
+    @{ Name = "EngineRendererTests";   Dir = Join-Path $ProjectRoot "Engine\EngineRenderer\tests" },
+    @{ Name = "SilverTester";          Dir = (Join-Path (Split-Path $ProjectRoot -Parent) "SilverTester") }
 )
 
 foreach ($cfg in $Configs) {
     foreach ($layer in $layers) {
-        # 跳过测试层与三个测试子工程（用例修复期间使用）
-        if ($SkipTest -and $layer.Name -like "Test*") {
+        # 跳过测试工程与测试器（用例修复期间使用）
+        if ($SkipTest -and ($layer.Name -like "*Tests" -or $layer.Name -eq "SilverTester")) {
             continue
         }
 
