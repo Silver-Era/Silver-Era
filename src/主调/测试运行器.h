@@ -4,8 +4,8 @@
 //测试运行器 —— 在调用线程（界面主线程）分片执行一轮用例，界面在片间保持可交互
 //声明见 测试运行记录.h / gtest输出镜像.h；实现见 测试运行器.cpp
 
-#include "Application/Test/src/主调/gtest输出镜像.h"
-#include "Application/Test/src/主调/测试运行记录.h"
+#include "Test/src/主调/gtest输出镜像.h"
+#include "Test/src/主调/测试运行记录.h"
 
 namespace engine
 {

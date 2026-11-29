@@ -26,13 +26,13 @@ namespace engine
         const std::array<层级目录, test_layer_count>& 层级表(void)
         {
             static const std::array<层级目录, test_layer_count> table = { {
-                { Test_Layer::Self, "Application/Test",
+                { Test_Layer::Self, "Test",
                     { "EngineFoundation", "EngineSystem", "EngineRenderer" } },
-                { Test_Layer::Foundation, "Application/Test/tests/Foundation",
+                { Test_Layer::Foundation, "Test/tests/Foundation",
                     { "EngineFoundation" } },
-                { Test_Layer::System, "Application/Test/tests/System",
+                { Test_Layer::System, "Test/tests/System",
                     { "EngineFoundation", "EngineSystem" } },
-                { Test_Layer::Renderer, "Application/Test/tests/Renderer",
+                { Test_Layer::Renderer, "Test/tests/Renderer",
                     { "EngineFoundation", "EngineSystem", "EngineRenderer" } }
             } };
             return table;
@@ -153,9 +153,9 @@ namespace engine
     //项目根目录
     std::string project_root_path(void)
     {
-        //可执行文件目录：<项目根>/Application/Test
+        //可执行文件目录：<项目根>/Test
         const std::filesystem::path root =
-            detail::exe_dir_get().parent_path().parent_path();
+            detail::exe_dir_get().parent_path();
         return detail::path_to_string(root);
     }
 

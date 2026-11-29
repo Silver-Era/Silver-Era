@@ -6,7 +6,7 @@
 
 #include <gtest/gtest.h>
 
-#include "Application/Test/src/主调/测试运行记录.h"
+#include "Test/src/主调/测试运行记录.h"
 
 namespace engine
 {

@@ -46,7 +46,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 # 本层根目录；项目根供 Application/Test/... 全路径解析
 get_filename_component(PROJECT_ROOT_DIR "${CMAKE_CURRENT_SOURCE_DIR}" ABSOLUTE)
-get_filename_component(BYJY_PROJECT_ROOT "${PROJECT_ROOT_DIR}/../.." ABSOLUTE)
+get_filename_component(BYJY_PROJECT_ROOT "${PROJECT_ROOT_DIR}/.." ABSOLUTE)
 
 # =============================================================================
 # 0.5 链接响应文件 BOM 包装器（MSVC + Ninja 专用）
@@ -128,7 +128,7 @@ set(BYJY_ENGINE_LIB_PATH_INCLUDE_RELEASE
     "${BYJY_ENGINE_SYSTEM_SNAPSHOT_Release};${BYJY_ENGINE_FOUNDATION_SNAPSHOT_Release}")
 
 byjy_jieru_xiaceng(
-    "${PROJECT_ROOT_DIR}/../../Engine/cmake/对外接口.cmake"
+    "${BYJY_PROJECT_ROOT}/Engine/cmake/对外接口.cmake"
     "BYJY_ENGINE"
     "BYJY_ENGINE_LIB_PATH"
 )
@@ -204,7 +204,7 @@ set(BYJY_RENDERER_LIB_PATH_INCLUDE_DEBUG   "${BYJY_RENDERER_SNAPSHOT_Debug}")
 set(BYJY_RENDERER_LIB_PATH_INCLUDE_RELEASE "${BYJY_RENDERER_SNAPSHOT_Release}")
 
 byjy_jieru_xiaceng(
-    "${PROJECT_ROOT_DIR}/../../Engine/EngineRenderer/cmake/对外接口.cmake"
+    "${BYJY_PROJECT_ROOT}/Engine/EngineRenderer/cmake/对外接口.cmake"
     "BYJY_RENDERER"
     "BYJY_RENDERER_LIB_PATH"
 )
@@ -403,7 +403,7 @@ file(GLOB_RECURSE MAIN_HEADERS CONFIGURE_DEPENDS
 #       见 Engine/EngineFoundation/cmake/生成源文件列表.cmake 头部说明。
 # 说明：本层有多个目标，故按目标各一份清单文件 —— 目标多为条件创建，逐目标清单
 #       可随目标所在的条件块按需 include，不会引用到不存在的目标。
-include("${PROJECT_ROOT_DIR}/../../Engine/EngineFoundation/cmake/生成源文件列表.cmake")
+include("${BYJY_PROJECT_ROOT}/Engine/EngineFoundation/cmake/生成源文件列表.cmake")
 
 # 占位空列表：供「只登记头文件、无源文件」的清单调用使用（同步函数要求传源 / 头两个变量名）
 set(BYJY_NO_SOURCES "")

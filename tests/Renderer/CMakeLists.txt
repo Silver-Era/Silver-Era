@@ -26,7 +26,7 @@ project(TestRenderer LANGUAGES C CXX)
 
 get_filename_component(BYJY_SUB_ROOT "${CMAKE_CURRENT_SOURCE_DIR}" ABSOLUTE)
 get_filename_component(BYJY_TEST_ROOT "${BYJY_SUB_ROOT}/../.." ABSOLUTE)
-get_filename_component(BYJY_PROJECT_ROOT "${BYJY_TEST_ROOT}/../.." ABSOLUTE)
+get_filename_component(BYJY_PROJECT_ROOT "${BYJY_TEST_ROOT}/.." ABSOLUTE)
 
 include("${BYJY_TEST_ROOT}/cmake/测试子工程.cmake")
 byjy_ceshi_zhunbei()

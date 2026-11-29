@@ -27,7 +27,7 @@
 #       可执行产物 EngineTests.exe 也从不写进对外面。
 # =============================================================================
 
-include("${CMAKE_CURRENT_LIST_DIR}/../../../Engine/cmake/对外接口.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../../Engine/cmake/对外接口.cmake")
 
 get_filename_component(BYJY_TEST_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 
