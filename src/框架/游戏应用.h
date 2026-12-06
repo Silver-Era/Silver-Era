@@ -106,11 +106,11 @@ namespace Sliver_Era
         //启动配置
         应用配置 config{};
         //渲染器实例
-        engine::Renderer renderer{};
+        SilverEngine::Renderer renderer{};
         //UI 字体句柄
         std::uint64_t ui_font = 0;
         //基准立方体网格句柄
-        engine::Mesh_Handle cube_mesh = 0;
+        SilverEngine::Mesh_Handle cube_mesh = 0;
         //已推进帧数
         std::uint64_t frame_index = 0;
         //固定更新次数

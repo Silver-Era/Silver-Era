@@ -16,13 +16,13 @@ namespace Sliver_Era
             { 1920, 1080 } };
     }
 
-    bool 设置界面::初始化(engine::Ui_Context* ui, float width, float height,
+    bool 设置界面::初始化(SilverEngine::Ui_Context* ui, float width, float height,
         const 游戏设置& settings)
     {
         // 空上下文或非法尺寸拒绝
         if (ui == nullptr || !(width > 0.0f) || !(height > 0.0f))
         {
-            engine::logger.error("设置界面：UI 上下文或窗口尺寸非法");
+            SilverEngine::logger.error("设置界面：UI 上下文或窗口尺寸非法");
             return false;
         }
 
@@ -36,7 +36,7 @@ namespace Sliver_Era
         // 根节点未建立时补建
         if (ui->root_get() == 0)
             ui->build();
-        const engine::Ui_Handle root = ui->root_get();
+        const SilverEngine::Ui_Handle root = ui->root_get();
 
         // 等比缩放
         const float scale_x = width / 1600.0f;
@@ -45,44 +45,44 @@ namespace Sliver_Era
 
         // 面板与标题
         面板 = ui->panel_create(root,
-            engine::Ui_Rect{ center_x - 260.0f * scale_x, 220.0f * scale_y,
+            SilverEngine::Ui_Rect{ center_x - 260.0f * scale_x, 220.0f * scale_y,
                 520.0f * scale_x, 420.0f * scale_y },
-            engine::Ui_Color{ 0.06f, 0.07f, 0.10f, 0.92f });
+            SilverEngine::Ui_Color{ 0.06f, 0.07f, 0.10f, 0.92f });
         标题 = ui->label_create(面板,
-            engine::Ui_Rect{ center_x - 80.0f * scale_x, 240.0f * scale_y,
+            SilverEngine::Ui_Rect{ center_x - 80.0f * scale_x, 240.0f * scale_y,
                 160.0f * scale_x, 36.0f * scale_y },
-            "设置", engine::Ui_Color{ 0.95f, 0.93f, 0.85f, 1.0f });
+            "设置", SilverEngine::Ui_Color{ 0.95f, 0.93f, 0.85f, 1.0f });
 
         // 多重采样按钮
         多重采样按钮 = ui->button_create(面板,
-            engine::Ui_Rect{ center_x - 220.0f * scale_x, 300.0f * scale_y,
+            SilverEngine::Ui_Rect{ center_x - 220.0f * scale_x, 300.0f * scale_y,
                 440.0f * scale_x, 40.0f * scale_y },
             "多重采样：4×", &设置界面::多重采样点击, this);
 
         // 垂直同步
         垂直同步框 = ui->checkbox_create(面板,
-            engine::Ui_Rect{ center_x - 220.0f * scale_x, 356.0f * scale_y,
+            SilverEngine::Ui_Rect{ center_x - 220.0f * scale_x, 356.0f * scale_y,
                 440.0f * scale_x, 32.0f * scale_y },
             "垂直同步", settings.垂直同步, &设置界面::垂直同步切换, this);
 
         // 视距滑动条与标签
         视距标签 = ui->label_create(面板,
-            engine::Ui_Rect{ center_x - 220.0f * scale_x, 400.0f * scale_y,
+            SilverEngine::Ui_Rect{ center_x - 220.0f * scale_x, 400.0f * scale_y,
                 440.0f * scale_x, 24.0f * scale_y },
-            "视距：2 区块", engine::Ui_Color{ 0.85f, 0.95f, 0.85f, 1.0f });
+            "视距：2 区块", SilverEngine::Ui_Color{ 0.85f, 0.95f, 0.85f, 1.0f });
         视距滑动 = ui->slider_create(面板,
-            engine::Ui_Rect{ center_x - 220.0f * scale_x, 428.0f * scale_y,
+            SilverEngine::Ui_Rect{ center_x - 220.0f * scale_x, 428.0f * scale_y,
                 440.0f * scale_x, 28.0f * scale_y },
             (static_cast<float>(settings.视距) - 1.0f) / 7.0f,
             &设置界面::视距变化, this);
 
         // 分辨率与保存
         分辨率按钮 = ui->button_create(面板,
-            engine::Ui_Rect{ center_x - 220.0f * scale_x, 474.0f * scale_y,
+            SilverEngine::Ui_Rect{ center_x - 220.0f * scale_x, 474.0f * scale_y,
                 440.0f * scale_x, 40.0f * scale_y },
             "分辨率：1600×900", &设置界面::分辨率点击, this);
         保存按钮 = ui->button_create(面板,
-            engine::Ui_Rect{ center_x - 120.0f * scale_x, 540.0f * scale_y,
+            SilverEngine::Ui_Rect{ center_x - 120.0f * scale_x, 540.0f * scale_y,
                 240.0f * scale_x, 44.0f * scale_y },
             "保存并返回", &设置界面::保存点击, this);
 
@@ -90,14 +90,14 @@ namespace Sliver_Era
         if (面板 == 0 || 标题 == 0 || 多重采样按钮 == 0 || 垂直同步框 == 0
             || 视距滑动 == 0 || 视距标签 == 0 || 分辨率按钮 == 0 || 保存按钮 == 0)
         {
-            engine::logger.error("设置界面：控件创建失败");
+            SilverEngine::logger.error("设置界面：控件创建失败");
             return false;
         }
 
         // 默认隐藏
         刷新();
         显隐设置(false);
-        engine::logger.info("设置界面：已建立");
+        SilverEngine::logger.info("设置界面：已建立");
         return true;
     }
 
@@ -126,9 +126,9 @@ namespace Sliver_Era
     {
         // 统计非零句柄
         std::int32_t count = 0;
-        const engine::Ui_Handle handles[] = { 面板, 标题, 多重采样按钮, 垂直同步框,
+        const SilverEngine::Ui_Handle handles[] = { 面板, 标题, 多重采样按钮, 垂直同步框,
             视距滑动, 视距标签, 分辨率按钮, 保存按钮 };
-        for (const engine::Ui_Handle handle : handles)
+        for (const SilverEngine::Ui_Handle handle : handles)
         {
             if (handle != 0)
                 ++count;
@@ -161,9 +161,9 @@ namespace Sliver_Era
         if (ui == nullptr)
             return;
         显示 = visible;
-        const engine::Ui_Handle handles[] = { 面板, 标题, 多重采样按钮, 垂直同步框,
+        const SilverEngine::Ui_Handle handles[] = { 面板, 标题, 多重采样按钮, 垂直同步框,
             视距滑动, 视距标签, 分辨率按钮, 保存按钮 };
-        for (const engine::Ui_Handle handle : handles)
+        for (const SilverEngine::Ui_Handle handle : handles)
             ui->visible_set(handle, visible);
     }
 
@@ -185,7 +185,7 @@ namespace Sliver_Era
         return requested;
     }
 
-    void 设置界面::多重采样点击(engine::Ui_Handle, void* user)
+    void 设置界面::多重采样点击(SilverEngine::Ui_Handle, void* user)
     {
         设置界面* self = static_cast<设置界面*>(user);
         if (self == nullptr)
@@ -209,7 +209,7 @@ namespace Sliver_Era
         self->刷新();
     }
 
-    void 设置界面::垂直同步切换(engine::Ui_Handle, bool checked, void* user)
+    void 设置界面::垂直同步切换(SilverEngine::Ui_Handle, bool checked, void* user)
     {
         设置界面* self = static_cast<设置界面*>(user);
         if (self == nullptr)
@@ -217,7 +217,7 @@ namespace Sliver_Era
         self->settings.垂直同步 = checked;
     }
 
-    void 设置界面::视距变化(engine::Ui_Handle, float value, void* user)
+    void 设置界面::视距变化(SilverEngine::Ui_Handle, float value, void* user)
     {
         设置界面* self = static_cast<设置界面*>(user);
         if (self == nullptr)
@@ -231,7 +231,7 @@ namespace Sliver_Era
         self->刷新();
     }
 
-    void 设置界面::分辨率点击(engine::Ui_Handle, void* user)
+    void 设置界面::分辨率点击(SilverEngine::Ui_Handle, void* user)
     {
         设置界面* self = static_cast<设置界面*>(user);
         if (self == nullptr)
@@ -253,7 +253,7 @@ namespace Sliver_Era
         self->刷新();
     }
 
-    void 设置界面::保存点击(engine::Ui_Handle, void* user)
+    void 设置界面::保存点击(SilverEngine::Ui_Handle, void* user)
     {
         设置界面* self = static_cast<设置界面*>(user);
         if (self == nullptr)

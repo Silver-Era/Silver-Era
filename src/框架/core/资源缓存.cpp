@@ -8,12 +8,12 @@
 
 namespace Sliver_Era
 {
-    bool 资源缓存::初始化(engine::Renderer* renderer)
+    bool 资源缓存::初始化(SilverEngine::Renderer* renderer)
     {
         //空渲染器拒绝
         if (renderer == nullptr)
         {
-            engine::logger.error("资源缓存：渲染器为空");
+            SilverEngine::logger.error("资源缓存：渲染器为空");
             return false;
         }
 
@@ -23,12 +23,12 @@ namespace Sliver_Era
         return true;
     }
 
-    engine::Mesh_Handle 资源缓存::网格获取(const std::string& key)
+    SilverEngine::Mesh_Handle 资源缓存::网格获取(const std::string& key)
     {
         //未初始化拒绝
         if (renderer == nullptr)
         {
-            engine::logger.error("资源缓存：未初始化");
+            SilverEngine::logger.error("资源缓存：未初始化");
             return 0;
         }
 
@@ -36,7 +36,7 @@ namespace Sliver_Era
         std::string normalized;
         if (!键规范化(key, normalized))
         {
-            engine::logger.error("资源缓存：非法键 {}", key);
+            SilverEngine::logger.error("资源缓存：非法键 {}", key);
             return 0;
         }
 
@@ -49,7 +49,7 @@ namespace Sliver_Era
         }
 
         //未命中：加载
-        engine::Mesh_Handle handle = 0;
+        SilverEngine::Mesh_Handle handle = 0;
         bool loaded = false;
         if (normalized == "@地面")
         {
@@ -69,13 +69,13 @@ namespace Sliver_Era
         //加载失败不登记
         if (!loaded || handle == 0)
         {
-            engine::logger.error("资源缓存：加载失败 {}", normalized);
+            SilverEngine::logger.error("资源缓存：加载失败 {}", normalized);
             return 0;
         }
 
         //登记引用 1
         meshes.emplace(normalized, 网格条目{handle, 1});
-        engine::logger.info("资源缓存：加载 {}（句柄 {}）", normalized, handle);
+        SilverEngine::logger.info("资源缓存：加载 {}（句柄 {}）", normalized, handle);
         return handle;
     }
 
@@ -90,14 +90,14 @@ namespace Sliver_Era
         auto it = meshes.find(normalized);
         if (it == meshes.end())
         {
-            engine::logger.warn("资源缓存：释放不存在的键 {}", normalized);
+            SilverEngine::logger.warn("资源缓存：释放不存在的键 {}", normalized);
             return false;
         }
 
         //引用下溢
         if (it->second.refs == 0)
         {
-            engine::logger.error("资源缓存：引用计数下溢 {}", normalized);
+            SilverEngine::logger.error("资源缓存：引用计数下溢 {}", normalized);
             return false;
         }
 
@@ -108,7 +108,7 @@ namespace Sliver_Era
             if (renderer != nullptr)
                 renderer->resource().mesh_unload(it->second.handle);
             meshes.erase(it);
-            engine::logger.info("资源缓存：卸载 {}", normalized);
+            SilverEngine::logger.info("资源缓存：卸载 {}", normalized);
         }
         return true;
     }
@@ -146,7 +146,7 @@ namespace Sliver_Era
         //未初始化视为失败
         if (renderer == nullptr)
         {
-            engine::logger.error("资源自检：未初始化");
+            SilverEngine::logger.error("资源自检：未初始化");
             return false;
         }
 
@@ -156,54 +156,54 @@ namespace Sliver_Era
         const std::uint32_t base_refs = 网格引用(cube_key);
 
         //同键两次获取：句柄一致、条目不增、引用 +2
-        const engine::Mesh_Handle first = 网格获取(cube_key);
-        const engine::Mesh_Handle second = 网格获取(cube_key);
+        const SilverEngine::Mesh_Handle first = 网格获取(cube_key);
+        const SilverEngine::Mesh_Handle second = 网格获取(cube_key);
         if (first == 0 || first != second)
         {
-            engine::logger.error("资源自检：同键获取句柄不一致");
+            SilverEngine::logger.error("资源自检：同键获取句柄不一致");
             ok = false;
         }
         if (网格条目数() != base_entries)
         {
-            engine::logger.error("资源自检：重复获取新增了条目");
+            SilverEngine::logger.error("资源自检：重复获取新增了条目");
             ok = false;
         }
         if (网格引用(cube_key) != base_refs + 2)
         {
-            engine::logger.error("资源自检：引用计数未按预期增加");
+            SilverEngine::logger.error("资源自检：引用计数未按预期增加");
             ok = false;
         }
 
         //分次释放：第一次保留条目，第二次归零移除
         if (!网格释放(cube_key) || !网格释放(cube_key))
         {
-            engine::logger.error("资源自检：释放失败");
+            SilverEngine::logger.error("资源自检：释放失败");
             ok = false;
         }
         if (网格引用(cube_key) != base_refs || 网格条目数() != base_entries)
         {
-            engine::logger.error("资源自检：释放后引用或条目不符");
+            SilverEngine::logger.error("资源自检：释放后引用或条目不符");
             ok = false;
         }
 
         //资产路径键：加载并释放
         const std::string asset_key = "meshes/立方体.obj";
-        const engine::Mesh_Handle asset = 网格获取(asset_key);
+        const SilverEngine::Mesh_Handle asset = 网格获取(asset_key);
         if (asset == 0)
         {
-            engine::logger.error("资源自检：资产键加载失败 {}", asset_key);
+            SilverEngine::logger.error("资源自检：资产键加载失败 {}", asset_key);
             ok = false;
         }
         else
         {
             if (网格条目数() != base_entries + 1)
             {
-                engine::logger.error("资源自检：资产条目未登记");
+                SilverEngine::logger.error("资源自检：资产条目未登记");
                 ok = false;
             }
             if (!网格释放(asset_key) || 网格条目数() != base_entries)
             {
-                engine::logger.error("资源自检：资产键释放后条目不符");
+                SilverEngine::logger.error("资源自检：资产键释放后条目不符");
                 ok = false;
             }
         }
@@ -211,16 +211,16 @@ namespace Sliver_Era
         //缺失资产必须返回 0 且不登记
         if (网格获取("meshes/不存在.obj") != 0)
         {
-            engine::logger.error("资源自检：缺失资产被误加载");
+            SilverEngine::logger.error("资源自检：缺失资产被误加载");
             ok = false;
         }
         if (网格条目数() != base_entries)
         {
-            engine::logger.error("资源自检：缺失资产污染了条目表");
+            SilverEngine::logger.error("资源自检：缺失资产污染了条目表");
             ok = false;
         }
 
-        engine::logger.info("资源自检：{}", ok ? "通过" : "失败");
+        SilverEngine::logger.info("资源自检：{}", ok ? "通过" : "失败");
         return ok;
     }
 

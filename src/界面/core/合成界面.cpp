@@ -10,25 +10,25 @@ namespace Sliver_Era
     namespace
     {
         //背景暗层颜色
-        const engine::Ui_Color 背景色{ 0.03f, 0.04f, 0.06f, 0.62f };
+        const SilverEngine::Ui_Color 背景色{ 0.03f, 0.04f, 0.06f, 0.62f };
         //主面板颜色
-        const engine::Ui_Color 面板色{ 0.09f, 0.10f, 0.13f, 0.96f };
+        const SilverEngine::Ui_Color 面板色{ 0.09f, 0.10f, 0.13f, 0.96f };
         //材料格颜色
-        const engine::Ui_Color 格子色{ 0.16f, 0.18f, 0.22f, 1.0f };
+        const SilverEngine::Ui_Color 格子色{ 0.16f, 0.18f, 0.22f, 1.0f };
         //结果格颜色
-        const engine::Ui_Color 结果色{ 0.30f, 0.26f, 0.12f, 1.0f };
+        const SilverEngine::Ui_Color 结果色{ 0.30f, 0.26f, 0.12f, 1.0f };
         //标题颜色
-        const engine::Ui_Color 标题色{ 0.95f, 0.92f, 0.82f, 1.0f };
+        const SilverEngine::Ui_Color 标题色{ 0.95f, 0.92f, 0.82f, 1.0f };
         //说明文字颜色
-        const engine::Ui_Color 说明色{ 0.78f, 0.82f, 0.88f, 1.0f };
+        const SilverEngine::Ui_Color 说明色{ 0.78f, 0.82f, 0.88f, 1.0f };
     }
 
-    bool 合成界面::初始化(engine::Ui_Context* ui_in, float width, float height)
+    bool 合成界面::初始化(SilverEngine::Ui_Context* ui_in, float width, float height)
     {
         // 空上下文或非法尺寸拒绝
         if (ui_in == nullptr || !(width > 0.0f) || !(height > 0.0f))
         {
-            engine::logger.error("合成界面：UI 上下文或窗口尺寸非法");
+            SilverEngine::logger.error("合成界面：UI 上下文或窗口尺寸非法");
             return false;
         }
 
@@ -40,7 +40,7 @@ namespace Sliver_Era
         // 根节点未建立时补建
         if (ui->root_get() == 0)
             ui->build();
-        const engine::Ui_Handle root = ui->root_get();
+        const SilverEngine::Ui_Handle root = ui->root_get();
 
         // 等比缩放与面板居中
         const float scale_x = width / 1600.0f;
@@ -51,11 +51,11 @@ namespace Sliver_Era
         const float panel_y = (height - panel_h) * 0.5f;
 
         // 背景暗层与主面板
-        背景 = ui->panel_create(root, engine::Ui_Rect{ 0.0f, 0.0f, width, height }, 背景色);
+        背景 = ui->panel_create(root, SilverEngine::Ui_Rect{ 0.0f, 0.0f, width, height }, 背景色);
         面板 = ui->panel_create(root,
-            engine::Ui_Rect{ panel_x, panel_y, panel_w, panel_h }, 面板色);
+            SilverEngine::Ui_Rect{ panel_x, panel_y, panel_w, panel_h }, 面板色);
         标题 = ui->label_create(面板,
-            engine::Ui_Rect{ panel_x + 28.0f * scale_x, panel_y + 20.0f * scale_y,
+            SilverEngine::Ui_Rect{ panel_x + 28.0f * scale_x, panel_y + 20.0f * scale_y,
                 260.0f * scale_x, 36.0f * scale_y },
             "合成", 标题色);
 
@@ -69,7 +69,7 @@ namespace Sliver_Era
             {
                 const std::int32_t index = row * 3 + column;
                 材料格[index] = ui->panel_create(面板,
-                    engine::Ui_Rect{ grid_x + static_cast<float>(column) * (slot + gap),
+                    SilverEngine::Ui_Rect{ grid_x + static_cast<float>(column) * (slot + gap),
                         grid_y + static_cast<float>(row) * (slot + gap), slot, slot },
                     格子色);
             }
@@ -78,19 +78,19 @@ namespace Sliver_Era
         const float result_x = panel_x + 400.0f * scale_x;
         const float result_y = panel_y + 96.0f * scale_y + slot + gap;
         结果格 = ui->panel_create(面板,
-            engine::Ui_Rect{ result_x, result_y, slot, slot }, 结果色);
+            SilverEngine::Ui_Rect{ result_x, result_y, slot, slot }, 结果色);
         结果标签 = ui->label_create(面板,
-            engine::Ui_Rect{ panel_x + 340.0f * scale_x, panel_y + 180.0f * scale_y,
+            SilverEngine::Ui_Rect{ panel_x + 340.0f * scale_x, panel_y + 180.0f * scale_y,
                 60.0f * scale_x, 32.0f * scale_y },
             "→", 标题色);
 
         // 配方摘要与关闭按钮
         摘要标签 = ui->label_create(面板,
-            engine::Ui_Rect{ panel_x + 48.0f * scale_x, panel_y + 320.0f * scale_y,
+            SilverEngine::Ui_Rect{ panel_x + 48.0f * scale_x, panel_y + 320.0f * scale_y,
                 540.0f * scale_x, 28.0f * scale_y },
             "配方：—", 说明色);
         关闭按钮 = ui->button_create(面板,
-            engine::Ui_Rect{ panel_x + 240.0f * scale_x, panel_y + 366.0f * scale_y,
+            SilverEngine::Ui_Rect{ panel_x + 240.0f * scale_x, panel_y + 366.0f * scale_y,
                 160.0f * scale_x, 48.0f * scale_y },
             "关闭", &合成界面::关闭点击, this);
 
@@ -98,18 +98,18 @@ namespace Sliver_Era
         if (背景 == 0 || 面板 == 0 || 标题 == 0 || 结果格 == 0 || 结果标签 == 0
             || 摘要标签 == 0 || 关闭按钮 == 0)
         {
-            engine::logger.error("合成界面：控件创建失败");
+            SilverEngine::logger.error("合成界面：控件创建失败");
             return false;
         }
-        for (const engine::Ui_Handle handle : 材料格)
+        for (const SilverEngine::Ui_Handle handle : 材料格)
         {
             if (handle == 0)
-                engine::logger.warn("合成界面：部分材料格创建失败");
+                SilverEngine::logger.warn("合成界面：部分材料格创建失败");
         }
 
         // 默认隐藏
         显隐设置(false);
-        engine::logger.info("合成界面：已建立（控件 {} 个）", 控件数量());
+        SilverEngine::logger.info("合成界面：已建立（控件 {} 个）", 控件数量());
         return true;
     }
 
@@ -120,7 +120,7 @@ namespace Sliver_Era
         背景 = 0;
         面板 = 0;
         标题 = 0;
-        for (engine::Ui_Handle& handle : 材料格)
+        for (SilverEngine::Ui_Handle& handle : 材料格)
             handle = 0;
         结果格 = 0;
         结果标签 = 0;
@@ -144,7 +144,7 @@ namespace Sliver_Era
             ++count;
         if (标题 != 0)
             ++count;
-        for (const engine::Ui_Handle handle : 材料格)
+        for (const SilverEngine::Ui_Handle handle : 材料格)
         {
             if (handle != 0)
                 ++count;
@@ -174,7 +174,7 @@ namespace Sliver_Era
         ui->visible_set(背景, visible);
         ui->visible_set(面板, visible);
         ui->visible_set(标题, visible);
-        for (const engine::Ui_Handle handle : 材料格)
+        for (const SilverEngine::Ui_Handle handle : 材料格)
             ui->visible_set(handle, visible);
         ui->visible_set(结果格, visible);
         ui->visible_set(结果标签, visible);
@@ -218,7 +218,7 @@ namespace Sliver_Era
         ui->text_set(摘要标签, text);
     }
 
-    void 合成界面::关闭点击(engine::Ui_Handle, void* user)
+    void 合成界面::关闭点击(SilverEngine::Ui_Handle, void* user)
     {
         合成界面* self = static_cast<合成界面*>(user);
         if (self != nullptr)

@@ -6,12 +6,12 @@
 
 namespace Sliver_Era
 {
-    bool 调试面板::初始化(engine::Ui_Context* ui, float width, float height)
+    bool 调试面板::初始化(SilverEngine::Ui_Context* ui, float width, float height)
     {
         // 空上下文或非法尺寸拒绝
         if (ui == nullptr || !(width > 0.0f) || !(height > 0.0f))
         {
-            engine::logger.error("调试面板：UI 上下文或窗口尺寸非法");
+            SilverEngine::logger.error("调试面板：UI 上下文或窗口尺寸非法");
             return false;
         }
 
@@ -23,7 +23,7 @@ namespace Sliver_Era
         // 根节点未建立时补建
         if (ui->root_get() == 0)
             ui->build();
-        const engine::Ui_Handle root = ui->root_get();
+        const SilverEngine::Ui_Handle root = ui->root_get();
 
         // 等比缩放
         const float scale_x = width / 1600.0f;
@@ -31,16 +31,16 @@ namespace Sliver_Era
 
         // 面板背景
         面板 = ui->panel_create(root,
-            engine::Ui_Rect{ 16.0f * scale_x, 56.0f * scale_y,
+            SilverEngine::Ui_Rect{ 16.0f * scale_x, 56.0f * scale_y,
                 380.0f * scale_x, 160.0f * scale_y },
-            engine::Ui_Color{ 0.04f, 0.05f, 0.07f, 0.78f });
+            SilverEngine::Ui_Color{ 0.04f, 0.05f, 0.07f, 0.78f });
 
         // 五行标签
-        const engine::Ui_Color text_color{ 0.85f, 0.95f, 0.85f, 1.0f };
+        const SilverEngine::Ui_Color text_color{ 0.85f, 0.95f, 0.85f, 1.0f };
         for (int index = 0; index < 5; ++index)
         {
             标签[index] = ui->label_create(面板,
-                engine::Ui_Rect{ 28.0f * scale_x, (64.0f + 28.0f * static_cast<float>(index)) * scale_y,
+                SilverEngine::Ui_Rect{ 28.0f * scale_x, (64.0f + 28.0f * static_cast<float>(index)) * scale_y,
                     356.0f * scale_x, 24.0f * scale_y },
                 "—", text_color);
         }
@@ -48,19 +48,19 @@ namespace Sliver_Era
         // 任一控件创建失败
         if (面板 == 0)
         {
-            engine::logger.error("调试面板：控件创建失败");
+            SilverEngine::logger.error("调试面板：控件创建失败");
             return false;
         }
-        for (const engine::Ui_Handle handle : 标签)
+        for (const SilverEngine::Ui_Handle handle : 标签)
         {
             // 标签缺失不阻断面板
             if (handle == 0)
-                engine::logger.warn("调试面板：部分标签创建失败");
+                SilverEngine::logger.warn("调试面板：部分标签创建失败");
         }
 
         // 默认隐藏
         显示设置(false);
-        engine::logger.info("调试面板：已建立");
+        SilverEngine::logger.info("调试面板：已建立");
         return true;
     }
 
@@ -69,7 +69,7 @@ namespace Sliver_Era
         // 只清句柄
         ui = nullptr;
         面板 = 0;
-        for (engine::Ui_Handle& handle : 标签)
+        for (SilverEngine::Ui_Handle& handle : 标签)
             handle = 0;
         显示 = false;
     }
@@ -83,7 +83,7 @@ namespace Sliver_Era
     {
         // 面板 + 有效标签
         std::int32_t count = 面板 != 0 ? 1 : 0;
-        for (const engine::Ui_Handle handle : 标签)
+        for (const SilverEngine::Ui_Handle handle : 标签)
         {
             if (handle != 0)
                 ++count;
@@ -103,7 +103,7 @@ namespace Sliver_Era
             return;
         显示 = visible;
         ui->visible_set(面板, visible);
-        for (const engine::Ui_Handle handle : 标签)
+        for (const SilverEngine::Ui_Handle handle : 标签)
             ui->visible_set(handle, visible);
     }
 

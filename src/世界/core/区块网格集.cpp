@@ -10,12 +10,12 @@ namespace Sliver_Era
         清空();
     }
 
-    bool 区块网格集::初始化(engine::Renderer* renderer)
+    bool 区块网格集::初始化(SilverEngine::Renderer* renderer)
     {
         //空渲染器拒绝
         if (renderer == nullptr)
         {
-            engine::logger.error("区块网格集：渲染器为空");
+            SilverEngine::logger.error("区块网格集：渲染器为空");
             return false;
         }
 
@@ -30,7 +30,7 @@ namespace Sliver_Era
         //未绑定渲染器拒绝
         if (renderer == nullptr)
         {
-            engine::logger.error("区块网格集：未初始化");
+            SilverEngine::logger.error("区块网格集：未初始化");
             return false;
         }
 
@@ -40,7 +40,7 @@ namespace Sliver_Era
         网格释放(key);
 
         //生成网格数据
-        engine::Mesh_Data data;
+        SilverEngine::Mesh_Data data;
         区块网格生成(chunk, query, data);
 
         //空网格只登记零句柄
@@ -51,10 +51,10 @@ namespace Sliver_Era
         }
 
         //上传网格
-        engine::Mesh_Handle handle = 0;
+        SilverEngine::Mesh_Handle handle = 0;
         if (!renderer->resource().mesh_load(handle, data))
         {
-            engine::logger.error("区块网格集：网格创建失败 ({},{},{})", key.x, key.y, key.z);
+            SilverEngine::logger.error("区块网格集：网格创建失败 ({},{},{})", key.x, key.y, key.z);
             return false;
         }
 
@@ -62,7 +62,7 @@ namespace Sliver_Era
         return true;
     }
 
-    engine::Mesh_Handle 区块网格集::网格获取(const 区块坐标& key) const
+    SilverEngine::Mesh_Handle 区块网格集::网格获取(const 区块坐标& key) const
     {
         //查找网格项
         const auto it = 网格表.find(key);
@@ -124,7 +124,7 @@ namespace Sliver_Era
         网格表.clear();
     }
 
-    const std::unordered_map<区块坐标, std::pair<engine::Mesh_Handle, bool>, 区块坐标哈希>&
+    const std::unordered_map<区块坐标, std::pair<SilverEngine::Mesh_Handle, bool>, 区块坐标哈希>&
         区块网格集::网格表获取(void) const
     {
         return 网格表;

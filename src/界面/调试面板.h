@@ -39,7 +39,7 @@ namespace Sliver_Era
     {
     public:
         // 初始化
-        bool 初始化(engine::Ui_Context* ui, float width, float height);
+        bool 初始化(SilverEngine::Ui_Context* ui, float width, float height);
         // 关闭（只清句柄）
         void 关闭(void);
         // 是否可用
@@ -59,11 +59,11 @@ namespace Sliver_Era
 
     private:
         // UI 上下文
-        engine::Ui_Context* ui = nullptr;
+        SilverEngine::Ui_Context* ui = nullptr;
         // 面板
-        engine::Ui_Handle 面板 = 0;
+        SilverEngine::Ui_Handle 面板 = 0;
         // 标签（帧率 / 累计 / 绘制 / 玩家 / 区块）
-        engine::Ui_Handle 标签[5] = { 0, 0, 0, 0, 0 };
+        SilverEngine::Ui_Handle 标签[5] = { 0, 0, 0, 0, 0 };
         // 是否显示
         bool 显示 = false;
     };

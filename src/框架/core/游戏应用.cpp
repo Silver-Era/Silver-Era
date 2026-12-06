@@ -56,12 +56,12 @@ namespace Sliver_Era
         constexpr int 最大追赶步数 = 5;
 
         //世界重建耗时计时时钟（引擎时钟别名）
-        using 计时时钟 = engine::Clock;
+        using 计时时钟 = SilverEngine::Clock;
 
         //两个时间点之间的毫秒差（引擎计时单位换算）
-        double 毫秒差(engine::TimePoint from, engine::TimePoint to)
+        double 毫秒差(SilverEngine::TimePoint from, SilverEngine::TimePoint to)
         {
-            return engine::Timer::Milli_units(to - from);
+            return SilverEngine::Timer::Milli_units(to - from);
         }
 
         //状态名称（日志用）
@@ -160,7 +160,7 @@ namespace Sliver_Era
             背包.添加(物品类型::土, 32);
             背包.添加(物品类型::石, 16);
             背包.添加(物品类型::沙, 16);
-            engine::logger.info("玩法：初始物资已发放");
+            SilverEngine::logger.info("玩法：初始物资已发放");
         }
 
         //用户设置（saves/设置.json）覆盖启动配置
@@ -195,13 +195,13 @@ namespace Sliver_Era
                 static_cast<float>(config.窗口宽度) * scale);
             config.窗口高度 = static_cast<std::uint32_t>(
                 static_cast<float>(config.窗口高度) * scale);
-            engine::logger.info("框架：窗口已适配桌面 {}×{} → {}×{}",
+            SilverEngine::logger.info("框架：窗口已适配桌面 {}×{} → {}×{}",
                 screen_width, screen_height, config.窗口宽度, config.窗口高度);
         }
 #endif
 
         //渲染器配置
-        engine::Renderer_Config renderer_config{};
+        SilverEngine::Renderer_Config renderer_config{};
         renderer_config.width = config.窗口宽度;
         renderer_config.height = config.窗口高度;
         renderer_config.title = config.窗口标题;
@@ -215,7 +215,7 @@ namespace Sliver_Era
         //初始化渲染器（创建窗口、设备与默认资源）
         if (!renderer.init(renderer_config))
         {
-            engine::logger.error("框架：渲染器初始化失败");
+            SilverEngine::logger.error("框架：渲染器初始化失败");
             return false;
         }
         //渲染器就绪后即置位，后续任一步失败都走统一回收
@@ -224,13 +224,13 @@ namespace Sliver_Era
         //绑定资源缓存
         if (!缓存.初始化(&renderer))
         {
-            engine::logger.error("框架：资源缓存初始化失败");
+            SilverEngine::logger.error("框架：资源缓存初始化失败");
             shutdown();
             return false;
         }
 
         //记录渲染层版本
-        engine::logger.info("框架：渲染器版本 {}", engine::renderer_version());
+        SilverEngine::logger.info("框架：渲染器版本 {}", SilverEngine::renderer_version());
 
         //界面对齐实际绘制区（高 DPI 下窗口逻辑尺寸与像素尺寸可能不一致）
         const std::uint32_t extent_width = renderer.device().extent_width();
@@ -238,7 +238,7 @@ namespace Sliver_Era
         if (extent_width > 0 && extent_height > 0)
         {
             if (extent_width != config.窗口宽度 || extent_height != config.窗口高度)
-                engine::logger.info("框架：绘制区 {}×{}，按实际尺寸布局界面",
+                SilverEngine::logger.info("框架：绘制区 {}×{}，按实际尺寸布局界面",
                     extent_width, extent_height);
             config.窗口宽度 = extent_width;
             config.窗口高度 = extent_height;
@@ -257,42 +257,42 @@ namespace Sliver_Era
             if (!renderer.ui().font_load_file(ui_font, ui_font_open, 20))
             {
                 ui_font = 0;
-                engine::logger.warn("框架：UI 字体加载失败 {}", 路径文本(ui_font_path));
+                SilverEngine::logger.warn("框架：UI 字体加载失败 {}", 路径文本(ui_font_path));
             }
         }
         if (ui_font == 0)
         {
-            engine::logger.warn("框架：UI 字体不可用，文字将不显示");
+            SilverEngine::logger.warn("框架：UI 字体不可用，文字将不显示");
         }
         else if (renderer.ui().ui_context() == nullptr)
         {
-            engine::logger.warn("框架：UI 上下文为空，文字暂不可用");
+            SilverEngine::logger.warn("框架：UI 上下文为空，文字暂不可用");
         }
         else
         {
             renderer.ui().ui_context()->font_set(ui_font);
-            engine::logger.info("框架：UI 字体已加载（句柄 {}）", ui_font);
+            SilverEngine::logger.info("框架：UI 字体已加载（句柄 {}）", ui_font);
         }
 
         //接入游戏输入（渲染层事件桥 → 焦点 → 输入映射）
         if (!输入.初始化(&renderer))
         {
-            engine::logger.error("框架：游戏输入初始化失败");
+            SilverEngine::logger.error("框架：游戏输入初始化失败");
             shutdown();
             return false;
         }
 
         //初始化鼠标捕获（视角旋转不依赖引擎相对鼠标模式）
         if (!鼠标.初始化(config.窗口标题.c_str()))
-            engine::logger.warn("框架：鼠标捕获初始化失败，视角将使用引擎指针增量");
+            SilverEngine::logger.warn("框架：鼠标捕获初始化失败，视角将使用引擎指针增量");
         else
-            engine::logger.info("框架：鼠标捕获已就绪");
+            SilverEngine::logger.info("框架：鼠标捕获已就绪");
 
         //建立界面（准星、信息标签与主菜单）
         if (!界面.初始化(renderer.ui().ui_context(),
             static_cast<float>(config.窗口宽度), static_cast<float>(config.窗口高度)))
         {
-            engine::logger.error("框架：界面初始化失败");
+            SilverEngine::logger.error("框架：界面初始化失败");
             shutdown();
             return false;
         }
@@ -301,7 +301,7 @@ namespace Sliver_Era
         if (!热栏.初始化(renderer.ui().ui_context(),
             static_cast<float>(config.窗口宽度), static_cast<float>(config.窗口高度)))
         {
-            engine::logger.error("框架：快捷栏初始化失败");
+            SilverEngine::logger.error("框架：快捷栏初始化失败");
             shutdown();
             return false;
         }
@@ -310,7 +310,7 @@ namespace Sliver_Era
         if (!合成面板.初始化(renderer.ui().ui_context(),
             static_cast<float>(config.窗口宽度), static_cast<float>(config.窗口高度)))
         {
-            engine::logger.error("框架：合成界面初始化失败");
+            SilverEngine::logger.error("框架：合成界面初始化失败");
             shutdown();
             return false;
         }
@@ -319,7 +319,7 @@ namespace Sliver_Era
         if (!调试.初始化(renderer.ui().ui_context(),
             static_cast<float>(config.窗口宽度), static_cast<float>(config.窗口高度)))
         {
-            engine::logger.error("框架：调试面板初始化失败");
+            SilverEngine::logger.error("框架：调试面板初始化失败");
             shutdown();
             return false;
         }
@@ -328,7 +328,7 @@ namespace Sliver_Era
         if (!设置面板.初始化(renderer.ui().ui_context(),
             static_cast<float>(config.窗口宽度), static_cast<float>(config.窗口高度), 设置))
         {
-            engine::logger.error("框架：设置界面初始化失败");
+            SilverEngine::logger.error("框架：设置界面初始化失败");
             shutdown();
             return false;
         }
@@ -337,7 +337,7 @@ namespace Sliver_Era
         if (!提示.初始化(renderer.ui().ui_context(),
             static_cast<float>(config.窗口宽度), static_cast<float>(config.窗口高度)))
         {
-            engine::logger.error("框架：提示界面初始化失败");
+            SilverEngine::logger.error("框架：提示界面初始化失败");
             shutdown();
             return false;
         }
@@ -356,17 +356,17 @@ namespace Sliver_Era
         //世界钟：按启动配置的起始时刻建立并应用首帧光照
         世界钟.初始化(1200.0f, config.起始时刻);
         世界光照明应用();
-        engine::logger.info("世界：时间 {:.2f} 时（{}）",
+        SilverEngine::logger.info("世界：时间 {:.2f} 时（{}）",
             世界钟.时刻获取(), 世界钟.天气名称获取());
 
         //配方表：默认转换配方
         配方数据 = 默认配方表获取();
-        engine::logger.info("玩法：配方 {} 条", 配方数据.数量());
+        SilverEngine::logger.info("玩法：配方 {} 条", 配方数据.数量());
 
         //场景基线资源
         if (!scene_build())
         {
-            engine::logger.error("框架：场景基线构建失败");
+            SilverEngine::logger.error("框架：场景基线构建失败");
             shutdown();
             return false;
         }
@@ -376,7 +376,7 @@ namespace Sliver_Era
         g_模块轨迹.clear();
         if (!modules_build())
         {
-            engine::logger.error("框架：模块构建失败");
+            SilverEngine::logger.error("框架：模块构建失败");
             shutdown();
             return false;
         }
@@ -389,7 +389,7 @@ namespace Sliver_Era
             流式.更新(world_centre, 64, initial_changed);
         if (!流式.是否完成(world_centre))
         {
-            engine::logger.error("框架：世界区块初始加载失败");
+            SilverEngine::logger.error("框架：世界区块初始加载失败");
             shutdown();
             return false;
         }
@@ -399,7 +399,7 @@ namespace Sliver_Era
         if (!world_build())
         {
             提示.隐藏();
-            engine::logger.error("框架：世界构建失败");
+            SilverEngine::logger.error("框架：世界构建失败");
             shutdown();
             return false;
         }
@@ -409,7 +409,7 @@ namespace Sliver_Era
         实体* player_entity = 玩家创建(实体表);
         if (player_entity == nullptr)
         {
-            engine::logger.error("框架：玩家实体创建失败");
+            SilverEngine::logger.error("框架：玩家实体创建失败");
             shutdown();
             return false;
         }
@@ -427,7 +427,7 @@ namespace Sliver_Era
         if (spawn_state.position[1] < static_cast<float>(spawn_top) + 1.0f)
             玩家->位置设置(spawn_state.position[0], static_cast<float>(spawn_top) + 1.0f,
                 spawn_state.position[2]);
-        engine::logger.info("框架：玩家实体 {}（脚底 y {:.2f}）",
+        SilverEngine::logger.info("框架：玩家实体 {}（脚底 y {:.2f}）",
             player_entity->编号获取(), 玩家->状态获取().position[1]);
 
         //相机初始状态（配置提供首帧基线）
@@ -442,11 +442,11 @@ namespace Sliver_Era
         //初始化完成即进入游戏中
         if (!state_set(应用状态::游戏中))
         {
-            engine::logger.error("框架：进入游戏中状态失败");
+            SilverEngine::logger.error("框架：进入游戏中状态失败");
             shutdown();
             return false;
         }
-        engine::logger.info("框架：初始化完成（{}×{}，MSAA {}×，模块 {} 个）",
+        SilverEngine::logger.info("框架：初始化完成（{}×{}，MSAA {}×，模块 {} 个）",
             config.窗口宽度, config.窗口高度, config.多重采样, registry.数量());
         return true;
     }
@@ -456,7 +456,7 @@ namespace Sliver_Era
         //未初始化视为失败
         if (!ready)
         {
-            engine::logger.error("框架：未初始化，拒绝进入主循环");
+            SilverEngine::logger.error("框架：未初始化，拒绝进入主循环");
             return 1;
         }
 
@@ -476,8 +476,8 @@ namespace Sliver_Era
         if (config.输入自检)
         {
             const bool ok = 输入.可用() && 输入.主对象获取() == 玩家输入对象
-                && !输入.键按住(engine::INPUT_KEY_W);
-            engine::logger.info("输入自检：{}（主对象 {}）", ok ? "通过" : "失败",
+                && !输入.键按住(SilverEngine::INPUT_KEY_W);
+            SilverEngine::logger.info("输入自检：{}（主对象 {}）", ok ? "通过" : "失败",
                 输入.主对象获取());
             state_set(应用状态::退出);
             return ok ? 0 : 1;
@@ -495,7 +495,7 @@ namespace Sliver_Era
             界面.信息刷新(1.0f, 2.0f, 3.0f, "第一人称", 60.0f);
             ok = ok && !界面.退出请求取走();
             界面.菜单显隐设置(menu_shown);
-            engine::logger.info("界面自检：{}（控件 {} 个）", ok ? "通过" : "失败",
+            SilverEngine::logger.info("界面自检：{}（控件 {} 个）", ok ? "通过" : "失败",
                 界面.控件数量());
             state_set(应用状态::退出);
             return ok ? 0 : 1;
@@ -513,7 +513,7 @@ namespace Sliver_Era
             ok = ok && !热栏.是否显示();
             热栏.显隐设置(true);
             ok = ok && 热栏.是否显示();
-            engine::logger.info("快捷栏自检：{}（控件 {} 个）", ok ? "通过" : "失败",
+            SilverEngine::logger.info("快捷栏自检：{}（控件 {} 个）", ok ? "通过" : "失败",
                 热栏.控件数量());
             state_set(应用状态::退出);
             return ok ? 0 : 1;
@@ -528,7 +528,7 @@ namespace Sliver_Era
             ok = ok && 合成面板.是否显示();
             合成面板.显隐设置(false);
             ok = ok && !合成面板.是否显示();
-            engine::logger.info("合成界面自检：{}（控件 {} 个）", ok ? "通过" : "失败",
+            SilverEngine::logger.info("合成界面自检：{}（控件 {} 个）", ok ? "通过" : "失败",
                 合成面板.控件数量());
             state_set(应用状态::退出);
             return ok ? 0 : 1;
@@ -551,7 +551,7 @@ namespace Sliver_Era
             调试.刷新(data);
             调试.显隐切换();
             ok = ok && !调试.是否显示();
-            engine::logger.info("调试面板自检：{}（控件 {} 个）", ok ? "通过" : "失败",
+            SilverEngine::logger.info("调试面板自检：{}（控件 {} 个）", ok ? "通过" : "失败",
                 调试.控件数量());
             state_set(应用状态::退出);
             return ok ? 0 : 1;
@@ -568,13 +568,13 @@ namespace Sliver_Era
             提示.错误显示("测试错误");
             ok = ok && 提示.是否显示();
             提示.隐藏();
-            engine::logger.info("提示界面自检：{}（控件 {} 个）", ok ? "通过" : "失败",
+            SilverEngine::logger.info("提示界面自检：{}（控件 {} 个）", ok ? "通过" : "失败",
                 提示.控件数量());
             state_set(应用状态::退出);
             return ok ? 0 : 1;
         }
 
-        using clock = engine::Clock;
+        using clock = SilverEngine::Clock;
         clock::time_point last_time = clock::now();
         //固定步长累加器（秒）
         double accumulator = 0.0;
@@ -618,7 +618,7 @@ namespace Sliver_Era
                     //暂停期间固定更新不得增长
                     if (update_count != paused_updates)
                     {
-                        engine::logger.error("框架：暂停期间固定更新仍在推进（{}/{}）",
+                        SilverEngine::logger.error("框架：暂停期间固定更新仍在推进（{}/{}）",
                             update_count, paused_updates);
                         state_set(应用状态::退出);
                         return 1;
@@ -631,7 +631,7 @@ namespace Sliver_Era
                     //恢复后固定更新必须继续增长
                     if (update_count <= paused_updates)
                     {
-                        engine::logger.error("框架：恢复后固定更新未推进");
+                        SilverEngine::logger.error("框架：恢复后固定更新未推进");
                         state_set(应用状态::退出);
                         return 1;
                     }
@@ -667,7 +667,7 @@ namespace Sliver_Era
             //推进一帧（事件泵 → 录制 → 提交 → 呈现）
             if (!renderer.frame_render())
             {
-                engine::logger.error("框架：第 {} 帧渲染失败", frame_index);
+                SilverEngine::logger.error("框架：第 {} 帧渲染失败", frame_index);
                 return 1;
             }
 
@@ -703,31 +703,31 @@ namespace Sliver_Era
         //状态自检未闭环视为失败
         if (config.状态自检 && !state_test_ok)
         {
-            engine::logger.error("框架：状态自检未完成");
+            SilverEngine::logger.error("框架：状态自检未完成");
             return 1;
         }
 
         //自检要求固定更新次数未达标视为失败
         if (config.固定更新次数 != 0 && update_count < config.固定更新次数)
         {
-            engine::logger.error("框架：固定更新未达标（{}/{}）", update_count, config.固定更新次数);
+            SilverEngine::logger.error("框架：固定更新未达标（{}/{}）", update_count, config.固定更新次数);
             return 1;
         }
 
         //退出统计
-        const engine::Frame_Stats stats = renderer.frame_stats_get();
-        engine::logger.info("框架：退出，渲染 {} 帧，固定更新 {} 次（模拟 {:.2f} s）",
+        const SilverEngine::Frame_Stats stats = renderer.frame_stats_get();
+        SilverEngine::logger.info("框架：退出，渲染 {} 帧，固定更新 {} 次（模拟 {:.2f} s）",
             stats.frames, update_count, simulated_seconds);
-        engine::logger.info("框架：帧统计 主机 {:.2f} ms，绘制项 {}，实绘 {}，GPU {:.2f} ms",
+        SilverEngine::logger.info("框架：帧统计 主机 {:.2f} ms，绘制项 {}，实绘 {}，GPU {:.2f} ms",
             stats.frame_ms, stats.draw_items, stats.drawn_items, stats.gpu_frame_ms);
         //世界重建耗时汇总
         const 性能统计 perf = 世界重建采样.统计获取();
-        engine::logger.info("世界性能：区块 {}，网格 {}，重建 {} 次，平均 {:.3f} ms，峰值 {:.3f} ms",
+        SilverEngine::logger.info("世界性能：区块 {}，网格 {}，重建 {} 次，平均 {:.3f} ms，峰值 {:.3f} ms",
             世界区块.区块数量(), 世界网格.网格数量(), perf.采样次数,
             世界重建采样.平均耗时毫秒(), perf.峰值耗时毫秒);
         //UI 字体诊断：跳过码点应保持 0
         if (ui_font != 0)
-            engine::logger.info("框架：UI 字体跳过码点 {}",
+            SilverEngine::logger.info("框架：UI 字体跳过码点 {}",
                 renderer.ui().font_skipped_codepoints(ui_font));
         return 0;
     }
@@ -760,13 +760,13 @@ namespace Sliver_Era
         //非法迁移拒绝并记录
         if (!valid)
         {
-            engine::logger.warn("框架：非法状态切换 {} → {}",
+            SilverEngine::logger.warn("框架：非法状态切换 {} → {}",
                 状态名称(current), 状态名称(next));
             return false;
         }
 
         state = next;
-        engine::logger.info("框架：状态 {} → {}", 状态名称(current), 状态名称(next));
+        SilverEngine::logger.info("框架：状态 {} → {}", 状态名称(current), 状态名称(next));
         return true;
     }
 
@@ -806,12 +806,12 @@ namespace Sliver_Era
         if (玩家 != nullptr)
             掉落物.更新(dt, 玩家->状态获取().position, 背包);
         //F5 按下沿切换相机模式
-        const bool f5 = 输入.键按住(engine::INPUT_KEY_F5);
+        const bool f5 = 输入.键按住(SilverEngine::INPUT_KEY_F5);
         if (f5 && !f5_held)
             相机.模式切换();
         f5_held = f5;
         //F6 按下沿循环切换天气（晴 → 阴 → 雨）
-        const bool f6 = 输入.键按住(engine::INPUT_KEY_F6);
+        const bool f6 = 输入.键按住(SilverEngine::INPUT_KEY_F6);
         if (f6 && !f6_held)
         {
             天气类型 next = 天气类型::晴;
@@ -829,20 +829,20 @@ namespace Sliver_Era
             }
             世界钟.天气设置(next);
             世界光照明应用();
-            engine::logger.info("世界：天气切换为 {}（时刻 {:.2f} 时）",
+            SilverEngine::logger.info("世界：天气切换为 {}（时刻 {:.2f} 时）",
                 世界钟.天气名称获取(), 世界钟.时刻获取());
         }
         f6_held = f6;
         //主菜单下按回车直接开始（鼠标点击之外的备用入口）
-        const bool enter = 输入.键按住(engine::INPUT_KEY_ENTER);
+        const bool enter = 输入.键按住(SilverEngine::INPUT_KEY_ENTER);
         if (enter && !enter_held && 界面.菜单是否显示())
         {
             界面.菜单显隐设置(false);
-            engine::logger.info("界面：回车开始游戏");
+            SilverEngine::logger.info("界面：回车开始游戏");
         }
         enter_held = enter;
         //C 按下沿切换合成界面
-        const bool c = 输入.键按住(engine::INPUT_KEY_C);
+        const bool c = 输入.键按住(SilverEngine::INPUT_KEY_C);
         if (c && !c_held)
         {
             合成面板.显隐设置(!合成面板.是否显示());
@@ -853,15 +853,15 @@ namespace Sliver_Era
         c_held = c;
         //滚轮循环切换快捷栏选中格
         const std::int32_t selected_before = 背包.选中获取();
-        if (输入.键按住(engine::INPUT_KEY_WHEEL_UP))
+        if (输入.键按住(SilverEngine::INPUT_KEY_WHEEL_UP))
             背包.选中循环(-1);
-        if (输入.键按住(engine::INPUT_KEY_WHEEL_DOWN))
+        if (输入.键按住(SilverEngine::INPUT_KEY_WHEEL_DOWN))
             背包.选中循环(1);
         //数字键直选快捷栏
-        const engine::Input_Key 数字键[9] = {
-            engine::INPUT_KEY_1, engine::INPUT_KEY_2, engine::INPUT_KEY_3,
-            engine::INPUT_KEY_4, engine::INPUT_KEY_5, engine::INPUT_KEY_6,
-            engine::INPUT_KEY_7, engine::INPUT_KEY_8, engine::INPUT_KEY_9 };
+        const SilverEngine::Input_Key 数字键[9] = {
+            SilverEngine::INPUT_KEY_1, SilverEngine::INPUT_KEY_2, SilverEngine::INPUT_KEY_3,
+            SilverEngine::INPUT_KEY_4, SilverEngine::INPUT_KEY_5, SilverEngine::INPUT_KEY_6,
+            SilverEngine::INPUT_KEY_7, SilverEngine::INPUT_KEY_8, SilverEngine::INPUT_KEY_9 };
         for (std::int32_t index = 0; index < 9; ++index)
         {
             if (输入.键按住(数字键[index]))
@@ -874,7 +874,7 @@ namespace Sliver_Era
         if (背包.选中获取() != selected_before)
         {
             const 物品格 selected = 背包.选中格子获取();
-            engine::logger.info("玩法：快捷栏选中 {} 号格（{}）", 背包.选中获取() + 1,
+            SilverEngine::logger.info("玩法：快捷栏选中 {} 号格（{}）", 背包.选中获取() + 1,
                 selected.数量 > 0 ? 物品类型名称(selected.物品) : "空");
         }
         //相机跟随玩家
@@ -929,7 +929,7 @@ namespace Sliver_Era
         //主菜单设置请求
         if (界面.设置请求取走())
         {
-            engine::logger.info("界面：打开设置面板");
+            SilverEngine::logger.info("界面：打开设置面板");
             界面.菜单显隐设置(false);
             设置面板.刷新();
             设置面板.显隐设置(true);
@@ -948,7 +948,7 @@ namespace Sliver_Era
         热栏.刷新(背包);
 
         //F3 按下沿切换调试面板（菜单打开时隐藏）
-        const bool f3 = 输入.键按住(engine::INPUT_KEY_F3);
+        const bool f3 = 输入.键按住(SilverEngine::INPUT_KEY_F3);
         if (f3 && !f3_held)
             调试.显隐切换();
         f3_held = f3;
@@ -956,7 +956,7 @@ namespace Sliver_Era
             调试.显示设置(false);
 
         //刷新调试数据
-        const engine::Frame_Stats stats = renderer.frame_stats_get();
+        const SilverEngine::Frame_Stats stats = renderer.frame_stats_get();
         调试数据 debug_data{};
         debug_data.frame_ms = stats.frame_ms;
         debug_data.fps = frame_rate;
@@ -991,7 +991,7 @@ namespace Sliver_Era
         //任一分配失败即中止
         if (!模块_输入 || !模块_世界 || !模块_实体 || !模块_资源)
         {
-            engine::logger.error("框架：模块分配失败");
+            SilverEngine::logger.error("框架：模块分配失败");
             return false;
         }
 
@@ -1001,14 +1001,14 @@ namespace Sliver_Era
             || !registry.注册(模块_实体.get())
             || !registry.注册(模块_资源.get()))
         {
-            engine::logger.error("框架：模块注册失败");
+            SilverEngine::logger.error("框架：模块注册失败");
             return false;
         }
 
         //正序初始化
         if (!registry.init())
         {
-            engine::logger.error("框架：模块初始化失败");
+            SilverEngine::logger.error("框架：模块初始化失败");
             return false;
         }
 
@@ -1022,14 +1022,14 @@ namespace Sliver_Era
             "输入:init", "世界:init", "实体:init", "资源:init" };
         if (g_模块轨迹 != 期望初始化)
         {
-            engine::logger.error("框架：模块初始化顺序不符（{} 条）", g_模块轨迹.size());
+            SilverEngine::logger.error("框架：模块初始化顺序不符（{} 条）", g_模块轨迹.size());
             return false;
         }
 
         //重名注册必须被拒绝
         if (registry.注册(模块_输入.get()))
         {
-            engine::logger.error("框架：重名模块未被拒绝");
+            SilverEngine::logger.error("框架：重名模块未被拒绝");
             return false;
         }
 
@@ -1042,7 +1042,7 @@ namespace Sliver_Era
             "输入:update", "世界:update", "实体:update", "资源:update" };
         if (g_模块轨迹 != 期望更新)
         {
-            engine::logger.error("框架：模块更新顺序不符（{} 条）", g_模块轨迹.size());
+            SilverEngine::logger.error("框架：模块更新顺序不符（{} 条）", g_模块轨迹.size());
             return false;
         }
 
@@ -1053,14 +1053,14 @@ namespace Sliver_Era
             "资源:shutdown", "实体:shutdown", "世界:shutdown", "输入:shutdown" };
         if (g_模块轨迹 != 期望关闭)
         {
-            engine::logger.error("框架：模块关闭顺序不符（{} 条）", g_模块轨迹.size());
+            SilverEngine::logger.error("框架：模块关闭顺序不符（{} 条）", g_模块轨迹.size());
             return false;
         }
 
         //自检结束
         g_模块追踪 = false;
         state_set(应用状态::退出);
-        engine::logger.info("框架：模块自检通过（4 模块，顺序 输入→世界→实体→资源）");
+        SilverEngine::logger.info("框架：模块自检通过（4 模块，顺序 输入→世界→实体→资源）");
         return true;
     }
 
@@ -1159,7 +1159,7 @@ namespace Sliver_Era
         cube_mesh = 缓存.网格获取("@立方体");
         if (cube_mesh == 0)
         {
-            engine::logger.error("框架：立方体网格加载失败");
+            SilverEngine::logger.error("框架：立方体网格加载失败");
             return false;
         }
 
@@ -1175,7 +1175,7 @@ namespace Sliver_Era
         //绑定渲染器
         if (!世界网格.初始化(&renderer))
         {
-            engine::logger.error("框架：区块网格集初始化失败");
+            SilverEngine::logger.error("框架：区块网格集初始化失败");
             return false;
         }
 
@@ -1189,14 +1189,14 @@ namespace Sliver_Era
             const 计时时钟::time_point start = 计时时钟::now();
             if (!世界网格.网格重建(*entry.second, query))
             {
-                engine::logger.error("框架：区块网格生成失败 ({},{},{})",
+                SilverEngine::logger.error("框架：区块网格生成失败 ({},{},{})",
                     entry.first.x, entry.first.y, entry.first.z);
                 return false;
             }
             世界重建采样.采样(毫秒差(start, 计时时钟::now()));
         }
 
-        engine::logger.info("框架：世界区块 {} 个，可见网格 {} 个（视距 {}）",
+        SilverEngine::logger.info("框架：世界区块 {} 个，可见网格 {} 个（视距 {}）",
             世界区块.区块数量(), 世界网格.网格数量(), 流式.视距获取());
         return true;
     }
@@ -1249,10 +1249,10 @@ namespace Sliver_Era
         }
 
         //前后左右输入
-        const float forward = (输入.键按住(engine::INPUT_KEY_W) ? 1.0f : 0.0f)
-            - (输入.键按住(engine::INPUT_KEY_S) ? 1.0f : 0.0f);
-        const float right = (输入.键按住(engine::INPUT_KEY_D) ? 1.0f : 0.0f)
-            - (输入.键按住(engine::INPUT_KEY_A) ? 1.0f : 0.0f);
+        const float forward = (输入.键按住(SilverEngine::INPUT_KEY_W) ? 1.0f : 0.0f)
+            - (输入.键按住(SilverEngine::INPUT_KEY_S) ? 1.0f : 0.0f);
+        const float right = (输入.键按住(SilverEngine::INPUT_KEY_D) ? 1.0f : 0.0f)
+            - (输入.键按住(SilverEngine::INPUT_KEY_A) ? 1.0f : 0.0f);
 
         //存在移动输入时按朝向合成水平速度
         if (forward != 0.0f || right != 0.0f)
@@ -1271,7 +1271,7 @@ namespace Sliver_Era
         }
 
         //着地时跳跃
-        if (输入.键按住(engine::INPUT_KEY_SPACE) && state.on_ground)
+        if (输入.键按住(SilverEngine::INPUT_KEY_SPACE) && state.on_ground)
             玩家->速度设置(state.velocity[0], 5.0f, state.velocity[2]);
     }
 
@@ -1282,8 +1282,8 @@ namespace Sliver_Era
             return;
 
         //鼠标按键状态与按下沿
-        const bool left = 输入.键按住(engine::INPUT_KEY_MOUSE_LEFT);
-        const bool right = 输入.键按住(engine::INPUT_KEY_MOUSE_RIGHT);
+        const bool left = 输入.键按住(SilverEngine::INPUT_KEY_MOUSE_LEFT);
+        const bool right = 输入.键按住(SilverEngine::INPUT_KEY_MOUSE_RIGHT);
         const bool right_edge = right && !mouse_right_held;
         mouse_left_held = left;
         mouse_right_held = right;
@@ -1336,9 +1336,9 @@ namespace Sliver_Era
                         {
                             const 掉落项& drop = drops.项[index];
                             if (掉落物.生成(drop_x, drop_y, drop_z, drop.物品, drop.数量))
-                                engine::logger.info("玩法：掉落 {}", 物品类型名称(drop.物品));
+                                SilverEngine::logger.info("玩法：掉落 {}", 物品类型名称(drop.物品));
                             else
-                                engine::logger.warn("玩法：掉落物容量已满，丢弃 {}",
+                                SilverEngine::logger.warn("玩法：掉落物容量已满，丢弃 {}",
                                     物品类型名称(drop.物品));
                         }
                         chunk_mesh_refresh(hit.x, hit.y, hit.z);
@@ -1373,7 +1373,7 @@ namespace Sliver_Era
                     const std::int32_t place_z = hit.z + hit.法向[2];
                     修改记录添加(place_x, place_y, place_z, place_type);
                     背包.移除(selected.物品, 1);
-                    engine::logger.info("玩法：放置 {}（剩余 {}）",
+                    SilverEngine::logger.info("玩法：放置 {}（剩余 {}）",
                         方块类型名称(place_type), 背包.数量获取(selected.物品));
                     chunk_mesh_refresh(hit.x, hit.y, hit.z);
                 }
@@ -1408,7 +1408,7 @@ namespace Sliver_Era
             const 计时时钟::time_point start = 计时时钟::now();
             if (!世界网格.网格重建(*chunk, query))
             {
-                engine::logger.error("框架：区块网格重建失败 ({},{},{})", cx, cy, cz);
+                SilverEngine::logger.error("框架：区块网格重建失败 ({},{},{})", cx, cy, cz);
                 提示.错误显示("区块网格重建失败");
             }
             世界重建采样.采样(毫秒差(start, 计时时钟::now()));
@@ -1438,7 +1438,7 @@ namespace Sliver_Era
             return;
 
         //ESC 按下沿：设置 → 暂停层 → 主菜单 → 暂停
-        const bool esc = 输入.键按住(engine::INPUT_KEY_ESCAPE);
+        const bool esc = 输入.键按住(SilverEngine::INPUT_KEY_ESCAPE);
         const bool esc_edge = esc && !esc_held;
         esc_held = esc;
         //合成界面优先关闭
@@ -1502,7 +1502,7 @@ namespace Sliver_Era
         {
             设置 = 设置面板.设置获取();
             if (设置保存(设置文件路径(), 设置))
-                engine::logger.info("设置：已保存，重启后生效");
+                SilverEngine::logger.info("设置：已保存，重启后生效");
             if (state_get() == 应用状态::暂停)
                 提示.暂停显示();
         }
@@ -1550,7 +1550,7 @@ namespace Sliver_Era
         // 超过上限拒绝新增
         if (存档.修改记录.size() >= 存档修改记录上限)
         {
-            engine::logger.warn("存档：修改记录已达上限，忽略新修改");
+            SilverEngine::logger.warn("存档：修改记录已达上限，忽略新修改");
             return;
         }
 
@@ -1579,7 +1579,7 @@ namespace Sliver_Era
         const bool was_captured = 鼠标.捕获中();
         鼠标.捕获设置(want_capture);
         if (was_captured != 鼠标.捕获中())
-            engine::logger.info("框架：鼠标捕获 {}", 鼠标.捕获中() ? "开启" : "关闭");
+            SilverEngine::logger.info("框架：鼠标捕获 {}", 鼠标.捕获中() ? "开启" : "关闭");
 
         //相机状态写入渲染器
         const 相机状态& camera_state = 相机.状态获取();

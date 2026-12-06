@@ -15,7 +15,7 @@ namespace Sliver_Era
     {
     public:
         // 初始化
-        bool 初始化(engine::Ui_Context* ui, float width, float height);
+        bool 初始化(SilverEngine::Ui_Context* ui, float width, float height);
         // 关闭（只清句柄）
         void 关闭(void);
         // 是否可用
@@ -51,27 +51,27 @@ namespace Sliver_Era
         };
 
         // 继续
-        static void 继续点击(engine::Ui_Handle handle, void* user);
+        static void 继续点击(SilverEngine::Ui_Handle handle, void* user);
         // 设置
-        static void 设置点击(engine::Ui_Handle handle, void* user);
+        static void 设置点击(SilverEngine::Ui_Handle handle, void* user);
         // 退出
-        static void 退出点击(engine::Ui_Handle handle, void* user);
+        static void 退出点击(SilverEngine::Ui_Handle handle, void* user);
         // 确定
-        static void 确定点击(engine::Ui_Handle handle, void* user);
+        static void 确定点击(SilverEngine::Ui_Handle handle, void* user);
 
     private:
         // UI 上下文
-        engine::Ui_Context* ui = nullptr;
+        SilverEngine::Ui_Context* ui = nullptr;
         // 覆盖层面板
-        engine::Ui_Handle 面板 = 0;
+        SilverEngine::Ui_Handle 面板 = 0;
         // 标题与文本
-        engine::Ui_Handle 标题 = 0;
-        engine::Ui_Handle 文本 = 0;
+        SilverEngine::Ui_Handle 标题 = 0;
+        SilverEngine::Ui_Handle 文本 = 0;
         // 按钮
-        engine::Ui_Handle 继续按钮 = 0;
-        engine::Ui_Handle 设置按钮 = 0;
-        engine::Ui_Handle 退出按钮 = 0;
-        engine::Ui_Handle 确定按钮 = 0;
+        SilverEngine::Ui_Handle 继续按钮 = 0;
+        SilverEngine::Ui_Handle 设置按钮 = 0;
+        SilverEngine::Ui_Handle 退出按钮 = 0;
+        SilverEngine::Ui_Handle 确定按钮 = 0;
         // 当前模式
         模式 current = 模式::无;
         // 请求

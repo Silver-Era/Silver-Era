@@ -20,10 +20,10 @@ namespace Sliver_Era
     六向面剔除：邻居为固体方块时不生成该面；区块外邻居由 query 决定。
     data 会先清空；空区块输出空网格。顶点坐标为区块内局部坐标。
     */
-    void 区块网格生成(const 区块数据& chunk, const 方块查询& query, engine::Mesh_Data& data);
+    void 区块网格生成(const 区块数据& chunk, const 方块查询& query, SilverEngine::Mesh_Data& data);
 
     // 无邻接查询版本：区块外一律按空气
-    void 区块网格生成(const 区块数据& chunk, engine::Mesh_Data& data);
+    void 区块网格生成(const 区块数据& chunk, SilverEngine::Mesh_Data& data);
 
     /*
     区块网格生成自检

@@ -17,19 +17,19 @@ namespace Sliver_Era
         constexpr float 底部留白 = 20.0f;
 
         //普通格颜色
-        const engine::Ui_Color 普通格色{ 0.08f, 0.09f, 0.11f, 0.72f };
+        const SilverEngine::Ui_Color 普通格色{ 0.08f, 0.09f, 0.11f, 0.72f };
         //选中格颜色
-        const engine::Ui_Color 选中格色{ 0.85f, 0.78f, 0.45f, 0.88f };
+        const SilverEngine::Ui_Color 选中格色{ 0.85f, 0.78f, 0.45f, 0.88f };
         //数量文字颜色
-        const engine::Ui_Color 文字色{ 0.96f, 0.94f, 0.88f, 1.0f };
+        const SilverEngine::Ui_Color 文字色{ 0.96f, 0.94f, 0.88f, 1.0f };
     }
 
-    bool 快捷栏::初始化(engine::Ui_Context* ui_in, float width, float height)
+    bool 快捷栏::初始化(SilverEngine::Ui_Context* ui_in, float width, float height)
     {
         // 空上下文或非法尺寸拒绝
         if (ui_in == nullptr || !(width > 0.0f) || !(height > 0.0f))
         {
-            engine::logger.error("快捷栏：UI 上下文或窗口尺寸非法");
+            SilverEngine::logger.error("快捷栏：UI 上下文或窗口尺寸非法");
             return false;
         }
 
@@ -41,7 +41,7 @@ namespace Sliver_Era
         // 根节点未建立时补建
         if (ui->root_get() == 0)
             ui->build();
-        const engine::Ui_Handle root = ui->root_get();
+        const SilverEngine::Ui_Handle root = ui->root_get();
 
         // 等比缩放与底部居中
         const float scale_x = width / 1600.0f;
@@ -60,9 +60,9 @@ namespace Sliver_Era
         {
             const float x = start_x + static_cast<float>(index) * (slot_x + gap_x);
             格子面板[index] = ui->panel_create(root,
-                engine::Ui_Rect{ x, start_y, slot_x, slot_y }, 普通格色);
+                SilverEngine::Ui_Rect{ x, start_y, slot_x, slot_y }, 普通格色);
             数量标签[index] = ui->label_create(root,
-                engine::Ui_Rect{ x + 4.0f * scale_x, start_y + 4.0f * scale_y,
+                SilverEngine::Ui_Rect{ x + 4.0f * scale_x, start_y + 4.0f * scale_y,
                     slot_x - 8.0f * scale_x, slot_y - 8.0f * scale_y },
                 "", 文字色);
             // 任一控件缺失即判失败
@@ -73,13 +73,13 @@ namespace Sliver_Era
         // 控件创建失败
         if (!created)
         {
-            engine::logger.error("快捷栏：控件创建失败");
+            SilverEngine::logger.error("快捷栏：控件创建失败");
             return false;
         }
 
         // 默认显示
         显隐设置(true);
-        engine::logger.info("快捷栏：已建立（控件 {} 个）", 控件数量());
+        SilverEngine::logger.info("快捷栏：已建立（控件 {} 个）", 控件数量());
         return true;
     }
 

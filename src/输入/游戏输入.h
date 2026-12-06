@@ -40,7 +40,7 @@ namespace Sliver_Era
     {
     public:
         // 接入渲染层与系统输入（需渲染器已初始化）
-        bool 初始化(engine::Renderer* renderer);
+        bool 初始化(SilverEngine::Renderer* renderer);
         // 退出系统输入（幂等）
         void 关闭(void);
         // 是否可用
@@ -51,7 +51,7 @@ namespace Sliver_Era
         void 热重载更新(float dt);
 
         // 物理键按住查询
-        bool 键按住(engine::Input_Key key) const;
+        bool 键按住(SilverEngine::Input_Key key) const;
         // 轴值查询
         float 轴值(const char* axis) const;
         // 当前主对象名
@@ -71,15 +71,15 @@ namespace Sliver_Era
 
     private:
         // 事件中转器
-        engine::Event_Broker 中转器;
+        SilverEngine::Event_Broker 中转器;
         // 游戏侧事件终端（创建对象与焦点请求）
-        engine::Event_Terminal 事件终端;
+        SilverEngine::Event_Terminal 事件终端;
         // 焦点系统
-        engine::Focus_System 焦点;
+        SilverEngine::Focus_System 焦点;
         // 输入管理器
-        engine::Input_Manager 输入管理器;
+        SilverEngine::Input_Manager 输入管理器;
         // 绑定渲染器
-        engine::Renderer* renderer = nullptr;
+        SilverEngine::Renderer* renderer = nullptr;
         // 游戏侧事件终端权限密钥
         std::int64_t 事件密钥 = 0;
         // 输入映射配置

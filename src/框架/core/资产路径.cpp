@@ -19,7 +19,7 @@ namespace Sliver_Era
             //取失败回退当前路径
             if (length == 0)
             {
-                engine::logger.warn("路径：GetModuleFileNameW 失败，回退当前工作目录");
+                SilverEngine::logger.warn("路径：GetModuleFileNameW 失败，回退当前工作目录");
                 std::error_code error;
                 const std::filesystem::path current = std::filesystem::current_path(error);
                 return error ? std::filesystem::path(L".") : current;
@@ -60,7 +60,7 @@ namespace Sliver_Era
         std::filesystem::create_directories(path, error);
         if (error)
         {
-            engine::logger.warn("路径：目录创建失败 {}（{}）", 路径文本(path), error.message());
+            SilverEngine::logger.warn("路径：目录创建失败 {}（{}）", 路径文本(path), error.message());
             return false;
         }
         return std::filesystem::is_directory(path);
@@ -86,12 +86,12 @@ namespace Sliver_Era
         const std::filesystem::path exe_dir = 可执行文件目录();
         if (!exe_dir.is_absolute())
         {
-            engine::logger.error("路径自检：可执行文件目录不是绝对路径");
+            SilverEngine::logger.error("路径自检：可执行文件目录不是绝对路径");
             ok = false;
         }
         if (!std::filesystem::is_directory(exe_dir))
         {
-            engine::logger.error("路径自检：可执行文件目录不存在");
+            SilverEngine::logger.error("路径自检：可执行文件目录不存在");
             ok = false;
         }
 
@@ -99,7 +99,7 @@ namespace Sliver_Era
         const std::filesystem::path config = 资产路径(std::filesystem::path(u8"config/游戏配置.json"));
         if (!std::filesystem::is_regular_file(config))
         {
-            engine::logger.error("路径自检：默认配置未命中 {}", 路径文本(config));
+            SilverEngine::logger.error("路径自检：默认配置未命中 {}", 路径文本(config));
             ok = false;
         }
 
@@ -107,7 +107,7 @@ namespace Sliver_Era
         const std::filesystem::path missing = 资产路径(std::filesystem::path(u8"config/不存在的资产.json"));
         if (std::filesystem::exists(missing))
         {
-            engine::logger.error("路径自检：缺失资产被误判存在");
+            SilverEngine::logger.error("路径自检：缺失资产被误判存在");
             ok = false;
         }
 
@@ -115,23 +115,23 @@ namespace Sliver_Era
         const std::string text = 路径文本(config);
         if (文本路径(text) != config)
         {
-            engine::logger.error("路径自检：中文路径往返不一致");
+            SilverEngine::logger.error("路径自检：中文路径往返不一致");
             ok = false;
         }
 
         //存档 / 日志目录按需创建
         if (!目录确保(存档目录()))
         {
-            engine::logger.error("路径自检：存档目录创建失败");
+            SilverEngine::logger.error("路径自检：存档目录创建失败");
             ok = false;
         }
         if (!目录确保(日志目录()))
         {
-            engine::logger.error("路径自检：日志目录创建失败");
+            SilverEngine::logger.error("路径自检：日志目录创建失败");
             ok = false;
         }
 
-        engine::logger.info("路径自检：{}（exe 目录 {}）", ok ? "通过" : "失败", 路径文本(exe_dir));
+        SilverEngine::logger.info("路径自检：{}（exe 目录 {}）", ok ? "通过" : "失败", 路径文本(exe_dir));
         return ok;
     }
 }

@@ -37,7 +37,10 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # 本作根目录；项目根（白银纪元）供 Engine/... 与 Application/... 全路径解析
 get_filename_component(PROJECT_ROOT_DIR "${CMAKE_CURRENT_SOURCE_DIR}" ABSOLUTE)
-get_filename_component(BYJY_PROJECT_ROOT "${PROJECT_ROOT_DIR}/../../.." ABSOLUTE)
+# 允许用 -DBYJY_PROJECT_ROOT=... 覆盖（本作脱离原 Application/Game/Sliver-Era 布局独立存放时使用）
+if(NOT DEFINED BYJY_PROJECT_ROOT)
+    get_filename_component(BYJY_PROJECT_ROOT "${PROJECT_ROOT_DIR}/../../.." ABSOLUTE)
+endif()
 
 # =============================================================================
 # 0. 链接响应文件 BOM 包装器（MSVC + Ninja 专用）

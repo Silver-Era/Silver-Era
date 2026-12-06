@@ -95,7 +95,7 @@ namespace Sliver_Era
         g_file.open(path, std::ios::app);
         if (!g_file)
         {
-            engine::logger.error("运行日志：无法打开 {}", 路径文本(path));
+            SilverEngine::logger.error("运行日志：无法打开 {}", 路径文本(path));
             return false;
         }
 
@@ -155,7 +155,7 @@ namespace Sliver_Era
         运行日志关闭();
         if (文件行数(path) != 6)
         {
-            engine::logger.error("日志自检：调试级别行数不符");
+            SilverEngine::logger.error("日志自检：调试级别行数不符");
             ok = false;
         }
 
@@ -169,13 +169,13 @@ namespace Sliver_Era
         运行日志关闭();
         if (文件行数(path) != 10)
         {
-            engine::logger.error("日志自检：级别过滤不符");
+            SilverEngine::logger.error("日志自检：级别过滤不符");
             ok = false;
         }
 
         //清理自检文件
         std::filesystem::remove(path, error);
-        engine::logger.info("日志自检：{}", ok ? "通过" : "失败");
+        SilverEngine::logger.info("日志自检：{}", ok ? "通过" : "失败");
         return ok;
     }
 }

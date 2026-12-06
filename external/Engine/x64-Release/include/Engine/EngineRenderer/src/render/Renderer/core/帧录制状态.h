@@ -4,7 +4,7 @@
 #include "Engine/EngineRenderer/src/render/Thread/线程池.h"
 
 //游戏引擎命名空间
-namespace engine
+namespace SilverEngine
 {
 	//设备域帧录制状态（帧暂存、实例与间接缓冲、剔除和合批统计）
 	struct Device_Frame_State
@@ -130,16 +130,6 @@ namespace engine
 
 		//场景 UBO 内存（与 scene_ubos 一一对应）
 		std::vector<VmaAllocation> scene_ubo_allocs;
-
-		/*
-		蒙皮调色板缓冲（方向十阶段 A 第 3 轮）
-		每帧槽一条，主机可见存储缓冲，容量 = ANIMATION_PALETTE_CAPACITY 条 mat4；
-		初始全部为单位矩阵，绑定到该帧槽 set0 binding 5；蒙皮未启用时着色器不读取。
-		*/
-		std::vector<VkBuffer> palette_buffers;
-
-		//调色板缓冲内存（与 palette_buffers 一一对应）
-		std::vector<VmaAllocation> palette_allocations;
 
 		/*
 		场景 UBO 上传缓存（第六十轮）

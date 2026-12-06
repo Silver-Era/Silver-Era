@@ -49,7 +49,7 @@ namespace Sliver_Era
         }
     }
 
-    void 区块网格生成(const 区块数据& chunk, const 方块查询& query, engine::Mesh_Data& data)
+    void 区块网格生成(const 区块数据& chunk, const 方块查询& query, SilverEngine::Mesh_Data& data)
     {
         data.vertices.clear();
         data.indices.clear();
@@ -87,7 +87,7 @@ namespace Sliver_Era
                         const std::uint32_t base = static_cast<std::uint32_t>(data.vertices.size());
                         for (int corner = 0; corner < 4; ++corner)
                         {
-                            engine::Vertex vertex{};
+                            SilverEngine::Vertex vertex{};
                             vertex.position[0] = static_cast<float>(x) + face.角点[corner][0];
                             vertex.position[1] = static_cast<float>(y) + face.角点[corner][1];
                             vertex.position[2] = static_cast<float>(z) + face.角点[corner][2];
@@ -110,7 +110,7 @@ namespace Sliver_Era
                 }
     }
 
-    void 区块网格生成(const 区块数据& chunk, engine::Mesh_Data& data)
+    void 区块网格生成(const 区块数据& chunk, SilverEngine::Mesh_Data& data)
     {
         区块网格生成(chunk, 方块查询{}, data);
     }

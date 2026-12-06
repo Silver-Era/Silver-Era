@@ -183,7 +183,7 @@ namespace Sliver_Era
         std::ifstream file(path, std::ios::binary);
         if (!file)
         {
-            engine::logger.warn("配置：未找到 {}，使用默认值", 路径文本(path));
+            SilverEngine::logger.warn("配置：未找到 {}，使用默认值", 路径文本(path));
             return false;
         }
 
@@ -195,12 +195,12 @@ namespace Sliver_Era
         }
         catch (const std::exception& error)
         {
-            engine::logger.warn("配置：解析失败 {}（{}），使用默认值", 路径文本(path), error.what());
+            SilverEngine::logger.warn("配置：解析失败 {}（{}），使用默认值", 路径文本(path), error.what());
             return false;
         }
         if (!root.is_object())
         {
-            engine::logger.warn("配置：根节点不是对象（{}），使用默认值", 路径文本(path));
+            SilverEngine::logger.warn("配置：根节点不是对象（{}），使用默认值", 路径文本(path));
             return false;
         }
 
@@ -212,24 +212,24 @@ namespace Sliver_Era
             if (取无符号(section, "宽度", 320, 16384, number) == 读取结果::成功)
                 config.窗口宽度 = static_cast<std::uint32_t>(number);
             else if (取无符号(section, "宽度", 320, 16384, number) == 读取结果::非法)
-                engine::logger.warn("配置：窗口.宽度 非法，保留默认值");
+                SilverEngine::logger.warn("配置：窗口.宽度 非法，保留默认值");
 
             if (取无符号(section, "高度", 240, 16384, number) == 读取结果::成功)
                 config.窗口高度 = static_cast<std::uint32_t>(number);
             else if (取无符号(section, "高度", 240, 16384, number) == 读取结果::非法)
-                engine::logger.warn("配置：窗口.高度 非法，保留默认值");
+                SilverEngine::logger.warn("配置：窗口.高度 非法，保留默认值");
 
             std::string title;
             if (取文本(section, "标题", title) == 读取结果::成功)
                 config.窗口标题 = title;
             else if (取文本(section, "标题", title) == 读取结果::非法)
-                engine::logger.warn("配置：窗口.标题 非法，保留默认值");
+                SilverEngine::logger.warn("配置：窗口.标题 非法，保留默认值");
 
             bool vsync = true;
             if (取布尔(section, "垂直同步", vsync) == 读取结果::成功)
                 config.垂直同步 = vsync;
             else if (取布尔(section, "垂直同步", vsync) == 读取结果::非法)
-                engine::logger.warn("配置：窗口.垂直同步 非法，保留默认值");
+                SilverEngine::logger.warn("配置：窗口.垂直同步 非法，保留默认值");
         }
 
         //渲染
@@ -244,13 +244,13 @@ namespace Sliver_Era
                 config.多重采样 = static_cast<std::uint32_t>(number);
             else if (msaa == 读取结果::非法
                 || (msaa == 读取结果::成功 && number != 1 && number != 2 && number != 4 && number != 8))
-                engine::logger.warn("配置：渲染.多重采样 仅支持 1/2/4/8，保留默认值");
+                SilverEngine::logger.warn("配置：渲染.多重采样 仅支持 1/2/4/8，保留默认值");
 
             const 读取结果 fps = 取无符号(section, "帧率上限", 0, 1000, number);
             if (fps == 读取结果::成功)
                 config.帧率上限 = static_cast<std::uint32_t>(number);
             else if (fps == 读取结果::非法)
-                engine::logger.warn("配置：渲染.帧率上限 非法，保留默认值");
+                SilverEngine::logger.warn("配置：渲染.帧率上限 非法，保留默认值");
         }
 
         //相机
@@ -261,19 +261,19 @@ namespace Sliver_Era
             if (取浮点数组(section, "位置", values, 3, -100000.0f, 100000.0f) == 读取结果::成功)
                 std::memcpy(config.相机位置, values, sizeof(values));
             else if (取浮点数组(section, "位置", values, 3, -100000.0f, 100000.0f) == 读取结果::非法)
-                engine::logger.warn("配置：相机.位置 非法，保留默认值");
+                SilverEngine::logger.warn("配置：相机.位置 非法，保留默认值");
 
             if (取浮点数组(section, "注视", values, 3, -100000.0f, 100000.0f) == 读取结果::成功)
                 std::memcpy(config.相机注视, values, sizeof(values));
             else if (取浮点数组(section, "注视", values, 3, -100000.0f, 100000.0f) == 读取结果::非法)
-                engine::logger.warn("配置：相机.注视 非法，保留默认值");
+                SilverEngine::logger.warn("配置：相机.注视 非法，保留默认值");
 
             //视场角按度读取，内部存弧度
             float fov_deg = 60.0f;
             if (取浮点(section, "视场角", 10.0f, 120.0f, fov_deg) == 读取结果::成功)
                 config.相机视场角 = fov_deg * 0.017453292f;
             else if (取浮点(section, "视场角", 10.0f, 120.0f, fov_deg) == 读取结果::非法)
-                engine::logger.warn("配置：相机.视场角 非法，保留默认值");
+                SilverEngine::logger.warn("配置：相机.视场角 非法，保留默认值");
 
             float near_plane = config.相机近平面;
             float far_plane = config.相机远平面;
@@ -284,7 +284,7 @@ namespace Sliver_Era
             //近远平面交叉校验
             if (!(config.相机远平面 > config.相机近平面))
             {
-                engine::logger.warn("配置：相机远平面不大于近平面，恢复默认值");
+                SilverEngine::logger.warn("配置：相机远平面不大于近平面，恢复默认值");
                 config.相机近平面 = 0.1f;
                 config.相机远平面 = 2000.0f;
             }
@@ -298,43 +298,43 @@ namespace Sliver_Era
             if (取浮点数组(section, "清屏色", values, 4, 0.0f, 1.0f) == 读取结果::成功)
                 std::memcpy(config.清屏色, values, sizeof(values));
             else if (取浮点数组(section, "清屏色", values, 4, 0.0f, 1.0f) == 读取结果::非法)
-                engine::logger.warn("配置：场景.清屏色 非法，保留默认值");
+                SilverEngine::logger.warn("配置：场景.清屏色 非法，保留默认值");
 
             float direction[3] = {};
             if (取浮点数组(section, "光照方向", direction, 3, -1.0f, 1.0f) == 读取结果::成功)
             {
                 //全零方向非法
                 if (direction[0] == 0.0f && direction[1] == 0.0f && direction[2] == 0.0f)
-                    engine::logger.warn("配置：场景.光照方向 全零，保留默认值");
+                    SilverEngine::logger.warn("配置：场景.光照方向 全零，保留默认值");
                 else
                     std::memcpy(config.光照方向, direction, sizeof(direction));
             }
             else if (取浮点数组(section, "光照方向", direction, 3, -1.0f, 1.0f) == 读取结果::非法)
-                engine::logger.warn("配置：场景.光照方向 非法，保留默认值");
+                SilverEngine::logger.warn("配置：场景.光照方向 非法，保留默认值");
 
             float color[3] = {};
             if (取浮点数组(section, "光照颜色", color, 3, 0.0f, 1.0f) == 读取结果::成功)
                 std::memcpy(config.光照颜色, color, sizeof(color));
             else if (取浮点数组(section, "光照颜色", color, 3, 0.0f, 1.0f) == 读取结果::非法)
-                engine::logger.warn("配置：场景.光照颜色 非法，保留默认值");
+                SilverEngine::logger.warn("配置：场景.光照颜色 非法，保留默认值");
 
             float number = config.光照强度;
             if (取浮点(section, "光照强度", 0.0f, 100.0f, number) == 读取结果::成功)
                 config.光照强度 = number;
             else if (取浮点(section, "光照强度", 0.0f, 100.0f, number) == 读取结果::非法)
-                engine::logger.warn("配置：场景.光照强度 非法，保留默认值");
+                SilverEngine::logger.warn("配置：场景.光照强度 非法，保留默认值");
 
             number = config.环境光;
             if (取浮点(section, "环境光", 0.0f, 1.0f, number) == 读取结果::成功)
                 config.环境光 = number;
             else if (取浮点(section, "环境光", 0.0f, 1.0f, number) == 读取结果::非法)
-                engine::logger.warn("配置：场景.环境光 非法，保留默认值");
+                SilverEngine::logger.warn("配置：场景.环境光 非法，保留默认值");
 
             number = config.起始时刻;
             if (取浮点(section, "起始时刻", 0.0f, 24.0f, number) == 读取结果::成功)
                 config.起始时刻 = number;
             else if (取浮点(section, "起始时刻", 0.0f, 24.0f, number) == 读取结果::非法)
-                engine::logger.warn("配置：场景.起始时刻 非法，保留默认值");
+                SilverEngine::logger.warn("配置：场景.起始时刻 非法，保留默认值");
         }
 
         //日志
@@ -349,10 +349,10 @@ namespace Sliver_Era
             else if (result == 读取结果::非法
                 || (result == 读取结果::成功
                     && level != "debug" && level != "info" && level != "warn" && level != "error"))
-                engine::logger.warn("配置：日志.级别 非法，保留默认值");
+                SilverEngine::logger.warn("配置：日志.级别 非法，保留默认值");
         }
 
-        engine::logger.info("配置：已加载 {}", 路径文本(path));
+        SilverEngine::logger.info("配置：已加载 {}", 路径文本(path));
         return true;
     }
 
@@ -382,23 +382,23 @@ namespace Sliver_Era
         应用配置 loaded{};
         if (!配置加载(loaded, default_path))
         {
-            engine::logger.error("配置自检：默认配置加载失败");
+            SilverEngine::logger.error("配置自检：默认配置加载失败");
             ok = false;
         }
         if (loaded.窗口宽度 < 320 || loaded.窗口高度 < 240)
         {
-            engine::logger.error("配置自检：窗口尺寸非法");
+            SilverEngine::logger.error("配置自检：窗口尺寸非法");
             ok = false;
         }
         if (loaded.多重采样 != 1 && loaded.多重采样 != 2
             && loaded.多重采样 != 4 && loaded.多重采样 != 8)
         {
-            engine::logger.error("配置自检：多重采样非法");
+            SilverEngine::logger.error("配置自检：多重采样非法");
             ok = false;
         }
         if (!(loaded.相机远平面 > loaded.相机近平面))
         {
-            engine::logger.error("配置自检：相机近远平面非法");
+            SilverEngine::logger.error("配置自检：相机近远平面非法");
             ok = false;
         }
 
@@ -407,12 +407,12 @@ namespace Sliver_Era
         const std::uint32_t default_width = missing.窗口宽度;
         if (配置加载(missing, default_path.parent_path() / std::filesystem::path(u8"不存在的配置.json")))
         {
-            engine::logger.error("配置自检：缺失文件未被识别");
+            SilverEngine::logger.error("配置自检：缺失文件未被识别");
             ok = false;
         }
         if (missing.窗口宽度 != default_width)
         {
-            engine::logger.error("配置自检：缺失文件破坏了默认值");
+            SilverEngine::logger.error("配置自检：缺失文件破坏了默认值");
             ok = false;
         }
 
@@ -422,21 +422,21 @@ namespace Sliver_Era
             / std::filesystem::path(u8"非法配置_测试.json");
         if (!配置加载(invalid, invalid_path))
         {
-            engine::logger.error("配置自检：非法值配置读取失败");
+            SilverEngine::logger.error("配置自检：非法值配置读取失败");
             ok = false;
         }
         if (invalid.窗口宽度 != 1600 || invalid.多重采样 != 4)
         {
-            engine::logger.error("配置自检：非法值未回落默认值");
+            SilverEngine::logger.error("配置自检：非法值未回落默认值");
             ok = false;
         }
         if (!(invalid.相机远平面 > invalid.相机近平面))
         {
-            engine::logger.error("配置自检：非法近远平面未修正");
+            SilverEngine::logger.error("配置自检：非法近远平面未修正");
             ok = false;
         }
 
-        engine::logger.info("配置自检：{}", ok ? "通过" : "失败");
+        SilverEngine::logger.info("配置自检：{}", ok ? "通过" : "失败");
         return ok;
     }
 

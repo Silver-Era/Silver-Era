@@ -28,7 +28,7 @@ namespace Sliver_Era
         // 达到容量上限则拒绝
         if (实体数量() >= 容量上限)
         {
-            engine::logger.warn("实体注册表：容量已满（{}），拒绝创建实体", 容量上限);
+            SilverEngine::logger.warn("实体注册表：容量已满（{}），拒绝创建实体", 容量上限);
             return 0;
         }
 
@@ -38,7 +38,7 @@ namespace Sliver_Era
         // 分配失败
         if (!entity)
         {
-            engine::logger.error("实体注册表：实体分配失败");
+            SilverEngine::logger.error("实体注册表：实体分配失败");
             return 0;
         }
 

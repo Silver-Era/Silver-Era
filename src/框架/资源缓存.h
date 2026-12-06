@@ -17,9 +17,9 @@ namespace Sliver_Era
     {
     public:
         // 初始化（绑定渲染器）
-        bool 初始化(engine::Renderer* renderer);
+        bool 初始化(SilverEngine::Renderer* renderer);
         // 获取网格（键命中则引用 +1；未命中则加载）
-        engine::Mesh_Handle 网格获取(const std::string& key);
+        SilverEngine::Mesh_Handle 网格获取(const std::string& key);
         // 释放网格（引用 -1；归零卸载）
         bool 网格释放(const std::string& key);
         // 当前网格条目数
@@ -36,7 +36,7 @@ namespace Sliver_Era
         struct 网格条目
         {
             //网格句柄
-            engine::Mesh_Handle handle = 0;
+            SilverEngine::Mesh_Handle handle = 0;
             //引用计数
             std::uint32_t refs = 0;
         };
@@ -46,7 +46,7 @@ namespace Sliver_Era
 
     private:
         //渲染器（不拥有）
-        engine::Renderer* renderer = nullptr;
+        SilverEngine::Renderer* renderer = nullptr;
         //网格条目表
         std::unordered_map<std::string, 网格条目> meshes;
     };

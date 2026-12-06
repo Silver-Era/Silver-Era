@@ -69,12 +69,12 @@ namespace Sliver_Era
             {
                 区块数据 chunk(x, 0, z);
                 区块地形生成(chunk, 20261121);
-                engine::Mesh_Data data;
+                SilverEngine::Mesh_Data data;
                 //计时使用引擎时钟与单位换算
-                const engine::TimePoint start = engine::Clock::now();
+                const SilverEngine::TimePoint start = SilverEngine::Clock::now();
                 区块网格生成(chunk, data);
-                const double milliseconds = engine::Timer::Milli_units(
-                    engine::Clock::now() - start);
+                const double milliseconds = SilverEngine::Timer::Milli_units(
+                    SilverEngine::Clock::now() - start);
                 bench.采样(milliseconds);
             }
         const 性能统计 measured = bench.统计获取();

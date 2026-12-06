@@ -21,13 +21,13 @@ namespace Sliver_Era
         }
 
         // 面数对应的顶点与索引数量是否匹配
-        bool 面数匹配(const engine::Mesh_Data& data, std::size_t faces)
+        bool 面数匹配(const SilverEngine::Mesh_Data& data, std::size_t faces)
         {
             return data.vertices.size() == faces * 4 && data.indices.size() == faces * 6;
         }
 
         // 索引全部落在顶点范围内，且每个三角形绕序与法线一致
-        bool 绕序合法(const engine::Mesh_Data& data)
+        bool 绕序合法(const SilverEngine::Mesh_Data& data)
         {
             for (std::size_t index = 0; index + 2 < data.indices.size(); index += 3)
             {
@@ -37,9 +37,9 @@ namespace Sliver_Era
                     || data.indices[index + 2] >= data.vertices.size())
                     return false;
 
-                const engine::Vertex& a = data.vertices[data.indices[index]];
-                const engine::Vertex& b = data.vertices[data.indices[index + 1]];
-                const engine::Vertex& c = data.vertices[data.indices[index + 2]];
+                const SilverEngine::Vertex& a = data.vertices[data.indices[index]];
+                const SilverEngine::Vertex& b = data.vertices[data.indices[index + 1]];
+                const SilverEngine::Vertex& c = data.vertices[data.indices[index + 2]];
 
                 // 两条边
                 const float edge1[3] = {
@@ -69,7 +69,7 @@ namespace Sliver_Era
     bool 区块网格自检运行(void)
     {
         bool ok = true;
-        engine::Mesh_Data data;
+        SilverEngine::Mesh_Data data;
 
         // 空区块：输出空网格
         区块数据 empty{};

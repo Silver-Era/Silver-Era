@@ -54,7 +54,7 @@ namespace Sliver_Era
         // 达到容量上限则拒绝
         if (区块数量() >= 容量上限)
         {
-            engine::logger.warn("区块管理器：容量已满（{}），拒绝区块 ({},{},{})",
+            SilverEngine::logger.warn("区块管理器：容量已满（{}），拒绝区块 ({},{},{})",
                 容量上限, x, y, z);
             return nullptr;
         }
@@ -64,7 +64,7 @@ namespace Sliver_Era
         // 分配失败
         if (!chunk)
         {
-            engine::logger.error("区块管理器：区块分配失败 ({},{},{})", x, y, z);
+            SilverEngine::logger.error("区块管理器：区块分配失败 ({},{},{})", x, y, z);
             return nullptr;
         }
 

@@ -15,7 +15,7 @@ namespace Sliver_Era
     {
     public:
         // 初始化（需 UI 上下文已建立）
-        bool 初始化(engine::Ui_Context* ui, float width, float height);
+        bool 初始化(SilverEngine::Ui_Context* ui, float width, float height);
         // 关闭（只清句柄）
         void 关闭(void);
         // 是否可用
@@ -35,27 +35,27 @@ namespace Sliver_Era
 
     private:
         // 关闭按钮回调
-        static void 关闭点击(engine::Ui_Handle handle, void* user);
+        static void 关闭点击(SilverEngine::Ui_Handle handle, void* user);
 
     private:
         // UI 上下文
-        engine::Ui_Context* ui = nullptr;
+        SilverEngine::Ui_Context* ui = nullptr;
         // 背景暗层
-        engine::Ui_Handle 背景 = 0;
+        SilverEngine::Ui_Handle 背景 = 0;
         // 主面板
-        engine::Ui_Handle 面板 = 0;
+        SilverEngine::Ui_Handle 面板 = 0;
         // 标题
-        engine::Ui_Handle 标题 = 0;
+        SilverEngine::Ui_Handle 标题 = 0;
         // 3×3 材料格
-        engine::Ui_Handle 材料格[9] = {};
+        SilverEngine::Ui_Handle 材料格[9] = {};
         // 结果格
-        engine::Ui_Handle 结果格 = 0;
+        SilverEngine::Ui_Handle 结果格 = 0;
         // 结果标签
-        engine::Ui_Handle 结果标签 = 0;
+        SilverEngine::Ui_Handle 结果标签 = 0;
         // 配方摘要标签
-        engine::Ui_Handle 摘要标签 = 0;
+        SilverEngine::Ui_Handle 摘要标签 = 0;
         // 关闭按钮
-        engine::Ui_Handle 关闭按钮 = 0;
+        SilverEngine::Ui_Handle 关闭按钮 = 0;
         // 是否显示
         bool 显示 = false;
     };

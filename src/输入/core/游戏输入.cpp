@@ -16,30 +16,30 @@ namespace Sliver_Era
         终端端口绑定
         把终端的接入与发送端口接到本事务中转器；接收端口由各系统 attach 自动登记。
         */
-        void 端口绑定(engine::Event_Terminal& terminal, engine::Event_Broker& broker)
+        void 端口绑定(SilverEngine::Event_Terminal& terminal, SilverEngine::Event_Broker& broker)
         {
             //中转站接入端口
-            terminal->bind(engine::Port_ID::Broker_Attacher,
+            terminal->bind(SilverEngine::Port_ID::Broker_Attacher,
                 [&broker](const std::string& name, const std::uint64_t& acl_key,
-                    std::function<void(std::shared_ptr<engine::Event>)> receiver)
+                    std::function<void(std::shared_ptr<SilverEngine::Event>)> receiver)
                 {
                     broker.attach(name, acl_key, std::move(receiver));
                 });
             //单事件发送端口
-            terminal->bind(engine::Port_ID::Evt_Sender,
-                [&broker](std::shared_ptr<engine::Event> evt)
+            terminal->bind(SilverEngine::Port_ID::Evt_Sender,
+                [&broker](std::shared_ptr<SilverEngine::Event> evt)
                 {
                     broker.receive(std::move(evt));
                 });
         }
     }
 
-    bool 游戏输入::初始化(engine::Renderer* renderer)
+    bool 游戏输入::初始化(SilverEngine::Renderer* renderer)
     {
         //空渲染器拒绝
         if (renderer == nullptr)
         {
-            engine::logger.error("游戏输入：渲染器为空");
+            SilverEngine::logger.error("游戏输入：渲染器为空");
             return false;
         }
 
@@ -49,16 +49,16 @@ namespace Sliver_Era
         this->renderer = renderer;
 
         //渲染层输入事件桥接入
-        engine::Event_Terminal* renderer_terminal = renderer->ui().input_event_terminal();
+        SilverEngine::Event_Terminal* renderer_terminal = renderer->ui().input_event_terminal();
         if (renderer_terminal == nullptr)
         {
-            engine::logger.error("游戏输入：渲染层输入终端不可用");
+            SilverEngine::logger.error("游戏输入：渲染层输入终端不可用");
             return false;
         }
         端口绑定(*renderer_terminal, 中转器);
         if (!renderer->ui().input_system_attach())
         {
-            engine::logger.error("游戏输入：渲染层输入事件桥接入失败");
+            SilverEngine::logger.error("游戏输入：渲染层输入事件桥接入失败");
             return false;
         }
 
@@ -66,14 +66,14 @@ namespace Sliver_Era
         const std::optional<std::int64_t> key = 事件终端.key();
         if (!key.has_value())
         {
-            engine::logger.error("游戏输入：游戏侧终端密钥生成失败");
+            SilverEngine::logger.error("游戏输入：游戏侧终端密钥生成失败");
             return false;
         }
         事件密钥 = key.value();
         端口绑定(事件终端, 中转器);
         if (!事件终端.attach("游戏输入", 事件密钥))
         {
-            engine::logger.error("游戏输入：游戏侧终端接入失败");
+            SilverEngine::logger.error("游戏输入：游戏侧终端接入失败");
             return false;
         }
 
@@ -81,7 +81,7 @@ namespace Sliver_Era
         端口绑定(焦点.event_terminal, 中转器);
         if (!焦点.attach())
         {
-            engine::logger.error("游戏输入：焦点系统接入失败");
+            SilverEngine::logger.error("游戏输入：焦点系统接入失败");
             return false;
         }
 
@@ -89,7 +89,7 @@ namespace Sliver_Era
         端口绑定(输入管理器.event_terminal, 中转器);
         if (!输入管理器.attach())
         {
-            engine::logger.error("游戏输入：输入管理器接入失败");
+            SilverEngine::logger.error("游戏输入：输入管理器接入失败");
             return false;
         }
 
@@ -106,14 +106,14 @@ namespace Sliver_Era
             映射缺失告警 = true;
         if (!对象创建() || !焦点转移())
         {
-            engine::logger.error("游戏输入：玩家输入对象建立失败");
+            SilverEngine::logger.error("游戏输入：玩家输入对象建立失败");
             return false;
         }
         //立即应用焦点转移，保证首帧前即可查询输入
         焦点.frame_begin();
 
         ready = true;
-        engine::logger.info("游戏输入：已接入（主对象 {}）", 焦点.current_main_get());
+        SilverEngine::logger.info("游戏输入：已接入（主对象 {}）", 焦点.current_main_get());
         return true;
     }
 
@@ -162,7 +162,7 @@ namespace Sliver_Era
         {
             if (!映射缺失告警)
             {
-                engine::logger.warn("游戏输入：映射文件不存在，继续使用当前配置");
+                SilverEngine::logger.warn("游戏输入：映射文件不存在，继续使用当前配置");
                 映射缺失告警 = true;
             }
             return;
@@ -177,7 +177,7 @@ namespace Sliver_Era
 
         //重新加载并下发
         if (映射重载())
-            engine::logger.info("游戏输入：键位配置已热重载");
+            SilverEngine::logger.info("游戏输入：键位配置已热重载");
     }
 
     bool 游戏输入::映射重载(void)
@@ -191,13 +191,13 @@ namespace Sliver_Era
         //构造重载事件
         const nlohmann::json json = 映射配置转JSON(映射配置);
         auto evt = 事件终端.build("游戏输入", "Input_Manager",
-            engine::input_event::category, engine::input_event::reload);
+            SilverEngine::input_event::category, SilverEngine::input_event::reload);
         if (!evt)
         {
-            engine::logger.error("游戏输入：重载事件构造失败");
+            SilverEngine::logger.error("游戏输入：重载事件构造失败");
             return false;
         }
-        evt->config[engine::input_event::field_object] = 玩家输入对象;
+        evt->config[SilverEngine::input_event::field_object] = 玩家输入对象;
         evt->config["mapping"] = json["mapping"];
         evt->config["axes"] = json["axes"];
         return 事件终端.send(evt, 事件密钥);
@@ -217,18 +217,18 @@ namespace Sliver_Era
 
         //构造重载事件，仅更新能力位
         auto evt = 事件终端.build("游戏输入", "Input_Manager",
-            engine::input_event::category, engine::input_event::reload);
+            SilverEngine::input_event::category, SilverEngine::input_event::reload);
         if (!evt)
         {
-            engine::logger.error("游戏输入：启用事件构造失败");
+            SilverEngine::logger.error("游戏输入：启用事件构造失败");
             return false;
         }
-        evt->config[engine::input_event::field_object] = 玩家输入对象;
-        evt->config[engine::input_event::field_enabled] = enabled;
+        evt->config[SilverEngine::input_event::field_object] = 玩家输入对象;
+        evt->config[SilverEngine::input_event::field_enabled] = enabled;
         return 事件终端.send(evt, 事件密钥);
     }
 
-    bool 游戏输入::键按住(engine::Input_Key key) const
+    bool 游戏输入::键按住(SilverEngine::Input_Key key) const
     {
         //未接入视为未按住
         if (!ready)
@@ -259,10 +259,10 @@ namespace Sliver_Era
 
         //构造创建事件并发送
         auto evt = 事件终端.build("游戏输入", "Input_Manager",
-            engine::input_event::category, engine::input_event::create);
+            SilverEngine::input_event::category, SilverEngine::input_event::create);
         if (!evt)
         {
-            engine::logger.error("游戏输入：创建事件构造失败");
+            SilverEngine::logger.error("游戏输入：创建事件构造失败");
             return false;
         }
         evt->config = config;
@@ -273,13 +273,13 @@ namespace Sliver_Era
     {
         //构造鼠标焦点事件（目标为玩家对象）
         auto evt = 事件终端.build("游戏输入", "Focus_System",
-            engine::input_event::category, engine::input_event::mouse_focus);
+            SilverEngine::input_event::category, SilverEngine::input_event::mouse_focus);
         if (!evt)
         {
-            engine::logger.error("游戏输入：焦点事件构造失败");
+            SilverEngine::logger.error("游戏输入：焦点事件构造失败");
             return false;
         }
-        evt->config[engine::input_event::field_object] = 玩家输入对象;
+        evt->config[SilverEngine::input_event::field_object] = 玩家输入对象;
         return 事件终端.send(evt, 事件密钥);
     }
 }

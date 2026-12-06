@@ -15,7 +15,7 @@ namespace Sliver_Era
     {
     public:
         // 初始化（需 UI 上下文已建立）
-        bool 初始化(engine::Ui_Context* ui, float width, float height);
+        bool 初始化(SilverEngine::Ui_Context* ui, float width, float height);
         // 关闭（只清句柄）
         void 关闭(void);
         // 是否可用
@@ -32,11 +32,11 @@ namespace Sliver_Era
 
     private:
         // UI 上下文
-        engine::Ui_Context* ui = nullptr;
+        SilverEngine::Ui_Context* ui = nullptr;
         // 格子面板
-        engine::Ui_Handle 格子面板[物品栏格数] = {};
+        SilverEngine::Ui_Handle 格子面板[物品栏格数] = {};
         // 数量标签
-        engine::Ui_Handle 数量标签[物品栏格数] = {};
+        SilverEngine::Ui_Handle 数量标签[物品栏格数] = {};
         // 是否显示
         bool 显示 = true;
     };

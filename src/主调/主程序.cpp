@@ -51,7 +51,7 @@ int main(int argc, char** argv)
 #endif
 
     //设置日志根目录（空串表示整个项目）
-    engine::logger.root_set("");
+    SilverEngine::logger.root_set("");
 
     //确保存档与日志目录存在（失败只警告，不阻断启动）
     Sliver_Era::目录确保(Sliver_Era::存档目录());
@@ -71,7 +71,7 @@ int main(int argc, char** argv)
     //JSON → 命令行
     if (!Sliver_Era::配置解析(config, argc, argv))
     {
-        engine::logger.error("框架：命令行参数非法");
+        SilverEngine::logger.error("框架：命令行参数非法");
         return 2;
     }
 
@@ -82,7 +82,7 @@ int main(int argc, char** argv)
     //初始化运行日志（失败时退回控制台日志）
     const std::filesystem::path log_path = Sliver_Era::运行日志默认路径();
     if (!Sliver_Era::运行日志初始化(Sliver_Era::日志级别解析(config.日志级别), log_path))
-        engine::logger.warn("框架：运行日志初始化失败，仅输出控制台日志");
+        SilverEngine::logger.warn("框架：运行日志初始化失败，仅输出控制台日志");
 
     //统一退出入口：关闭运行日志后返回
     auto 退出 = [&](int code)

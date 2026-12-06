@@ -15,7 +15,7 @@ namespace Sliver_Era
     {
     public:
         // 初始化（需 UI 上下文已建立）
-        bool 初始化(engine::Ui_Context* ui, float width, float height);
+        bool 初始化(SilverEngine::Ui_Context* ui, float width, float height);
         // 关闭（只清句柄，控件树由渲染器销毁）
         void 关闭(void);
         // 是否可用
@@ -36,31 +36,31 @@ namespace Sliver_Era
 
     private:
         // 开始按钮回调
-        static void 开始点击(engine::Ui_Handle handle, void* user);
+        static void 开始点击(SilverEngine::Ui_Handle handle, void* user);
         // 设置按钮回调
-        static void 设置点击(engine::Ui_Handle handle, void* user);
+        static void 设置点击(SilverEngine::Ui_Handle handle, void* user);
         // 退出按钮回调
-        static void 退出点击(engine::Ui_Handle handle, void* user);
+        static void 退出点击(SilverEngine::Ui_Handle handle, void* user);
 
     private:
         // UI 上下文
-        engine::Ui_Context* ui = nullptr;
+        SilverEngine::Ui_Context* ui = nullptr;
         // 准星横条
-        engine::Ui_Handle 准星横 = 0;
+        SilverEngine::Ui_Handle 准星横 = 0;
         // 准星竖条
-        engine::Ui_Handle 准星竖 = 0;
+        SilverEngine::Ui_Handle 准星竖 = 0;
         // 信息标签
-        engine::Ui_Handle 信息标签 = 0;
+        SilverEngine::Ui_Handle 信息标签 = 0;
         // 菜单面板
-        engine::Ui_Handle 菜单面板 = 0;
+        SilverEngine::Ui_Handle 菜单面板 = 0;
         // 标题标签
-        engine::Ui_Handle 标题标签 = 0;
+        SilverEngine::Ui_Handle 标题标签 = 0;
         // 开始按钮
-        engine::Ui_Handle 开始按钮 = 0;
+        SilverEngine::Ui_Handle 开始按钮 = 0;
         // 设置按钮
-        engine::Ui_Handle 设置按钮 = 0;
+        SilverEngine::Ui_Handle 设置按钮 = 0;
         // 退出按钮
-        engine::Ui_Handle 退出按钮 = 0;
+        SilverEngine::Ui_Handle 退出按钮 = 0;
         // 菜单是否显示
         bool 菜单显示 = true;
         // 退出请求
