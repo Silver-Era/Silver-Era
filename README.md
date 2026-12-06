@@ -1,4 +1,4 @@
-﻿# 白银纪元 · 工作站文档（Doc 分支）
+# 白银纪元 · 工作站文档（Doc 分支）
 
 本仓库是「白银纪元」的**工作站文档仓库**，位于项目工作区之外，通过远端 `Doc` 分支发布。这里只保存开发过程文档与维护脚本，**不含项目源码、构建产物或第三方库**。
 
@@ -10,7 +10,7 @@
 
 | 项目 | 取值 |
 | --- | --- |
-| 仓库地址（现行） | `https://github.com/Sliver-Era/Sliver-Era.git` |
+| 仓库地址（现行） | `https://github.com/Silver-Era/Silver-Engine.git` |
 | 旧地址 | `https://github.com/yuxingyuzhong/SilverEra.git`（GitHub 重定向到现行地址） |
 | 远端名 | `origin` |
 | 本地分支名 | `Doc` |
@@ -18,7 +18,7 @@
 | 上游跟踪 | `origin/Doc` |
 | 推送命令 | `git push origin Doc:Doc` |
 
-同一远端承载的代码分支：`EngineFoundation`、`EngineSystem`、`Test`、`Game`、`main`（顶层总览与聚合快照），以及 `Engine`（聚合快照）与 `EngineRender`（渲染层快照）。渲染层活跃源码位于独立仓库 `SilverEra-Renderer`。
+同一远端承载的代码分支：`main`（游戏源码）、`Doc`（本文档）、`Test`（测试占位）。引擎各层见 `Silver-Engine` 仓；渲染层活跃源码位于个人仓库 `SilverEra-Renderer`。
 
 ---
 
@@ -108,3 +108,39 @@ silver_era/
 ## 六、许可
 
 文档内容随项目许可发布，见项目根 `LICENSE`。
+
+
+---
+
+## 附录、当前分支布局（2026-12 更新）
+
+### 引擎仓 `Silver-Engine`
+
+`main`（总览）、`EngineFoundation`（基础层）、`EngineSystem`（系统层）、`EngineRender`（早期 OpenGL 快照）、`EngineFoundationTest`、`EngineSystemTest`、`EngineRendererTest`（三层用例）、`Doc`（本文档分支）。
+
+### 游戏仓 `Silver-Era`
+
+`main`（游戏源码）、`Doc`（本文档）、`Test`（测试占位）。
+
+### 其他仓库
+
+- 渲染层：`yuxingyuzhong/SilverEra-Renderer`（`main` / `EngineRendererTest`）
+- 弹幕游戏：`Silver-Era/Stardust-Danmaku`（`main` / `Doc`）
+- 测试编排：`Silver-Era/Silver-Tester`（`main`）
+
+### 当前导航版次
+
+`项目导航合集/main/` 当前版次为 `2026-12-05 + 并行执行`（游戏侧）与 `2026-12-05 + 设备共享与并行测试`（引擎侧）。
+
+- 渲染侧：设备与管线缓存改为进程级共享（`Device_Core`），测试采用进程级分片并行与快慢分层。
+- 测试器侧：新增 `模块架构/测试包与清单.md`，记录包定义、慢速套件与包内并行。
+- 模块文档共 47 份：EngineCore 5 份、EngineSystem 5 份、Renderer 23 份、Test 8 份、构建系统 1 份。
+
+### 2026-12-06 代码变更
+
+- 命名空间 `engine` → `SilverEngine`（全仓）。
+- SDL3 与平台窗口 / 输入聚合下沉到 EngineSystem，产出 `EngineSDL3.lib`；bullet3 独立为 `EngineBullet3.lib`；渲染层只保留 Vulkan 表面。
+- Foundation 启用 PCH；事件改为 `Event_Identity { category, tag }`。
+- 星屑弹幕界面迁移到引擎原生 UI，移除 Dear ImGui。
+- SilverTester 源码按模块分层，`packages/` 改为运行时数据、不纳入版本管理。
+- 测试规模：Foundation 473 例、System 167 例、Renderer 约 203 份源文件。
