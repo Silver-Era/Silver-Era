@@ -157,3 +157,17 @@ cmake --build out/build/x64-Release
 | 弹幕游戏 | https://github.com/Silver-Era/Stardust-Danmaku |
 | 测试编排 | https://github.com/Silver-Era/Silver-Tester |
 | 工作站文档 | 本仓库 `Doc` 分支 |
+
+---
+
+## 七、引擎快照版本（2026-12-06）
+
+本作 `external/Engine` 已同步到「平台能力下沉」版（SDL3 与平台窗口 / 输入聚合下沉到 EngineSystem），命名空间为 `SilverEngine`。版本锁：
+
+| 层 | Debug | Release |
+| --- | --- | --- |
+| EngineFoundation | `110e14988cda` | `b66c7c167f65` |
+| EngineSystem | `ca3ed7cf2fe9` | `a8e4bc290c1d` |
+| EngineRenderer | `e08cb3c6010b` | `bd9d858e9602` |
+
+> 配置期会读取 `external/Engine/x64-<配置>/include` 下的版次锚点逐项核对；只有重新导出 external 副本时才更新版本锁，并需重新完成 Debug / Release 双配置验证。
