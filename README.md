@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | EngineFoundation | `Silver-Engine/EngineFoundationTest` | googletest | 26 份源文件 / **473 例**：工具集、事件、对象池、配置、空间、日志 |
 | EngineSystem | `Silver-Engine/EngineSystemTest` | googletest | 22 份源文件 / **167 例**：ECS、场景、碰撞、输入（含系统输入桥）、骨骼 |
-| EngineRenderer | `Silver-Engine/EngineRendererTest`、`SilverEra-Renderer/EngineRendererTest` | googletest | 约 203 份源文件 / 1220 例 |
+| EngineRenderer | `Silver-Engine/EngineRendererTest` | googletest | 约 203 份源文件 / 1220 例 |
 
 ---
 
