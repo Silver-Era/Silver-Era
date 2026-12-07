@@ -153,7 +153,8 @@ cmake --build out/build/x64-Release
 | 内容 | 地址 |
 | --- | --- |
 | 引擎总仓 | https://github.com/Silver-Era/Silver-Engine |
-| 渲染层（活跃） | https://github.com/yuxingyuzhong/SilverEra-Renderer |
+| 组织渲染工程 | `Silver-Engine` 的 `EngineRender` 分支 |
+| 个人渲染实现 | https://github.com/yuxingyuzhong/SilverEra-Renderer |
 | 弹幕游戏 | https://github.com/Silver-Era/Stardust-Danmaku |
 | 测试编排 | https://github.com/Silver-Era/Silver-Tester |
 | 工作站文档 | 本仓库 `Doc` 分支 |
