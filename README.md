@@ -115,7 +115,7 @@ silver_era/
 
 ### 引擎仓 `Silver-Engine`
 
-`main`（总览）、`EngineFoundation`（基础层）、`EngineSystem`（系统层）、`EngineRender`（OpenGL 渲染工程）、`EngineFoundationTest`、`EngineSystemTest`、`EngineRendererTest`（三层用例）、`Doc`（本文档分支）。
+`main`（总览）、`EngineFoundation`（基础层）、`EngineSystem`（系统层）、`EngineRender`（Vulkan 渲染工程）、`EngineFoundationTest`、`EngineSystemTest`、`EngineRendererTest`（三层用例）、`Doc`（本文档分支）。
 
 ### 游戏仓 `Silver-Era`
 
