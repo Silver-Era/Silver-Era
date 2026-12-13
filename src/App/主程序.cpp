@@ -21,6 +21,9 @@
 #include "Gameplay/资源/地形射线.h"
 #include "Gameplay/资源/资源交互.h"
 #include "Gameplay/物品/掉落物.h"
+#include "Gameplay/效应/效应结算.h"
+#include "Gameplay/交互/碰撞交互.h"
+#include "World/对象/演员系统.h"
 #include "Gameplay/物品/合成配方.h"
 #include "Gameplay/存档/玩法闭环.h"
 #include "World/实体/实体.h"
@@ -252,6 +255,9 @@ int main(int argc, char** argv)
         report("合成配方", Sliver_Era::合成自检运行());
         report("玩法闭环", Sliver_Era::玩法闭环自检运行());
         report("实体", Sliver_Era::实体自检运行());
+        report("对象", Sliver_Era::对象自检运行());
+        report("效应", Sliver_Era::效应自检运行());
+        report("碰撞交互", Sliver_Era::碰撞交互自检运行());
         report("玩家", Sliver_Era::玩家自检运行());
         report("玩家碰撞", Sliver_Era::玩家碰撞自检运行());
         report("相机", Sliver_Era::相机自检运行());
