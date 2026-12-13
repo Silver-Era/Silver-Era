@@ -24,15 +24,6 @@ namespace SilverEra
         bool on_ground = true;
     };
 
-    // 地面高度（脚底最低 y；当前体素地面顶面）
-    inline constexpr float 玩家地面高度 = 1.0f;
-    // 重力加速度
-    inline constexpr float 玩家重力 = 9.8f;
-    // 水平速度衰减率（每秒）
-    inline constexpr float 玩家水平阻尼 = 10.0f;
-    // 俯仰上限（89°）
-    inline constexpr float 玩家俯仰上限 = 1.5533431f;
-
     /*
     玩家组件
     作为引擎 ECS 组件挂载到玩家实体；负责位置积分、朝向归一与地面钳制。

@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+#include "Foundation/玩法参数/玩法参数.h"
+
 namespace SilverEra
 {
     namespace
@@ -18,14 +20,16 @@ namespace SilverEra
         if (!(dt > 0.0f))
             return;
 
+        // 当前玩法参数
+        const 玩法参数表& params = 玩法参数获取();
         // 水平速度衰减
-        const float damping = 1.0f - 玩家水平阻尼 * dt;
+        const float damping = 1.0f - params.玩家水平阻尼 * dt;
         const float factor = damping > 0.0f ? damping : 0.0f;
         state.velocity[0] *= factor;
         state.velocity[2] *= factor;
 
         // 重力
-        state.velocity[1] -= 玩家重力 * dt;
+        state.velocity[1] -= params.玩家重力 * dt;
     }
 
     玩家状态& 玩家组件::状态获取(void)
@@ -61,10 +65,11 @@ namespace SilverEra
         state.yaw = wrapped - 圆周率;
 
         // 俯仰钳制
-        if (pitch > 玩家俯仰上限)
-            pitch = 玩家俯仰上限;
-        else if (pitch < -玩家俯仰上限)
-            pitch = -玩家俯仰上限;
+        const float limit = 玩法参数获取().玩家俯仰上限;
+        if (pitch > limit)
+            pitch = limit;
+        else if (pitch < -limit)
+            pitch = -limit;
         state.pitch = pitch;
     }
 

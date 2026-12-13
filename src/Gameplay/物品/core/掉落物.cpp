@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+#include "Foundation/玩法参数/玩法参数.h"
+
 namespace SilverEra
 {
     void 世界掉落物::清空(void)
@@ -26,7 +28,7 @@ namespace SilverEra
             实体[index].position[2] = z;
             实体[index].物品 = item;
             实体[index].数量 = count;
-            实体[index].寿命 = 掉落物寿命;
+            实体[index].寿命 = 玩法参数获取().掉落物寿命;
             实体[index].活动 = true;
             return true;
         }
@@ -42,7 +44,8 @@ namespace SilverEra
             return;
 
         //拾取半径平方
-        const float radius_sq = 掉落物拾取半径 * 掉落物拾取半径;
+        const float radius = 玩法参数获取().掉落物拾取半径;
+        const float radius_sq = radius * radius;
 
         for (std::int32_t index = 0; index < 掉落物容量; ++index)
         {

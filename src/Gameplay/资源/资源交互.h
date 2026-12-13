@@ -9,9 +9,6 @@
 
 namespace SilverEra
 {
-    // 采集射线长度上限（方块）
-    inline constexpr float 采集距离 = 5.0f;
-
     /*
     资源交互
     瞄准地表资源点并累计采集进度；采完一株产出掉落并记录该列已采集。

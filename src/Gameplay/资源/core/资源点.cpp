@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "Foundation/玩法参数/玩法参数.h"
 #include "Foundation/运行日志/运行日志.h"
 #include "World/地形/地形网格.h"
 
@@ -121,16 +122,17 @@ namespace SilverEra
 
     bool 资源点生成(std::uint64_t seed, std::int32_t world_x, std::int32_t world_z, 资源点& out)
     {
-        //列哈希决定是否存在与类型
+        //列哈希决定是否存在与类型（阈值取自玩法参数）
+        const 玩法参数表& params = 玩法参数获取();
         const float unit = 列哈希单位(seed, world_x, world_z);
-        if (unit >= 0.30f)
+        if (unit >= params.资源点生成概率)
             return false;
 
         //资源点
         资源点 point;
-        if (unit < 0.06f)
+        if (unit < params.石矿概率上限)
             point.类型 = 资源类型::石矿;
-        else if (unit < 0.16f)
+        else if (unit < params.树木概率上限)
             point.类型 = 资源类型::树木;
         else
             point.类型 = 资源类型::草簇;

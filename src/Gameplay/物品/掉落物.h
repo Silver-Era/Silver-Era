@@ -8,10 +8,6 @@ namespace SilverEra
 {
     // 掉落物容量
     inline constexpr std::int32_t 掉落物容量 = 64;
-    // 拾取半径（格）
-    inline constexpr float 掉落物拾取半径 = 1.5f;
-    // 掉落物寿命（秒）
-    inline constexpr float 掉落物寿命 = 60.0f;
 
     /*
     掉落实体

@@ -1,5 +1,6 @@
 #include "Gameplay/资源/资源交互.h"
 
+#include "Foundation/玩法参数/玩法参数.h"
 #include "Foundation/运行日志/运行日志.h"
 #include "Gameplay/资源/地形射线.h"
 #include "World/地形/地形网格.h"
@@ -70,9 +71,9 @@ namespace SilverEra
     bool 资源交互::更新(float dt, const float origin[3], const float direction[3],
         工具类型 tool, 资源点& harvested, 掉落表& drops)
     {
-        //射线命中地形
+        //射线命中地形（长度取自玩法参数）
         地形命中 hit;
-        if (!地形射线命中(origin, direction, 采集距离, 种子, hit))
+        if (!地形射线命中(origin, direction, 玩法参数获取().采集射线长度, 种子, hit))
         {
             有瞄准 = false;
             进度 = 0.0f;

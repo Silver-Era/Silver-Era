@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "Foundation/运行日志/运行日志.h"
+#include "Foundation/玩法参数/玩法参数.h"
 
 namespace SilverEra
 {
@@ -51,15 +52,16 @@ namespace SilverEra
         // 重力：垂直速度按步长累减
         component.速度设置(0.0f, 0.0f, 0.0f);
         component.更新(0.1f);
-        ok = 检查(近似(component.状态获取().velocity[1], -玩家重力 * 0.1f, 1e-3f),
-            "重力推进垂直速度") && ok;
+        ok = 检查(近似(component.状态获取().velocity[1],
+            -玩法参数获取().玩家重力 * 0.1f, 1e-3f), "重力推进垂直速度") && ok;
 
         // 朝向归一与俯仰钳制
+        const float 俯仰上限 = 玩法参数获取().玩家俯仰上限;
         component.朝向设置(4.71238898f, 2.0f);
         ok = 检查(近似(component.状态获取().yaw, -1.57079633f), "偏航归一化") && ok;
-        ok = 检查(近似(component.状态获取().pitch, 玩家俯仰上限), "俯仰上限钳制") && ok;
+        ok = 检查(近似(component.状态获取().pitch, 俯仰上限), "俯仰上限钳制") && ok;
         component.朝向设置(0.0f, -2.0f);
-        ok = 检查(近似(component.状态获取().pitch, -玩家俯仰上限), "俯仰下限钳制") && ok;
+        ok = 检查(近似(component.状态获取().pitch, -俯仰上限), "俯仰下限钳制") && ok;
 
         // 创建玩家：实体存活且挂载唯一组件
         实体世界 world;

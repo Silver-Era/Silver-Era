@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "Foundation/玩法参数/玩法参数.h"
 #include "Foundation/运行日志/运行日志.h"
 
 namespace SilverEra
@@ -41,7 +42,7 @@ namespace SilverEra
         const float far_player[3] = { 10.0f, 0.0f, 10.0f };
         drops.更新(1.0f, far_player, bag);
         ok = 检查(drops.活动数量() == 1, "远处不拾取") && ok;
-        ok = 检查(drops.快照获取(0).寿命 < 掉落物寿命, "寿命递减") && ok;
+        ok = 检查(drops.快照获取(0).寿命 < 玩法参数获取().掉落物寿命, "寿命递减") && ok;
 
         // 近处拾取
         const float near_player[3] = { 0.0f, 0.0f, 0.0f };
@@ -52,7 +53,7 @@ namespace SilverEra
         // 寿命到期
         世界掉落物 expired;
         expired.生成(10.0f, 0.5f, 10.0f, 物品类型::石料, 1);
-        expired.更新(掉落物寿命 + 1.0f, far_player, bag);
+        expired.更新(玩法参数获取().掉落物寿命 + 1.0f, far_player, bag);
         ok = 检查(expired.活动数量() == 0, "寿命到期消失") && ok;
 
         // 容量上限

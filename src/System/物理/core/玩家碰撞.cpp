@@ -10,6 +10,7 @@
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 #include "Engine/EngineSystem/src/collision/Common/碰撞事件.h"
 
+#include "Foundation/玩法参数/玩法参数.h"
 #include "Foundation/运行日志/运行日志.h"
 #include "World/地形/地形网格.h"
 
@@ -573,7 +574,7 @@ namespace SilverEra
         for (int index = 0; index < 240; ++index)
         {
             //仅施加重力
-            state.velocity[1] -= 玩家重力 * step;
+            state.velocity[1] -= 玩法参数获取().玩家重力 * step;
             collision.推进(step, state, seed);
         }
         //落地结果留痕（便于对照地表高度与着地状态）
@@ -589,7 +590,7 @@ namespace SilverEra
         {
             state.velocity[0] = 0.0f;
             state.velocity[2] = 0.0f;
-            state.velocity[1] -= 玩家重力 * step;
+            state.velocity[1] -= 玩法参数获取().玩家重力 * step;
             collision.推进(step, state, seed);
         }
         ok = 检查(std::fabs(state.position[1] - stand_height) <= 0.05f, "贴地站立不下沉") && ok;
@@ -599,7 +600,7 @@ namespace SilverEra
         for (int index = 0; index < 120; ++index)
         {
             state.velocity[0] = 3.0f;
-            state.velocity[1] -= 玩家重力 * step;
+            state.velocity[1] -= 玩法参数获取().玩家重力 * step;
             collision.推进(step, state, seed);
         }
         const float here = 地形顶面高度(seed, 列坐标(state.position[0]),

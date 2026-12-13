@@ -22,6 +22,7 @@
 #include "World/地形/地形生成.h"
 #include "World/地形/生物群系.h"
 #include "Foundation/资产路径/资产路径.h"
+#include "Foundation/玩法参数/玩法参数.h"
 #include "World/对象/演员.h"
 #include "App/模块/游戏模块.h"
 
@@ -183,6 +184,13 @@ namespace SilverEra
 
         //记录最终启动配置
         this->config = config;
+
+        //玩法参数（缺省时使用内置默认值，须先于资源点生成与玩家推进）
+        const std::filesystem::path 玩法参数路径 =
+            资产路径(std::filesystem::path(u8"config/玩法参数.json"));
+        const bool 玩法参数已加载 = 玩法参数加载(玩法参数路径);
+        SilverEngine::logger.info("玩法：玩法参数{}（{}）", 玩法参数已加载 ? "已加载" : "使用默认值",
+            路径文本(玩法参数路径));
 
 #ifdef _WIN32
         //窗口不得超出桌面，否则菜单按钮会落在屏幕外

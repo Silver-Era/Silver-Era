@@ -10,6 +10,7 @@
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 #include "Foundation/资产路径/资产路径.h"
 #include "Foundation/配置加载/配置加载.h"
+#include "Foundation/玩法参数/玩法参数.h"
 #include "App/游戏应用/游戏应用.h"
 #include "Foundation/运行日志/运行日志.h"
 #include "World/地形/地形网格.h"
@@ -243,6 +244,7 @@ int main(int argc, char** argv)
             SilverEra::日志信息("回归：{} {}", name, pass ? "通过" : "失败");
         };
         report("配置", SilverEra::配置自检运行(config_path));
+        report("玩法参数", SilverEra::玩法参数自检运行());
         report("资产路径", SilverEra::资产路径自检运行());
         report("地形网格", SilverEra::地形网格自检运行());
         report("地形流式", SilverEra::地形流式自检运行());
