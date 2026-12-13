@@ -11,6 +11,7 @@
 #include "Foundation/资产路径/资产路径.h"
 #include "Foundation/配置加载/配置加载.h"
 #include "Foundation/玩法参数/玩法参数.h"
+#include "Presentation/外观/外观配置.h"
 #include "App/游戏应用/游戏应用.h"
 #include "Foundation/运行日志/运行日志.h"
 #include "World/地形/地形网格.h"
@@ -248,6 +249,7 @@ int main(int argc, char** argv)
         report("配置", SilverEra::配置自检运行(config_path));
         report("玩法参数", SilverEra::玩法参数自检运行());
         report("配置监视", SilverEra::配置监视自检运行());
+        report("外观", SilverEra::外观配置自检运行());
         report("资产路径", SilverEra::资产路径自检运行());
         report("地形网格", SilverEra::地形网格自检运行());
         report("地形流式", SilverEra::地形流式自检运行());

@@ -4,25 +4,10 @@
 #include <string>
 
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
+#include "Presentation/外观/外观配置.h"
 
 namespace SilverEra
 {
-    namespace
-    {
-        //格子边长（1600×900 基准）
-        constexpr float 格子边长 = 56.0f;
-        //格子间距
-        constexpr float 格子间距 = 8.0f;
-        //底部留白
-        constexpr float 底部留白 = 20.0f;
-
-        //普通格颜色
-        const SilverEngine::Ui_Color 普通格色{ 0.08f, 0.09f, 0.11f, 0.72f };
-        //选中格颜色
-        const SilverEngine::Ui_Color 选中格色{ 0.85f, 0.78f, 0.45f, 0.88f };
-        //数量文字颜色
-        const SilverEngine::Ui_Color 文字色{ 0.96f, 0.94f, 0.88f, 1.0f };
-    }
 
     bool 快捷栏::初始化(SilverEngine::Ui_Context* ui_in, float width, float height)
     {
@@ -43,7 +28,16 @@ namespace SilverEra
             ui->build();
         const SilverEngine::Ui_Handle root = ui->root_get();
 
-        // 等比缩放与底部居中
+        // 等比缩放与底部居中（尺寸可配置）
+        const float 格子边长 = 外观数值("快捷栏.格子边长", 56.0f);
+        const float 格子间距 = 外观数值("快捷栏.格子间距", 8.0f);
+        const float 底部留白 = 外观数值("快捷栏.底部留白", 20.0f);
+        const float 文字内边距 = 外观数值("快捷栏.文字内边距", 4.0f);
+        const float 文字外缩 = 外观数值("快捷栏.文字外缩", 8.0f);
+        const SilverEngine::Ui_Color 普通格色 = 外观颜色("快捷栏.普通格",
+            0.08f, 0.09f, 0.11f, 0.72f);
+        const SilverEngine::Ui_Color 文字色 = 外观颜色("快捷栏.文字",
+            0.96f, 0.94f, 0.88f, 1.0f);
         const float scale_x = width / 1600.0f;
         const float scale_y = height / 900.0f;
         const float slot_x = 格子边长 * scale_x;
@@ -62,8 +56,9 @@ namespace SilverEra
             格子面板[index] = ui->panel_create(root,
                 SilverEngine::Ui_Rect{ x, start_y, slot_x, slot_y }, 普通格色);
             数量标签[index] = ui->label_create(root,
-                SilverEngine::Ui_Rect{ x + 4.0f * scale_x, start_y + 4.0f * scale_y,
-                    slot_x - 8.0f * scale_x, slot_y - 8.0f * scale_y },
+                SilverEngine::Ui_Rect{ x + 文字内边距 * scale_x,
+                    start_y + 文字内边距 * scale_y,
+                    slot_x - 文字外缩 * scale_x, slot_y - 文字外缩 * scale_y },
                 "", 文字色);
             // 任一控件缺失即判失败
             if (格子面板[index] == 0 || 数量标签[index] == 0)
@@ -120,6 +115,11 @@ namespace SilverEra
             return;
 
         const std::int32_t selected = bag.选中获取();
+        //颜色取自外观配置
+        const SilverEngine::Ui_Color 普通格色 = 外观颜色("快捷栏.普通格",
+            0.08f, 0.09f, 0.11f, 0.72f);
+        const SilverEngine::Ui_Color 选中格色 = 外观颜色("快捷栏.选中格",
+            0.85f, 0.78f, 0.45f, 0.88f);
         for (std::int32_t index = 0; index < 物品栏格数; ++index)
         {
             // 格子内容

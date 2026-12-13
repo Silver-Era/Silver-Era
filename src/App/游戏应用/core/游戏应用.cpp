@@ -24,6 +24,7 @@
 #include "World/地形/生物群系.h"
 #include "Foundation/资产路径/资产路径.h"
 #include "Foundation/玩法参数/玩法参数.h"
+#include "Presentation/外观/外观配置.h"
 #include "World/对象/演员.h"
 #include "App/模块/游戏模块.h"
 
@@ -31,13 +32,6 @@ namespace SilverEra
 {
     namespace
     {
-        //玩家身体颜色（RGBA）
-        constexpr float 玩家身体颜色[4] = { 0.20f, 0.42f, 0.70f, 1.0f };
-        //玩家头部颜色（RGBA）
-        constexpr float 玩家头部颜色[4] = { 0.92f, 0.76f, 0.62f, 1.0f };
-        //掉落物颜色（RGBA）
-        constexpr float 掉落物颜色[4] = { 0.95f, 0.78f, 0.25f, 1.0f };
-
         //按群系取区块主色
         void 群系颜色获取(群系类型 biome, float out[4])
         {
@@ -162,6 +156,13 @@ namespace SilverEra
             玩法参数监视.记录();
         SilverEngine::logger.info("玩法：玩法参数{}（{}）", 玩法参数已加载 ? "已加载" : "使用默认值",
             路径文本(玩法参数路径));
+
+        //外观配置（缺省时各界面与占位模型使用内置默认值）
+        const std::filesystem::path 外观路径 =
+            资产路径(std::filesystem::path(u8"config/外观.json"));
+        const bool 外观已加载 = 外观配置文件加载(外观路径);
+        SilverEngine::logger.info("外观：外观配置{}（{}）", 外观已加载 ? "已加载" : "使用默认值",
+            路径文本(外观路径));
 
         //背包格数与掉落物槽位（启动期容量，热重载不改变）
         背包.格数设置(玩法参数获取().背包格数);
@@ -528,12 +529,13 @@ namespace SilverEra
 
         //启动配置汇总（各文件加载状态；缺失时对应模块使用内置默认值）
         SilverEngine::logger.info(
-            "配置汇总：输入映射 {} · 玩法参数 {} · 采集规则 {} · 合成配方 {} · 初始物资 {}",
+            "配置汇总：输入映射 {} · 玩法参数 {} · 采集规则 {} · 合成配方 {} · 初始物资 {} · 外观 {}",
             输入.映射配置已加载() ? "已加载" : "默认值",
             玩法参数已加载 ? "已加载" : "默认值",
             采集规则已加载 ? "已加载" : "默认值",
             合成配方已加载 ? "已加载" : "默认值",
-            初始物资已加载 ? "已加载" : "默认值");
+            初始物资已加载 ? "已加载" : "默认值",
+            外观已加载 ? "已加载" : "默认值");
 
         //初始化完成即进入游戏中
         if (!state_set(应用状态::游戏中))
@@ -1514,10 +1516,15 @@ namespace SilverEra
                 if (!drop.活动)
                     continue;
                 float drop_transform[16] = {};
-                const float drop_scale[3] = { 0.25f, 0.25f, 0.25f };
+                const float drop_edge = 外观数值("掉落物.边长", 0.25f);
+                const float drop_scale[3] = { drop_edge, drop_edge, drop_edge };
                 transform_build(drop_transform, drop.position,
                     simulated_seconds * 2.0f + static_cast<float>(index), drop_scale);
-                renderer.resource().mesh_draw(cube_mesh, drop_transform, 掉落物颜色);
+                const SilverEngine::Ui_Color drop_color = 外观颜色("掉落物.颜色",
+                    0.95f, 0.78f, 0.25f, 1.0f);
+                const float drop_rgba[4] = { drop_color.r, drop_color.g, drop_color.b,
+                    drop_color.a };
+                renderer.resource().mesh_draw(cube_mesh, drop_transform, drop_rgba);
             }
         }
 
@@ -1527,18 +1534,31 @@ namespace SilverEra
             const 玩家状态& player_state = 玩家->状态获取();
             //身体
             float body_transform[16] = {};
+            const float body_width = 外观数值("玩家.身体宽度", 0.6f);
+            const float body_height = 外观数值("玩家.身体高度", 1.8f);
             const float body_position[3] = { player_state.position[0],
-                player_state.position[1] + 0.9f, player_state.position[2] };
-            const float body_scale[3] = { 0.6f, 1.8f, 0.6f };
+                player_state.position[1] + 外观数值("玩家.身体中心Y偏移", 0.9f),
+                player_state.position[2] };
+            const float body_scale[3] = { body_width, body_height, body_width };
             transform_build(body_transform, body_position, player_state.yaw, body_scale);
-            renderer.resource().mesh_draw(cube_mesh, body_transform, 玩家身体颜色);
+            const SilverEngine::Ui_Color body_color = 外观颜色("玩家.身体颜色",
+                0.20f, 0.42f, 0.70f, 1.0f);
+            const float body_rgba[4] = { body_color.r, body_color.g, body_color.b,
+                body_color.a };
+            renderer.resource().mesh_draw(cube_mesh, body_transform, body_rgba);
             //头部
             float head_transform[16] = {};
+            const float head_edge = 外观数值("玩家.头部边长", 0.42f);
             const float head_position[3] = { player_state.position[0],
-                player_state.position[1] + 2.1f, player_state.position[2] };
-            const float head_scale[3] = { 0.42f, 0.42f, 0.42f };
+                player_state.position[1] + 外观数值("玩家.头部Y偏移", 2.1f),
+                player_state.position[2] };
+            const float head_scale[3] = { head_edge, head_edge, head_edge };
             transform_build(head_transform, head_position, player_state.yaw, head_scale);
-            renderer.resource().mesh_draw(cube_mesh, head_transform, 玩家头部颜色);
+            const SilverEngine::Ui_Color head_color = 外观颜色("玩家.头部颜色",
+                0.92f, 0.76f, 0.62f, 1.0f);
+            const float head_rgba[4] = { head_color.r, head_color.g, head_color.b,
+                head_color.a };
+            renderer.resource().mesh_draw(cube_mesh, head_transform, head_rgba);
         }
     }
 

@@ -4,6 +4,7 @@
 #include <format>
 
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
+#include "Presentation/外观/外观配置.h"
 
 namespace SilverEra
 {
@@ -42,44 +43,59 @@ namespace SilverEra
         const float scale_x = width / 1600.0f;
         const float scale_y = height / 900.0f;
         const float center_x = width * 0.5f;
+        // 布局与配色（可配置）
+        const float panel_width = 外观数值("设置.面板宽", 520.0f) * scale_x;
+        const float panel_height = 外观数值("设置.面板高", 420.0f) * scale_y;
+        const float panel_y = 外观数值("设置.面板Y", 220.0f) * scale_y;
+        const float row_x = 外观数值("设置.行X偏移", 220.0f) * scale_x;
+        const float row_width = 外观数值("设置.行宽", 440.0f) * scale_x;
+        const float row_height = 外观数值("设置.行高", 40.0f) * scale_y;
+        const SilverEngine::Ui_Color 面板色 = 外观颜色("设置.面板",
+            0.06f, 0.07f, 0.10f, 0.92f);
+        const SilverEngine::Ui_Color 标题色 = 外观颜色("设置.标题文字",
+            0.95f, 0.93f, 0.85f, 1.0f);
+        const SilverEngine::Ui_Color 状态色 = 外观颜色("设置.状态文字",
+            0.85f, 0.95f, 0.85f, 1.0f);
 
         // 面板与标题
         面板 = ui->panel_create(root,
-            SilverEngine::Ui_Rect{ center_x - 260.0f * scale_x, 220.0f * scale_y,
-                520.0f * scale_x, 420.0f * scale_y },
-            SilverEngine::Ui_Color{ 0.06f, 0.07f, 0.10f, 0.92f });
+            SilverEngine::Ui_Rect{ center_x - panel_width * 0.5f, panel_y,
+                panel_width, panel_height },
+            面板色);
         标题 = ui->label_create(面板,
-            SilverEngine::Ui_Rect{ center_x - 80.0f * scale_x, 240.0f * scale_y,
-                160.0f * scale_x, 36.0f * scale_y },
-            "设置", SilverEngine::Ui_Color{ 0.95f, 0.93f, 0.85f, 1.0f });
+            SilverEngine::Ui_Rect{ center_x - 外观数值("设置.标题宽", 160.0f) * 0.5f * scale_x,
+                外观数值("设置.标题Y", 240.0f) * scale_y,
+                外观数值("设置.标题宽", 160.0f) * scale_x,
+                外观数值("设置.标题高", 36.0f) * scale_y },
+            "设置", 标题色);
 
         // 多重采样按钮
         多重采样按钮 = ui->button_create(面板,
-            SilverEngine::Ui_Rect{ center_x - 220.0f * scale_x, 300.0f * scale_y,
-                440.0f * scale_x, 40.0f * scale_y },
+            SilverEngine::Ui_Rect{ center_x - row_x, 300.0f * scale_y,
+                row_width, row_height },
             "多重采样：4×", &设置界面::多重采样点击, this);
 
         // 垂直同步
         垂直同步框 = ui->checkbox_create(面板,
-            SilverEngine::Ui_Rect{ center_x - 220.0f * scale_x, 356.0f * scale_y,
-                440.0f * scale_x, 32.0f * scale_y },
+            SilverEngine::Ui_Rect{ center_x - row_x, 356.0f * scale_y,
+                row_width, 32.0f * scale_y },
             "垂直同步", settings.垂直同步, &设置界面::垂直同步切换, this);
 
         // 视距滑动条与标签
         视距标签 = ui->label_create(面板,
-            SilverEngine::Ui_Rect{ center_x - 220.0f * scale_x, 400.0f * scale_y,
-                440.0f * scale_x, 24.0f * scale_y },
-            "视距：2 区块", SilverEngine::Ui_Color{ 0.85f, 0.95f, 0.85f, 1.0f });
+            SilverEngine::Ui_Rect{ center_x - row_x, 400.0f * scale_y,
+                row_width, 24.0f * scale_y },
+            "视距：2 区块", 状态色);
         视距滑动 = ui->slider_create(面板,
-            SilverEngine::Ui_Rect{ center_x - 220.0f * scale_x, 428.0f * scale_y,
-                440.0f * scale_x, 28.0f * scale_y },
+            SilverEngine::Ui_Rect{ center_x - row_x, 428.0f * scale_y,
+                row_width, 28.0f * scale_y },
             (static_cast<float>(settings.视距) - 1.0f) / 7.0f,
             &设置界面::视距变化, this);
 
         // 分辨率与保存
         分辨率按钮 = ui->button_create(面板,
-            SilverEngine::Ui_Rect{ center_x - 220.0f * scale_x, 474.0f * scale_y,
-                440.0f * scale_x, 40.0f * scale_y },
+            SilverEngine::Ui_Rect{ center_x - row_x, 474.0f * scale_y,
+                row_width, row_height },
             "分辨率：1600×900", &设置界面::分辨率点击, this);
         保存按钮 = ui->button_create(面板,
             SilverEngine::Ui_Rect{ center_x - 120.0f * scale_x, 540.0f * scale_y,

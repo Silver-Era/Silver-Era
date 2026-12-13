@@ -1,6 +1,7 @@
 #include "Presentation/界面/提示界面.h"
 
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
+#include "Presentation/外观/外观配置.h"
 
 namespace SilverEra
 {
@@ -34,33 +35,51 @@ namespace SilverEra
         const float scale_y = height / 900.0f;
         const float center_x = width * 0.5f;
 
-        // 全屏暗层
+        // 全屏暗层与文字配色（可配置）
+        const SilverEngine::Ui_Color 背景色 = 外观颜色("提示.背景",
+            0.03f, 0.04f, 0.06f, 0.70f);
+        const SilverEngine::Ui_Color 标题色 = 外观颜色("提示.标题文字",
+            0.95f, 0.93f, 0.85f, 1.0f);
+        const SilverEngine::Ui_Color 正文色 = 外观颜色("提示.正文文字",
+            0.85f, 0.90f, 0.95f, 1.0f);
         面板 = ui->panel_create(root,
-            SilverEngine::Ui_Rect{ 0.0f, 0.0f, width, height },
-            SilverEngine::Ui_Color{ 0.03f, 0.04f, 0.06f, 0.70f });
+            SilverEngine::Ui_Rect{ 0.0f, 0.0f, width, height }, 背景色);
 
         // 标题与文本
+        const float title_width = 外观数值("提示.标题宽", 400.0f);
+        const float title_height = 外观数值("提示.标题高", 48.0f);
         标题 = ui->label_create(面板,
-            SilverEngine::Ui_Rect{ center_x - 200.0f * scale_x, 300.0f * scale_y,
-                400.0f * scale_x, 48.0f * scale_y },
-            "已暂停", SilverEngine::Ui_Color{ 0.95f, 0.93f, 0.85f, 1.0f });
+            SilverEngine::Ui_Rect{ center_x - title_width * 0.5f * scale_x,
+                外观数值("提示.标题Y", 300.0f) * scale_y,
+                title_width * scale_x, title_height * scale_y },
+            "已暂停", 标题色);
+        const float body_width = 外观数值("提示.正文宽", 600.0f);
+        const float body_height = 外观数值("提示.正文高", 32.0f);
         文本 = ui->label_create(面板,
-            SilverEngine::Ui_Rect{ center_x - 300.0f * scale_x, 360.0f * scale_y,
-                600.0f * scale_x, 32.0f * scale_y },
-            "", SilverEngine::Ui_Color{ 0.85f, 0.90f, 0.95f, 1.0f });
+            SilverEngine::Ui_Rect{ center_x - body_width * 0.5f * scale_x,
+                外观数值("提示.正文Y", 360.0f) * scale_y,
+                body_width * scale_x, body_height * scale_y },
+            "", 正文色);
 
         // 暂停按钮
+        const float pause_button_width = 外观数值("提示.按钮宽", 220.0f);
+        const float pause_button_height = 外观数值("提示.按钮高", 52.0f);
+        const float pause_button_x = center_x - pause_button_width * 0.5f * scale_x;
+        const float pause_button_y = 外观数值("提示.按钮Y", 420.0f);
+        const float pause_button_gap = 外观数值("提示.按钮间距", 66.0f);
         继续按钮 = ui->button_create(面板,
-            SilverEngine::Ui_Rect{ center_x - 110.0f * scale_x, 420.0f * scale_y,
-                220.0f * scale_x, 52.0f * scale_y },
+            SilverEngine::Ui_Rect{ pause_button_x, pause_button_y * scale_y,
+                pause_button_width * scale_x, pause_button_height * scale_y },
             "继续", &提示界面::继续点击, this);
         设置按钮 = ui->button_create(面板,
-            SilverEngine::Ui_Rect{ center_x - 110.0f * scale_x, 486.0f * scale_y,
-                220.0f * scale_x, 52.0f * scale_y },
+            SilverEngine::Ui_Rect{ pause_button_x,
+                (pause_button_y + pause_button_gap) * scale_y,
+                pause_button_width * scale_x, pause_button_height * scale_y },
             "设置", &提示界面::设置点击, this);
         退出按钮 = ui->button_create(面板,
-            SilverEngine::Ui_Rect{ center_x - 110.0f * scale_x, 552.0f * scale_y,
-                220.0f * scale_x, 52.0f * scale_y },
+            SilverEngine::Ui_Rect{ pause_button_x,
+                (pause_button_y + pause_button_gap * 2.0f) * scale_y,
+                pause_button_width * scale_x, pause_button_height * scale_y },
             "退出", &提示界面::退出点击, this);
 
         // 确定按钮（错误提示）

@@ -4,25 +4,10 @@
 #include <string>
 
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
+#include "Presentation/外观/外观配置.h"
 
 namespace SilverEra
 {
-    namespace
-    {
-        //背景暗层颜色
-        const SilverEngine::Ui_Color 背景色{ 0.03f, 0.04f, 0.06f, 0.62f };
-        //主面板颜色
-        const SilverEngine::Ui_Color 面板色{ 0.09f, 0.10f, 0.13f, 0.96f };
-        //材料格颜色
-        const SilverEngine::Ui_Color 格子色{ 0.16f, 0.18f, 0.22f, 1.0f };
-        //结果格颜色
-        const SilverEngine::Ui_Color 结果色{ 0.30f, 0.26f, 0.12f, 1.0f };
-        //标题颜色
-        const SilverEngine::Ui_Color 标题色{ 0.95f, 0.92f, 0.82f, 1.0f };
-        //说明文字颜色
-        const SilverEngine::Ui_Color 说明色{ 0.78f, 0.82f, 0.88f, 1.0f };
-    }
-
     bool 合成界面::初始化(SilverEngine::Ui_Context* ui_in, float width, float height)
     {
         // 空上下文或非法尺寸拒绝
@@ -42,11 +27,23 @@ namespace SilverEra
             ui->build();
         const SilverEngine::Ui_Handle root = ui->root_get();
 
-        // 等比缩放与面板居中
+        // 等比缩放与面板居中（尺寸可配置）
+        const SilverEngine::Ui_Color 背景色 = 外观颜色("合成.背景",
+            0.03f, 0.04f, 0.06f, 0.62f);
+        const SilverEngine::Ui_Color 面板色 = 外观颜色("合成.面板",
+            0.09f, 0.10f, 0.13f, 0.96f);
+        const SilverEngine::Ui_Color 格子色 = 外观颜色("合成.格子",
+            0.16f, 0.18f, 0.22f, 1.0f);
+        const SilverEngine::Ui_Color 结果色 = 外观颜色("合成.结果",
+            0.30f, 0.26f, 0.12f, 1.0f);
+        const SilverEngine::Ui_Color 标题色 = 外观颜色("合成.标题",
+            0.95f, 0.92f, 0.82f, 1.0f);
+        const SilverEngine::Ui_Color 说明色 = 外观颜色("合成.说明",
+            0.78f, 0.82f, 0.88f, 1.0f);
         const float scale_x = width / 1600.0f;
         const float scale_y = height / 900.0f;
-        const float panel_w = 640.0f * scale_x;
-        const float panel_h = 440.0f * scale_y;
+        const float panel_w = 外观数值("合成.面板宽", 640.0f) * scale_x;
+        const float panel_h = 外观数值("合成.面板高", 440.0f) * scale_y;
         const float panel_x = (width - panel_w) * 0.5f;
         const float panel_y = (height - panel_h) * 0.5f;
 
@@ -60,10 +57,10 @@ namespace SilverEra
             "合成", 标题色);
 
         // 3×3 材料格
-        const float slot = 64.0f * scale_x;
-        const float gap = 10.0f * scale_x;
-        const float grid_x = panel_x + 48.0f * scale_x;
-        const float grid_y = panel_y + 96.0f * scale_y;
+        const float slot = 外观数值("合成.格子边长", 64.0f) * scale_x;
+        const float gap = 外观数值("合成.格子间距", 10.0f) * scale_x;
+        const float grid_x = panel_x + 外观数值("合成.网格X偏移", 48.0f) * scale_x;
+        const float grid_y = panel_y + 外观数值("合成.网格Y偏移", 96.0f) * scale_y;
         for (std::int32_t row = 0; row < 3; ++row)
             for (std::int32_t column = 0; column < 3; ++column)
             {
@@ -75,8 +72,8 @@ namespace SilverEra
             }
 
         // 结果格与箭头说明
-        const float result_x = panel_x + 400.0f * scale_x;
-        const float result_y = panel_y + 96.0f * scale_y + slot + gap;
+        const float result_x = panel_x + 外观数值("合成.结果X偏移", 400.0f) * scale_x;
+        const float result_y = panel_y + 外观数值("合成.网格Y偏移", 96.0f) * scale_y + slot + gap;
         结果格 = ui->panel_create(面板,
             SilverEngine::Ui_Rect{ result_x, result_y, slot, slot }, 结果色);
         结果标签 = ui->label_create(面板,

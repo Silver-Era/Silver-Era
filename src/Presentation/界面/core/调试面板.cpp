@@ -3,6 +3,7 @@
 #include <format>
 
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
+#include "Presentation/外观/外观配置.h"
 
 namespace SilverEra
 {
@@ -29,19 +30,28 @@ namespace SilverEra
         const float scale_x = width / 1600.0f;
         const float scale_y = height / 900.0f;
 
-        // 面板背景
+        // 面板背景（位置与尺寸可配置）
         面板 = ui->panel_create(root,
-            SilverEngine::Ui_Rect{ 16.0f * scale_x, 56.0f * scale_y,
-                380.0f * scale_x, 160.0f * scale_y },
-            SilverEngine::Ui_Color{ 0.04f, 0.05f, 0.07f, 0.78f });
+            SilverEngine::Ui_Rect{ 外观数值("调试.面板X", 16.0f) * scale_x,
+                外观数值("调试.面板Y", 56.0f) * scale_y,
+                外观数值("调试.面板宽", 380.0f) * scale_x,
+                外观数值("调试.面板高", 160.0f) * scale_y },
+            外观颜色("调试.背景", 0.04f, 0.05f, 0.07f, 0.78f));
 
         // 五行标签
-        const SilverEngine::Ui_Color text_color{ 0.85f, 0.95f, 0.85f, 1.0f };
+        const SilverEngine::Ui_Color text_color = 外观颜色("调试.文字",
+            0.85f, 0.95f, 0.85f, 1.0f);
+        const float label_x = 外观数值("调试.标签X", 28.0f);
+        const float label_y = 外观数值("调试.标签Y", 64.0f);
+        const float label_width = 外观数值("调试.标签宽", 356.0f);
+        const float label_height = 外观数值("调试.标签高", 24.0f);
+        const float label_gap = 外观数值("调试.标签行距", 28.0f);
         for (int index = 0; index < 5; ++index)
         {
             标签[index] = ui->label_create(面板,
-                SilverEngine::Ui_Rect{ 28.0f * scale_x, (64.0f + 28.0f * static_cast<float>(index)) * scale_y,
-                    356.0f * scale_x, 24.0f * scale_y },
+                SilverEngine::Ui_Rect{ label_x * scale_x,
+                    (label_y + label_gap * static_cast<float>(index)) * scale_y,
+                    label_width * scale_x, label_height * scale_y },
                 "—", text_color);
         }
 

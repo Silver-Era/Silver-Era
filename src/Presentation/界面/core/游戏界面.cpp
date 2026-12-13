@@ -3,6 +3,7 @@
 #include <format>
 
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
+#include "Presentation/外观/外观配置.h"
 
 namespace SilverEra
 {
@@ -31,43 +32,59 @@ namespace SilverEra
         const float center_x = width * 0.5f;
         const float center_y = height * 0.5f;
 
-        // 准星（横 / 竖）
-        const SilverEngine::Ui_Color crosshair{ 1.0f, 1.0f, 1.0f, 0.9f };
+        // 准星（横 / 竖，尺寸可配置）
+        const SilverEngine::Ui_Color crosshair = 外观颜色("界面.准星", 1.0f, 1.0f, 1.0f, 0.9f);
+        const float crosshair_length = 外观数值("界面.准星长", 18.0f);
+        const float crosshair_thick = 外观数值("界面.准星厚", 2.0f);
         准星横 = ui->panel_create(root,
-            SilverEngine::Ui_Rect{ center_x - 9.0f * scale_x, center_y - 1.0f * scale_y,
-                18.0f * scale_x, 2.0f * scale_y }, crosshair);
+            SilverEngine::Ui_Rect{ center_x - crosshair_length * 0.5f * scale_x,
+                center_y - crosshair_thick * 0.5f * scale_y,
+                crosshair_length * scale_x, crosshair_thick * scale_y }, crosshair);
         准星竖 = ui->panel_create(root,
-            SilverEngine::Ui_Rect{ center_x - 1.0f * scale_x, center_y - 9.0f * scale_y,
-                2.0f * scale_x, 18.0f * scale_y }, crosshair);
+            SilverEngine::Ui_Rect{ center_x - crosshair_thick * 0.5f * scale_x,
+                center_y - crosshair_length * 0.5f * scale_y,
+                crosshair_thick * scale_x, crosshair_length * scale_y }, crosshair);
 
         // 左上信息标签
         信息标签 = ui->label_create(root,
-            SilverEngine::Ui_Rect{ 16.0f * scale_x, 12.0f * scale_y, 920.0f * scale_x, 28.0f * scale_y },
+            SilverEngine::Ui_Rect{ 外观数值("界面.信息标签X", 16.0f) * scale_x,
+                外观数值("界面.信息标签Y", 12.0f) * scale_y,
+                外观数值("界面.信息标签宽", 920.0f) * scale_x,
+                外观数值("界面.信息标签高", 28.0f) * scale_y },
             "坐标 (0.0, 0.0, 0.0) ｜ 相机 第一人称 ｜ FPS 0",
-            SilverEngine::Ui_Color{ 1.0f, 1.0f, 1.0f, 1.0f });
+            外观颜色("界面.信息文字", 1.0f, 1.0f, 1.0f, 1.0f));
 
         // 主菜单暗层与标题
         菜单面板 = ui->panel_create(root,
             SilverEngine::Ui_Rect{ 0.0f, 0.0f, width, height },
-            SilverEngine::Ui_Color{ 0.05f, 0.06f, 0.08f, 0.72f });
+            外观颜色("界面.菜单背景", 0.05f, 0.06f, 0.08f, 0.72f));
+        const float title_width = 外观数值("界面.菜单标题宽", 400.0f);
+        const float title_height = 外观数值("界面.菜单标题高", 64.0f);
         标题标签 = ui->label_create(菜单面板,
-            SilverEngine::Ui_Rect{ center_x - 200.0f * scale_x, 300.0f * scale_y,
-                400.0f * scale_x, 64.0f * scale_y },
+            SilverEngine::Ui_Rect{ center_x - title_width * 0.5f * scale_x,
+                外观数值("界面.菜单标题Y", 300.0f) * scale_y,
+                title_width * scale_x, title_height * scale_y },
             "白银纪元",
-            SilverEngine::Ui_Color{ 0.95f, 0.93f, 0.85f, 1.0f });
+            外观颜色("界面.标题文字", 0.95f, 0.93f, 0.85f, 1.0f));
 
         // 开始 / 设置 / 退出按钮
+        const float menu_button_width = 外观数值("界面.菜单按钮宽", 220.0f);
+        const float menu_button_height = 外观数值("界面.菜单按钮高", 56.0f);
+        const float menu_button_x = center_x - menu_button_width * 0.5f * scale_x;
         开始按钮 = ui->button_create(菜单面板,
-            SilverEngine::Ui_Rect{ center_x - 110.0f * scale_x, 420.0f * scale_y,
-                220.0f * scale_x, 56.0f * scale_y },
+            SilverEngine::Ui_Rect{ menu_button_x,
+                外观数值("界面.菜单按钮1Y", 420.0f) * scale_y,
+                menu_button_width * scale_x, menu_button_height * scale_y },
             "开始游戏", &游戏界面::开始点击, this);
         设置按钮 = ui->button_create(菜单面板,
-            SilverEngine::Ui_Rect{ center_x - 110.0f * scale_x, 490.0f * scale_y,
-                220.0f * scale_x, 56.0f * scale_y },
+            SilverEngine::Ui_Rect{ menu_button_x,
+                外观数值("界面.菜单按钮2Y", 490.0f) * scale_y,
+                menu_button_width * scale_x, menu_button_height * scale_y },
             "设置", &游戏界面::设置点击, this);
         退出按钮 = ui->button_create(菜单面板,
-            SilverEngine::Ui_Rect{ center_x - 110.0f * scale_x, 560.0f * scale_y,
-                220.0f * scale_x, 56.0f * scale_y },
+            SilverEngine::Ui_Rect{ menu_button_x,
+                外观数值("界面.菜单按钮3Y", 560.0f) * scale_y,
+                menu_button_width * scale_x, menu_button_height * scale_y },
             "退出", &游戏界面::退出点击, this);
 
         // 任一控件创建失败
