@@ -4,11 +4,14 @@
 #include <chrono>
 #include <fstream>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #include "Engine/EngineFoundation/src/detail/methods/路径字符串转换.h"
 #include "Engine/EngineFoundation/src/event/Common/事件协议.h"
@@ -184,6 +187,90 @@ namespace SilverEra
             }
             return true;
         }
+
+        //配置清单缓存（文件名 → 期望键路径）
+        std::map<std::string, std::vector<std::string>> 配置清单缓存{};
+        //清单是否已尝试加载（只尝试一次）
+        bool 清单已加载 = false;
+        //清单读取中的递归保护
+        bool 清单读取中 = false;
+
+        /*
+        键路径收集
+        对象递归展开为「组.键」，数组与标量按叶子记录；
+        数组下标不进清单，避免列表型配置（按键映射、配方）产生动态键。
+        */
+        void 键路径收集(const nlohmann::json& node, const std::string& prefix,
+            std::vector<std::string>& out)
+        {
+            //非对象即叶子
+            if (!node.is_object())
+            {
+                out.push_back(prefix);
+                return;
+            }
+            for (auto it = node.begin(); it != node.end(); ++it)
+            {
+                const std::string path = prefix.empty() ? it.key() : prefix + "." + it.key();
+                键路径收集(it.value(), path, out);
+            }
+        }
+
+        //键列表摘要（最多展示 8 项，其余省略）
+        std::string 键摘要(const std::vector<std::string>& keys)
+        {
+            std::string text;
+            const std::size_t limit = keys.size() < 8 ? keys.size() : 8;
+            for (std::size_t index = 0; index < limit; ++index)
+            {
+                if (index > 0)
+                    text += "、";
+                text += keys[index];
+            }
+            //超出部分以省略号收尾
+            if (keys.size() > limit)
+                text += "…";
+            return text;
+        }
+
+        //配置清单加载（惰性一次；清单缺失时缓存保持为空）
+        void 配置清单加载(void)
+        {
+            //只尝试一次
+            if (清单已加载)
+                return;
+            清单已加载 = true;
+
+            //读取清单文件（置递归保护，避免清单自身触发核对）
+            nlohmann::json root;
+            清单读取中 = true;
+            const bool ok = 配置读取(
+                资产路径(std::filesystem::path(u8"config/配置清单.json")), root);
+            清单读取中 = false;
+            if (!ok || !root.is_object())
+            {
+                日志警告("配置核对：配置清单.json 缺失或非法，跳过键核对");
+                return;
+            }
+
+            //逐文件收集期望键
+            for (auto it = root.begin(); it != root.end(); ++it)
+            {
+                std::vector<std::string> keys;
+                if (it.value().is_array())
+                {
+                    for (const nlohmann::json& item : it.value())
+                    {
+                        if (item.is_string())
+                            keys.push_back(item.get<std::string>());
+                    }
+                }
+                //空清单项视为未登记
+                if (!keys.empty())
+                    配置清单缓存[it.key()] = std::move(keys);
+            }
+            日志信息("配置核对：清单已加载（{} 份配置）", 配置清单缓存.size());
+        }
     }
 
     void 配置模块接线(SilverEngine::Event_Broker& broker)
@@ -303,7 +390,61 @@ namespace SilverEra
 
         receiver = std::move(state.投递结果);
         state.投递结果 = nlohmann::json();
+        //配置核对（缺键/未知键报告）
+        配置核对(target, receiver);
         return true;
+    }
+
+    void 配置核对(const std::filesystem::path& config_path, const nlohmann::json& root)
+    {
+        //清单自身读取期间不核对（避免递归）
+        if (清单读取中 || !root.is_object())
+            return;
+        //文件名即清单键
+        const std::string name = 路径文本(config_path.filename());
+        if (name == "配置清单.json")
+            return;
+
+        //惰性加载清单
+        配置清单加载();
+        const auto entry = 配置清单缓存.find(name);
+        //未登记的文件不核对
+        if (entry == 配置清单缓存.end())
+            return;
+
+        //实际键集合
+        std::vector<std::string> actual;
+        键路径收集(root, "", actual);
+        const std::set<std::string> actual_set(actual.begin(), actual.end());
+        const std::set<std::string> expect_set(entry->second.begin(), entry->second.end());
+
+        //缺失键：清单有而配置没有
+        std::vector<std::string> missing;
+        for (const std::string& key : entry->second)
+        {
+            if (!actual_set.count(key))
+                missing.push_back(key);
+        }
+        //未知键：配置有而清单没有
+        std::vector<std::string> extra;
+        for (const std::string& key : actual_set)
+        {
+            if (!expect_set.count(key))
+                extra.push_back(key);
+        }
+
+        //键齐全
+        if (missing.empty() && extra.empty())
+        {
+            日志信息("配置核对：{} 键齐全（{} 项）", name, entry->second.size());
+            return;
+        }
+        //缺键：缺失字段会静默回落默认值，必须显式提示
+        if (!missing.empty())
+            日志警告("配置核对：{} 缺少 {} 项（{}）", name, missing.size(), 键摘要(missing));
+        //未知键：多半是拼写错误，不会生效
+        if (!extra.empty())
+            日志警告("配置核对：{} 多出 {} 项（{}）", name, extra.size(), 键摘要(extra));
     }
 
     void 配置监视::路径设置(const std::filesystem::path& path)

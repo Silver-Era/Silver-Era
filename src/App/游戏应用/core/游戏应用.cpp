@@ -124,12 +124,6 @@ namespace SilverEra
             out[1] += (雪色.g - out[1]) * k;
             out[2] += (雪色.b - out[2]) * k;
         }
-        //逻辑帧率（由引擎逻辑帧登记；固定更新步长随之为其倒数）
-        constexpr std::uint64_t 逻辑帧率 = 60;
-        //固定更新步长（秒）
-        constexpr float 固定步长 = 1.0f / static_cast<float>(逻辑帧率);
-        //单帧最大追赶步数（防止死亡螺旋）
-        constexpr int 最大追赶步数 = 5;
 
         //世界重建耗时计时时钟（引擎时钟别名）
         using 计时时钟 = SilverEngine::Clock;
@@ -794,8 +788,12 @@ namespace SilverEra
 
         using clock = SilverEngine::Clock;
         clock::time_point last_time = clock::now();
+        //固定更新步长（秒，由配置的逻辑帧率换算）
+        const double 固定步长 = 1.0 / static_cast<double>(config.逻辑帧率);
+        //单帧最大追赶步数（配置项，转 int 参与循环比较）
+        const int 追赶上限 = static_cast<int>(config.最大追赶步数);
         //向引擎登记逻辑帧率（模块可经 Logics 取帧计数做周期判定）
-        SilverEngine::Logics::logic_frames_set(逻辑帧率);
+        SilverEngine::Logics::logic_frames_set(config.逻辑帧率);
         //固定步长累加器（秒）
         double accumulator = 0.0;
 
@@ -869,15 +867,15 @@ namespace SilverEra
             {
                 accumulator += static_cast<double>(dt);
                 int steps = 0;
-                while (accumulator >= static_cast<double>(固定步长) && steps < 最大追赶步数)
+                while (accumulator >= static_cast<double>(固定步长) && steps < 追赶上限)
                 {
-                    update(固定步长);
+                    update(static_cast<float>(固定步长));
                     //推进引擎逻辑帧计数
                     SilverEngine::Logics::frame_tick();
                     accumulator -= static_cast<double>(固定步长);
                     ++steps;
                 }
-                if (steps >= 最大追赶步数)
+                if (steps >= 追赶上限)
                     accumulator = 0.0;
             }
             else
@@ -1289,7 +1287,8 @@ namespace SilverEra
             const 区块坐标 centre{ centre_x, 0, centre_z };
             std::vector<区块坐标> created;
             std::vector<区块坐标> removed;
-            流式.更新(centre, 2, created, removed);
+            //流式更新（每帧新建预算由玩法参数控制）
+            流式.更新(centre, 玩法参数获取().地形流式预算, created, removed);
             //新加载区块重建网格
             for (const 区块坐标& key : created)
             {
@@ -1423,10 +1422,11 @@ namespace SilverEra
             return false;
         }
 
-        //更新轨迹必须为注册正序（两轮）
+        //更新轨迹必须为注册正序（两轮；步长不影响顺序判定）
+        const float 测试步长 = 1.0f / 60.0f;
         g_模块轨迹.clear();
-        update(固定步长);
-        update(固定步长);
+        update(测试步长);
+        update(测试步长);
         const std::vector<std::string> 期望更新 = {
             "输入:update", "世界:update", "实体:update", "资源:update",
             "输入:update", "世界:update", "实体:update", "资源:update" };
@@ -1847,6 +1847,8 @@ namespace SilverEra
         if (cube_mesh != 0)
         {
             const float 海平面 = 玩法参数获取().地形海平面;
+            //水面片相对海平面的抬升（外观可配，避免与地形顶面 Z 冲突）
+            const float 水面抬升 = 外观数值("地形.水面抬升", 0.06f);
             const SilverEngine::Ui_Color 水色 = 外观颜色("地形.水色",
                 0.10f, 0.32f, 0.55f, 0.62f);
             const float 水rgba[4] = { 水色.r, 水色.g, 水色.b, 水色.a };
@@ -1855,7 +1857,7 @@ namespace SilverEra
                 float water_transform[16] = {};
                 const float water_position[3] = {
                     static_cast<float>(key.x * 区块边长) + static_cast<float>(区块边长) * 0.5f,
-                    海平面 + 0.06f,
+                    海平面 + 水面抬升,
                     static_cast<float>(key.z * 区块边长) + static_cast<float>(区块边长) * 0.5f };
                 const float water_scale[3] = {
                     static_cast<float>(区块边长), 0.08f, static_cast<float>(区块边长) };

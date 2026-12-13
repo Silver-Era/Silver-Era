@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "Foundation/玩法参数/玩法参数.h"
 #include "Foundation/运行日志/运行日志.h"
 
 namespace SilverEra
@@ -31,6 +32,8 @@ namespace SilverEra
     {
         bool ok = true;
         游戏相机 camera;
+        //配置中的相机手感参数（未加载时为内置默认值）
+        const 玩法参数表& 参数 = 玩法参数获取();
 
         // 默认模式
         ok = 检查(camera.模式获取() == 相机模式::第一人称, "默认第一人称") && ok;
@@ -44,7 +47,7 @@ namespace SilverEra
         player.pitch = 0.0f;
         camera.更新(player, 0.016f);
         const 相机状态& state = camera.状态获取();
-        ok = 检查(近似(state.position[1], 1.0f + 相机眼高), "第一人称眼高") && ok;
+        ok = 检查(近似(state.position[1], 1.0f + 参数.相机眼高), "第一人称眼高") && ok;
         ok = 检查(近似(state.target[0], state.position[0])
             && 近似(state.target[2], state.position[2] - 1.0f), "偏航 0 注视 -Z") && ok;
 
@@ -72,7 +75,7 @@ namespace SilverEra
         camera.模式设置(相机模式::第三人称);
         camera.距离设置(4.0f);
         camera.更新(player, 10.0f);
-        const float focus_y = 1.0f + 相机第三人称高度;
+        const float focus_y = 1.0f + 参数.相机第三人称高度;
         ok = 检查(近似(state.target[1], focus_y), "第三人称注视高度") && ok;
         ok = 检查(state.position[2] > 2.0f, "第三人称眼点在身后") && ok;
         ok = 检查(近似(state.position[2] - 2.0f, 4.0f, 1e-2f), "第三人称距离") && ok;
@@ -84,13 +87,13 @@ namespace SilverEra
 
         // 距离与视场角钳制
         camera.距离设置(100.0f);
-        ok = 检查(近似(camera.状态获取().distance, 相机距离最大, 1e-4f), "距离上限钳制") && ok;
+        ok = 检查(近似(camera.状态获取().distance, 参数.相机距离最大, 1e-4f), "距离上限钳制") && ok;
         camera.距离设置(0.0f);
-        ok = 检查(近似(camera.状态获取().distance, 相机距离最小, 1e-4f), "距离下限钳制") && ok;
+        ok = 检查(近似(camera.状态获取().distance, 参数.相机距离最小, 1e-4f), "距离下限钳制") && ok;
         camera.视场角设置(0.0f);
-        ok = 检查(近似(camera.状态获取().fov, 相机视场角最小, 1e-5f), "视场角下限钳制") && ok;
+        ok = 检查(近似(camera.状态获取().fov, 参数.相机视场角最小, 1e-5f), "视场角下限钳制") && ok;
         camera.视场角设置(3.14159265f);
-        ok = 检查(近似(camera.状态获取().fov, 相机视场角最大, 1e-5f), "视场角上限钳制") && ok;
+        ok = 检查(近似(camera.状态获取().fov, 参数.相机视场角最大, 1e-5f), "视场角上限钳制") && ok;
 
         // 模式切换往返
         camera.模式切换();

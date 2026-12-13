@@ -33,6 +33,13 @@ namespace SilverEra
     bool 配置读取(const std::filesystem::path& path, nlohmann::json& receiver);
 
     /*
+    配置核对
+    按 assets/config/配置清单.json 中登记的键清单比对实际配置，
+    报告缺失键与未知键（清单未登记的文件静默跳过，不影响配置读取本身）。
+    */
+    void 配置核对(const std::filesystem::path& config_path, const nlohmann::json& root);
+
+    /*
     配置监视
     按秒级间隔轮询配置文件修改时间，供各配置消费方实现热重载；
     文件缺失后恢复可读时同样视为一次变更。

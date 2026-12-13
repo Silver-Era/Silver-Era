@@ -144,11 +144,14 @@ namespace SilverEra
 
     bool 玩家碰撞::玩家几何构建(float x, float y, float z)
     {
+        //配置中的玩家碰撞体半长与半高
+        const 玩法参数表& 参数 = 玩法参数获取();
         //玩家盒体几何（基准位置取盒体中心，脚底位置抬高半高）
         nlohmann::json geometry = nlohmann::json::object();
         geometry["type"] = "box";
-        geometry["half_extent"] = 三元组(玩家半长, 玩家半高, 玩家半长);
-        geometry["position"] = 三元组(x, y + 玩家半高, z);
+        geometry["half_extent"] = 三元组(参数.玩家碰撞半长, 参数.玩家碰撞半高,
+            参数.玩家碰撞半长);
+        geometry["position"] = 三元组(x, y + 参数.玩家碰撞半高, z);
 
         //碰撞体设置载荷（含基准位置即同时完成传送）
         nlohmann::json payload = nlohmann::json::object();

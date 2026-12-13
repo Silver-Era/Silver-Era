@@ -1,5 +1,7 @@
 #include "World/地形/生物群系.h"
 
+#include "Foundation/玩法参数/玩法参数.h"
+
 namespace SilverEra
 {
     namespace
@@ -48,14 +50,16 @@ namespace SilverEra
 
     群系类型 群系判定(const 群系采样& sample)
     {
+        //群系分档阈值（配置可调）
+        const 玩法参数表& 参数 = 玩法参数获取();
         //高温低湿为沙漠
-        if (sample.温度 >= 0.7f && sample.湿度 < 0.4f)
+        if (sample.温度 >= 参数.群系沙漠温度下限 && sample.湿度 < 参数.群系沙漠湿度上限)
             return 群系类型::沙漠;
         //低温为雪原
-        if (sample.温度 <= 0.3f)
+        if (sample.温度 <= 参数.群系雪原温度上限)
             return 群系类型::雪原;
         //高湿为森林
-        if (sample.湿度 >= 0.6f)
+        if (sample.湿度 >= 参数.群系森林湿度下限)
             return 群系类型::森林;
         return 群系类型::平原;
     }

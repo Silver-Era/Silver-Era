@@ -13,10 +13,6 @@
 
 namespace SilverEra
 {
-    //玩家碰撞体半长（水平）
-    inline constexpr float 玩家半长 = 0.3f;
-    //玩家碰撞体半高
-    inline constexpr float 玩家半高 = 0.9f;
     //地形碰撞区块半径（区块）
     inline constexpr std::int32_t 碰撞区块半径 = 1;
     //接触间隙（与表面保持的距离，保证下一次扫掠有自由行程）

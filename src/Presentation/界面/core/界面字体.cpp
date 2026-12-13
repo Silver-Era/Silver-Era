@@ -9,6 +9,7 @@
 #include "Engine/EngineRenderer/src/render/UI/用户界面.h"
 #include "Foundation/资产路径/资产路径.h"
 #include "Foundation/运行日志/运行日志.h"
+#include "Presentation/外观/外观配置.h"
 
 namespace SilverEra
 {
@@ -16,11 +17,6 @@ namespace SilverEra
     {
         //系统黑体（路径纯 ASCII，避免窄路径编码问题）
         constexpr const char* 系统字体路径 = "C:\\Windows\\Fonts\\simhei.ttf";
-        //各档基准像素高度（相对 1600×900）
-        constexpr float 标题基准 = 34.0f;
-        constexpr float 正文基准 = 22.0f;
-        constexpr float 小字基准 = 17.0f;
-        constexpr float 微字基准 = 13.0f;
         //最小像素高度（防止极小窗口下退化为 0）
         constexpr float 最小像素 = 8.0f;
 
@@ -59,6 +55,12 @@ namespace SilverEra
     {
         //非法缩放按 1
         const float 有效缩放 = 缩放 > 0.0f ? 缩放 : 1.0f;
+
+        //四档基准像素高度（外观可配，缺省为 1600×900 下的默认档位）
+        const float 标题基准 = 外观数值("界面.字号.标题", 34.0f);
+        const float 正文基准 = 外观数值("界面.字号.正文", 22.0f);
+        const float 小字基准 = 外观数值("界面.字号.小字", 17.0f);
+        const float 微字基准 = 外观数值("界面.字号.微字", 13.0f);
 
         //旧句柄先释放，避免重建时累积
         界面字体卸载(renderer, fonts);

@@ -245,6 +245,25 @@ namespace SilverEra
                 SilverEngine::logger.warn("配置：渲染.帧率上限 非法，保留默认值");
         }
 
+        //模拟
+        if (root.contains("模拟") && root["模拟"].is_object())
+        {
+            const Json& section = root["模拟"];
+            std::uint64_t number = 0;
+
+            const 读取结果 rate = 取无符号(section, "逻辑帧率", 20, 240, number);
+            if (rate == 读取结果::成功)
+                config.逻辑帧率 = number;
+            else if (rate == 读取结果::非法)
+                SilverEngine::logger.warn("配置：模拟.逻辑帧率 非法，保留默认值");
+
+            const 读取结果 catchup = 取无符号(section, "最大追赶步数", 1, 20, number);
+            if (catchup == 读取结果::成功)
+                config.最大追赶步数 = number;
+            else if (catchup == 读取结果::非法)
+                SilverEngine::logger.warn("配置：模拟.最大追赶步数 非法，保留默认值");
+        }
+
         //相机
         if (root.contains("相机") && root["相机"].is_object())
         {

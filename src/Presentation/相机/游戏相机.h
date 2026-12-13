@@ -4,19 +4,6 @@
 
 namespace SilverEra
 {
-    // 第一人称眼高（脚底到眼睛）
-    inline constexpr float 相机眼高 = 1.6f;
-    // 第三人称注视点高度（脚底到胸口）
-    inline constexpr float 相机第三人称高度 = 1.4f;
-    // 第三人称距离下限 / 上限
-    inline constexpr float 相机距离最小 = 1.5f;
-    inline constexpr float 相机距离最大 = 8.0f;
-    // 视场角下限 / 上限（弧度）
-    inline constexpr float 相机视场角最小 = 30.0f * 0.017453292f;
-    inline constexpr float 相机视场角最大 = 110.0f * 0.017453292f;
-    // 第三人称平滑系数（每秒）
-    inline constexpr float 相机平滑系数 = 8.0f;
-
     /*
     相机模式
     第一人称跟随眼点；第三人称在玩家身后平滑跟随。

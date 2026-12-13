@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+#include "Foundation/玩法参数/玩法参数.h"
+
 namespace SilverEra
 {
     namespace
@@ -44,26 +46,32 @@ namespace SilverEra
 
     void 游戏相机::距离设置(float distance)
     {
+        //配置中的第三人称距离区间
+        const 玩法参数表& 参数 = 玩法参数获取();
         //钳制到合法区间
-        if (distance < 相机距离最小)
-            distance = 相机距离最小;
-        else if (distance > 相机距离最大)
-            distance = 相机距离最大;
+        if (distance < 参数.相机距离最小)
+            distance = 参数.相机距离最小;
+        else if (distance > 参数.相机距离最大)
+            distance = 参数.相机距离最大;
         state.distance = distance;
     }
 
     void 游戏相机::视场角设置(float radians)
     {
+        //配置中的视场角区间
+        const 玩法参数表& 参数 = 玩法参数获取();
         //钳制到合法区间
-        if (radians < 相机视场角最小)
-            radians = 相机视场角最小;
-        else if (radians > 相机视场角最大)
-            radians = 相机视场角最大;
+        if (radians < 参数.相机视场角最小)
+            radians = 参数.相机视场角最小;
+        else if (radians > 参数.相机视场角最大)
+            radians = 参数.相机视场角最大;
         state.fov = radians;
     }
 
     void 游戏相机::更新(const 玩家状态& player, float dt)
     {
+        //配置中的眼高、注视高度与平滑系数
+        const 玩法参数表& 参数 = 玩法参数获取();
         //视线方向
         float direction[3] = {};
         方向计算(player, direction);
@@ -72,7 +80,7 @@ namespace SilverEra
         if (mode == 相机模式::第一人称)
         {
             state.position[0] = player.position[0];
-            state.position[1] = player.position[1] + 相机眼高;
+            state.position[1] = player.position[1] + 参数.相机眼高;
             state.position[2] = player.position[2];
             state.target[0] = state.position[0] + direction[0];
             state.target[1] = state.position[1] + direction[1];
@@ -83,7 +91,7 @@ namespace SilverEra
         //第三人称：注视点在胸口，眼点在后方
         const float focus[3] = {
             player.position[0],
-            player.position[1] + 相机第三人称高度,
+            player.position[1] + 参数.相机第三人称高度,
             player.position[2] };
         const float desired[3] = {
             focus[0] - direction[0] * state.distance,
@@ -93,7 +101,7 @@ namespace SilverEra
         //平滑跟随（dt 越大越接近目标）
         float alpha = 1.0f;
         if (dt > 0.0f)
-            alpha = 1.0f - std::exp(-相机平滑系数 * dt);
+            alpha = 1.0f - std::exp(-参数.相机平滑系数 * dt);
         if (alpha < 0.0f)
             alpha = 0.0f;
         else if (alpha > 1.0f)
