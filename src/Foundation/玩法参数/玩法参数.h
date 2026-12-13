@@ -63,6 +63,9 @@ namespace SilverEra
     //当前玩法参数
     const 玩法参数表& 玩法参数获取(void);
 
+    //视角灵敏度运行时设置（<= 0 忽略；用户设置页使用）
+    void 玩家视角灵敏度设置(float sensitivity);
+
     //重置为内置默认（自检用）
     void 玩法参数重置(void);
 

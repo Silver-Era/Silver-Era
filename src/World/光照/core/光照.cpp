@@ -326,6 +326,17 @@ namespace SilverEra
         return config;
     }
 
+    void 光照系统::亮度倍率设置(float brightness)
+    {
+        //越界钳制，避免全黑或过曝
+        亮度倍率 = 钳制(brightness, 0.2f, 3.0f);
+    }
+
+    float 光照系统::亮度倍率获取(void) const
+    {
+        return 亮度倍率;
+    }
+
     void 光照系统::静态设置应用(SilverEngine::Renderer& renderer)
     {
         //阴影开关
@@ -359,26 +370,34 @@ namespace SilverEra
         //天气压暗方向光与环境光（环境光衰减更缓，避免全黑）
         强度 *= 亮度系数;
         环境光 *= 0.80f + 0.20f * 亮度系数;
+        //用户亮度倍率（设置页）
+        强度 *= 亮度倍率;
+        环境光 *= 亮度倍率;
 
         //方向沿用世界钟的太阳方位，保持既有昼夜旋转
         const 光照参数 基础 = clock.光照获取();
         renderer.scene().lights_clear();
         renderer.scene().light_set(基础.方向, 光色, 强度, 环境光);
 
-        //天空色充作清屏色
-        const float 天空压暗 = 0.45f + 0.55f * 亮度系数;
-        const float 清屏色[4] = { 天空色[0] * 天空压暗, 天空色[1] * 天空压暗,
-            天空色[2] * 天空压暗, 1.0f };
+        //天空色充作清屏色（亮度倍率一起作用于天空）
+        const float 天空压暗 = (0.45f + 0.55f * 亮度系数) * 亮度倍率;
+        const float 清屏色[4] = { 钳制(天空色[0] * 天空压暗, 0.0f, 1.0f),
+            钳制(天空色[1] * 天空压暗, 0.0f, 1.0f),
+            钳制(天空色[2] * 天空压暗, 0.0f, 1.0f), 1.0f };
         renderer.scene().clear_color_set(清屏色);
 
         //半球环境光：白昼增强，夜间只保留地面反照
-        renderer.scene().ambient_ground_set(config.半球地面色, config.半球强度 * (0.40f + 0.60f * 高度));
+        renderer.scene().ambient_ground_set(config.半球地面色,
+            config.半球强度 * (0.40f + 0.60f * 高度) * 亮度倍率);
 
         //距离雾：雨雪天加浓
         if (config.雾启用)
         {
             const float 雾密度 = config.雾密度 * (1.0f + (1.0f - 亮度系数) * 1.6f);
-            renderer.scene().fog_set(config.雾色, 雾密度, config.雾起始, config.雾结束);
+            const float 雾色[3] = { 钳制(config.雾色[0] * 亮度倍率, 0.0f, 1.0f),
+                钳制(config.雾色[1] * 亮度倍率, 0.0f, 1.0f),
+                钳制(config.雾色[2] * 亮度倍率, 0.0f, 1.0f) };
+            renderer.scene().fog_set(雾色, 雾密度, config.雾起始, config.雾结束);
             renderer.scene().fog_height_set(config.雾高度衰减);
         }
         else

@@ -199,6 +199,14 @@ namespace SilverEra
         return 参数内部获取();
     }
 
+    void 玩家视角灵敏度设置(float sensitivity)
+    {
+        //非正数忽略，避免把视角锁死
+        if (!(sensitivity > 0.0f))
+            return;
+        参数内部获取().玩家视角灵敏度 = sensitivity;
+    }
+
     void 玩法参数重置(void)
     {
         参数内部获取() = 玩法参数表{};

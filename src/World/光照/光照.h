@@ -113,6 +113,10 @@ namespace SilverEra
         void 配置设置(const 光照配置& config_in);
         // 配置读取
         const 光照配置& 配置获取(void) const;
+        // 亮度倍率（0.2..3.0；用户设置页驱动，1 为原始亮度）
+        void 亮度倍率设置(float brightness);
+        // 当前亮度倍率
+        float 亮度倍率获取(void) const;
         // 静态参数应用（阴影与雾参数；初始化与配置变更后调用一次）
         void 静态设置应用(SilverEngine::Renderer& renderer);
         // 逐帧应用（方向光、环境光、天空色、雾与点光源）
@@ -129,6 +133,8 @@ namespace SilverEra
     private:
         //当前配置
         光照配置 config{};
+        //亮度倍率（用户设置）
+        float 亮度倍率 = 1.0f;
         //最近一次应用的方向光强度
         float 最近强度 = 0.0f;
         //最近一次应用的环境光强度

@@ -51,6 +51,21 @@ namespace SilverEra
         设置归一(settings);
         ok = 检查(settings.分辨率宽度 == 1600 && settings.分辨率高度 == 900, "非法分辨率回落") && ok;
 
+        // 亮度 / 帧率上限 / 灵敏度归一
+        settings.亮度 = 5.0f;
+        settings.帧率上限 = 45;
+        settings.视角灵敏度 = 0.5f;
+        设置归一(settings);
+        ok = 检查(settings.亮度 == 1.0f, "非法亮度回落") && ok;
+        ok = 检查(settings.帧率上限 == 60, "非法帧率上限回落") && ok;
+        ok = 检查(settings.视角灵敏度 == 0.0025f, "非法灵敏度回落") && ok;
+        settings.亮度 = 1.3f;
+        settings.帧率上限 = 0;
+        settings.视角灵敏度 = 0.006f;
+        设置归一(settings);
+        ok = 检查(settings.亮度 == 1.3f && settings.帧率上限 == 0, "合法亮度与不限帧率保留") && ok;
+        ok = 检查(settings.视角灵敏度 == 0.006f, "合法灵敏度保留") && ok;
+
         // 保存 / 加载往返
         目录确保(存档目录());
         const std::filesystem::path test_path = 存档目录() / std::filesystem::path(u8"设置_测试.json");
@@ -60,6 +75,9 @@ namespace SilverEra
         saved.视距 = 5;
         saved.分辨率宽度 = 1920;
         saved.分辨率高度 = 1080;
+        saved.亮度 = 1.3f;
+        saved.帧率上限 = 144;
+        saved.视角灵敏度 = 0.006f;
         ok = 检查(设置保存(test_path, saved), "设置保存成功") && ok;
 
         游戏设置 loaded{};
@@ -72,6 +90,9 @@ namespace SilverEra
         ok = 检查(loaded.多重采样 == 8 && !loaded.垂直同步, "往返画质一致") && ok;
         ok = 检查(loaded.视距 == 5, "往返视距一致") && ok;
         ok = 检查(loaded.分辨率宽度 == 1920 && loaded.分辨率高度 == 1080, "往返分辨率一致") && ok;
+        ok = 检查(loaded.亮度 == 1.3f, "往返亮度一致") && ok;
+        ok = 检查(loaded.帧率上限 == 144, "往返帧率上限一致") && ok;
+        ok = 检查(loaded.视角灵敏度 == 0.006f, "往返灵敏度一致") && ok;
 
         // 缺失文件
         游戏设置 missing{};

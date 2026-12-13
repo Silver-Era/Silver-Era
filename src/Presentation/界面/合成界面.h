@@ -46,6 +46,8 @@ namespace SilverEra
         SilverEngine::Ui_Handle 面板 = 0;
         // 标题
         SilverEngine::Ui_Handle 标题 = 0;
+        // 标题下分隔线
+        SilverEngine::Ui_Handle 分隔线 = 0;
         // 3×3 材料格
         SilverEngine::Ui_Handle 材料格[9] = {};
         // 结果格

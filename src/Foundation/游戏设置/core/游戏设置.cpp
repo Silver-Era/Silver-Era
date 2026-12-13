@@ -16,6 +16,7 @@ namespace SilverEra
         settings.垂直同步 = config.垂直同步;
         settings.分辨率宽度 = config.窗口宽度;
         settings.分辨率高度 = config.窗口高度;
+        settings.帧率上限 = config.帧率上限;
         // 视距使用默认 2
         return settings;
     }
@@ -43,6 +44,19 @@ namespace SilverEra
             settings.分辨率宽度 = 1600;
             settings.分辨率高度 = 900;
         }
+
+        // 亮度钳制到 0.5..1.5
+        if (!(settings.亮度 >= 0.5f && settings.亮度 <= 1.5f))
+            settings.亮度 = 1.0f;
+
+        // 帧率上限白名单（0 = 不限制）
+        if (settings.帧率上限 != 0 && settings.帧率上限 != 30 && settings.帧率上限 != 60
+            && settings.帧率上限 != 120 && settings.帧率上限 != 144)
+            settings.帧率上限 = 60;
+
+        // 视角灵敏度钳制到 0.0005..0.02
+        if (!(settings.视角灵敏度 >= 0.0005f && settings.视角灵敏度 <= 0.02f))
+            settings.视角灵敏度 = 0.0025f;
     }
 
     std::filesystem::path 设置文件路径(void)
@@ -62,6 +76,9 @@ namespace SilverEra
         root["view_distance"] = settings.视距;
         root["width"] = settings.分辨率宽度;
         root["height"] = settings.分辨率高度;
+        root["brightness"] = settings.亮度;
+        root["fps_cap"] = settings.帧率上限;
+        root["look_sensitivity"] = settings.视角灵敏度;
 
         std::ofstream file(path, std::ios::binary | std::ios::trunc);
         if (!file)
@@ -108,7 +125,7 @@ namespace SilverEra
 
         // 临时设置，全部字段合法后再提交
         游戏设置 loaded = settings;
-        for (const char* key : { "msaa", "width", "height", "view_distance" })
+        for (const char* key : { "msaa", "width", "height", "view_distance", "fps_cap" })
         {
             // 存在但类型非法视为整体非法
             if (root.contains(key) && !root[key].is_number_unsigned())
@@ -122,6 +139,15 @@ namespace SilverEra
             日志警告("设置：字段 vsync 类型非法，保留当前设置");
             return false;
         }
+        for (const char* key : { "brightness", "look_sensitivity" })
+        {
+            // 浮点项存在但类型非法视为整体非法
+            if (root.contains(key) && !root[key].is_number())
+            {
+                日志警告("设置：字段 {} 类型非法，保留当前设置", key);
+                return false;
+            }
+        }
 
         if (root.contains("msaa"))
             loaded.多重采样 = root["msaa"].get<std::uint32_t>();
@@ -133,6 +159,12 @@ namespace SilverEra
             loaded.分辨率宽度 = root["width"].get<std::uint32_t>();
         if (root.contains("height"))
             loaded.分辨率高度 = root["height"].get<std::uint32_t>();
+        if (root.contains("brightness"))
+            loaded.亮度 = static_cast<float>(root["brightness"].get<double>());
+        if (root.contains("fps_cap"))
+            loaded.帧率上限 = root["fps_cap"].get<std::uint32_t>();
+        if (root.contains("look_sensitivity"))
+            loaded.视角灵敏度 = static_cast<float>(root["look_sensitivity"].get<double>());
 
         设置归一(loaded);
         settings = loaded;

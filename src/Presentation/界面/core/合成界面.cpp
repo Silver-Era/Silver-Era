@@ -65,7 +65,8 @@ namespace SilverEra
         //标题下分隔线
         SilverEngine::Ui_Color 分隔色 = 标题色;
         分隔色.a = 0.35f;
-        ui->panel_create(面板,
+        //标题下分隔线（句柄登记，随面板显隐，避免残留）
+        分隔线 = ui->panel_create(面板,
             SilverEngine::Ui_Rect{ panel_x + 28.0f * scale_x, panel_y + 64.0f * scale_y,
                 panel_w - 56.0f * scale_x, 2.0f * scale_y }, 分隔色);
 
@@ -151,6 +152,7 @@ namespace SilverEra
         背景 = 0;
         面板 = 0;
         标题 = 0;
+        分隔线 = 0;
         for (SilverEngine::Ui_Handle& handle : 材料格)
             handle = 0;
         结果格 = 0;
@@ -174,6 +176,8 @@ namespace SilverEra
         if (面板 != 0)
             ++count;
         if (标题 != 0)
+            ++count;
+        if (分隔线 != 0)
             ++count;
         for (const SilverEngine::Ui_Handle handle : 材料格)
         {
@@ -205,6 +209,7 @@ namespace SilverEra
         ui->visible_set(背景, visible);
         ui->visible_set(面板, visible);
         ui->visible_set(标题, visible);
+        ui->visible_set(分隔线, visible);
         for (const SilverEngine::Ui_Handle handle : 材料格)
             ui->visible_set(handle, visible);
         ui->visible_set(结果格, visible);
