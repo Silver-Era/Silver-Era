@@ -1,5 +1,6 @@
 #include "World/地形/地形网格.h"
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 
@@ -217,6 +218,30 @@ namespace SilverEra
         ok = 检查(地形列高度(seed, 3, -7) == height, "列高度确定") && ok;
         ok = 检查(近似(地形顶面高度(seed, 3, -7), static_cast<float>(height) + 1.0f, 1e-6f),
             "顶面高度为列高度加一") && ok;
+
+        //地形起伏：大范围采样（跨多个山脉单元）确认同时存在高山与谷地
+        std::int32_t lowest = 地形高度最大;
+        std::int32_t highest = 地形高度最小;
+        std::int32_t mountain_columns = 0;
+        std::int32_t valley_columns = 0;
+        for (std::int32_t z = -256; z < 256; z += 4)
+            for (std::int32_t x = -256; x < 256; x += 4)
+            {
+                const std::int32_t sample = 地形列高度(seed, x, z);
+                lowest = std::min(lowest, sample);
+                highest = std::max(highest, sample);
+                //高山：明显高于丘陵层的列
+                if (sample >= 20)
+                    ++mountain_columns;
+                //谷地：贴近最低层的列
+                if (sample <= 6)
+                    ++valley_columns;
+            }
+        日志信息("地形网格自检：采样高度 {}..{}（高山列 {}，谷地列 {}）",
+            lowest, highest, mountain_columns, valley_columns);
+        ok = 检查(highest - lowest >= 14, "地形存在明显起伏") && ok;
+        ok = 检查(mountain_columns >= 64, "存在高山区域") && ok;
+        ok = 检查(valley_columns >= 64, "存在谷地区域") && ok;
 
         //网格规模与法线
         const 区块坐标 key{ 0, 0, 0 };

@@ -32,8 +32,8 @@ namespace SilverEra
 {
     namespace
     {
-        //按群系取区块主色
-        void 群系颜色获取(群系类型 biome, float out[4])
+        //按群系取区块主色（高山按雪线向雪色过渡）
+        void 群系颜色获取(群系类型 biome, std::int32_t surface_height, float out[4])
         {
             switch (biome)
             {
@@ -50,6 +50,19 @@ namespace SilverEra
                 out[0] = 0.32f; out[1] = 0.62f; out[2] = 0.26f; out[3] = 1.0f;
                 break;
             }
+            //雪线：高于阈值的区块向雪色过渡（外观可配）
+            const float 雪线 = 外观数值("地形.雪线高度", 26.0f);
+            const float 过渡 = 外观数值("地形.雪线过渡", 8.0f);
+            const float t = (static_cast<float>(surface_height) - 雪线)
+                / (过渡 > 0.01f ? 过渡 : 0.01f);
+            if (!(t > 0.0f))
+                return;
+            const float k = t > 1.0f ? 1.0f : t;
+            const SilverEngine::Ui_Color 雪色 = 外观颜色("地形.雪色",
+                0.94f, 0.95f, 0.98f, 1.0f);
+            out[0] += (雪色.r - out[0]) * k;
+            out[1] += (雪色.g - out[1]) * k;
+            out[2] += (雪色.b - out[2]) * k;
         }
         //逻辑帧率（由引擎逻辑帧登记；固定更新步长随之为其倒数）
         constexpr std::uint64_t 逻辑帧率 = 60;
@@ -1724,11 +1737,13 @@ namespace SilverEra
                 static_cast<float>(key.x * 区块边长), 0.0f,
                 static_cast<float>(key.z * 区块边长) };
             transform_build(chunk_transform, chunk_position, 0.0f, unit_scale);
-            //按区块原点群系着色，区分沙漠/雪原/森林/平原
+            //按区块原点群系着色，区分沙漠/雪原/森林/平原；高山按雪线转白
             const 群系类型 biome = 群系获取(存档.种子,
                 key.x * 区块边长, key.z * 区块边长);
+            const std::int32_t chunk_height = 地形高度生成(存档.种子,
+                key.x * 区块边长 + 区块边长 / 2, key.z * 区块边长 + 区块边长 / 2);
             float chunk_color[4] = {};
-            群系颜色获取(biome, chunk_color);
+            群系颜色获取(biome, chunk_height, chunk_color);
             renderer.resource().mesh_draw(handle, chunk_transform, chunk_color);
         }
 
