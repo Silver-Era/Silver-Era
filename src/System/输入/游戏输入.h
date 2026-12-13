@@ -10,6 +10,7 @@
 #include "Engine/EngineSystem/src/input/focus/Focus_Manager/焦点系统.h"
 #include "Engine/EngineSystem/src/input/mapping/Input_Manager/输入管理器.h"
 #include "System/输入/输入映射配置.h"
+#include "Foundation/配置加载/配置加载.h"
 
 namespace SilverEra
 {
@@ -91,14 +92,10 @@ namespace SilverEra
         std::int64_t 事件密钥 = 0;
         // 输入映射配置
         输入映射配置 映射配置{};
-        // 映射文件修改时间
-        std::filesystem::file_time_type 映射文件时间{};
-        // 是否已记录映射文件时间
-        bool 映射文件已记录 = false;
+        // 映射文件监视
+        配置监视 映射监视{};
         // 映射缺失是否已告警
         bool 映射缺失告警 = false;
-        // 热重载计时（秒）
-        float 热重载累计 = 0.0f;
         // 是否可用
         bool ready = false;
     };

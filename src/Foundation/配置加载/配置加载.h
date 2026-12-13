@@ -31,4 +31,44 @@ namespace SilverEra
     配置文件缺失、格式非法或投递未达时返回假，结果保持空值。
     */
     bool 配置读取(const std::filesystem::path& path, nlohmann::json& receiver);
+
+    /*
+    配置监视
+    按秒级间隔轮询配置文件修改时间，供各配置消费方实现热重载；
+    文件缺失后恢复可读时同样视为一次变更。
+    */
+    class 配置监视
+    {
+    public:
+        //设置监视路径（清空已记录状态）
+        void 路径设置(const std::filesystem::path& path);
+        //加载成功后记录当前文件时间
+        void 记录(void);
+        //变更检测（内部限频到每秒一次；变化返回真并更新记录）
+        bool 变更检测(float dt);
+        //最近一次检测时文件是否可读
+        bool 文件存在(void) const;
+        //监视路径
+        const std::filesystem::path& 路径获取(void) const;
+
+    private:
+        //监视路径
+        std::filesystem::path 监视路径{};
+        //上次记录的文件时间
+        std::filesystem::file_time_type 文件时间{};
+        //是否已记录文件时间
+        bool 已记录 = false;
+        //最近一次检测时文件是否可读
+        bool 存在 = false;
+        //上次检测时文件是否缺失（恢复可读时报告一次变更）
+        bool 缺失过 = false;
+        //累计检测间隔（秒）
+        float 累计 = 0.0f;
+    };
+
+    /*
+    配置监视自检
+    校验首次记录不报告变更、写入后报告变更、缺失不报告变更与恢复后报告变更。
+    */
+    bool 配置监视自检运行(void);
 }

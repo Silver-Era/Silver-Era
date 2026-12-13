@@ -1,11 +1,13 @@
 #include "Foundation/配置加载/配置加载.h"
 
 #include <cstdint>
+#include <chrono>
 #include <fstream>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
+#include <thread>
 #include <utility>
 
 #include "Engine/EngineFoundation/src/detail/methods/路径字符串转换.h"
@@ -17,6 +19,7 @@
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 
 #include "Foundation/资产路径/资产路径.h"
+#include "Foundation/运行日志/运行日志.h"
 
 namespace SilverEra
 {
@@ -301,5 +304,153 @@ namespace SilverEra
         receiver = std::move(state.投递结果);
         state.投递结果 = nlohmann::json();
         return true;
+    }
+
+    void 配置监视::路径设置(const std::filesystem::path& path)
+    {
+        监视路径 = path;
+        文件时间 = std::filesystem::file_time_type{};
+        已记录 = false;
+        存在 = false;
+        缺失过 = false;
+        累计 = 0.0f;
+    }
+
+    void 配置监视::记录(void)
+    {
+        std::error_code ec;
+        const std::filesystem::file_time_type write_time =
+            std::filesystem::last_write_time(监视路径, ec);
+        存在 = !ec;
+        已记录 = 存在;
+        缺失过 = false;
+        if (存在)
+            文件时间 = write_time;
+    }
+
+    bool 配置监视::变更检测(float dt)
+    {
+        //路径未设置
+        if (监视路径.empty())
+            return false;
+
+        //限制到每秒一次
+        累计 += dt;
+        if (累计 < 1.0f)
+            return false;
+        累计 = 0.0f;
+
+        //读取当前文件时间
+        std::error_code ec;
+        const std::filesystem::file_time_type write_time =
+            std::filesystem::last_write_time(监视路径, ec);
+
+        //文件不可读：标记缺失并清除记录，恢复可读时报告一次变更
+        if (ec)
+        {
+            存在 = false;
+            已记录 = false;
+            缺失过 = true;
+            return false;
+        }
+        存在 = true;
+
+        //首次读取仅记录；若刚经历缺失则报告一次变更
+        if (!已记录)
+        {
+            文件时间 = write_time;
+            已记录 = true;
+            if (缺失过)
+            {
+                缺失过 = false;
+                return true;
+            }
+            return false;
+        }
+
+        //时间未变化
+        if (write_time == 文件时间)
+            return false;
+
+        //记录新时间并报告变更
+        文件时间 = write_time;
+        return true;
+    }
+
+    bool 配置监视::文件存在(void) const
+    {
+        return 存在;
+    }
+
+    const std::filesystem::path& 配置监视::路径获取(void) const
+    {
+        return 监视路径;
+    }
+
+    bool 配置监视自检运行(void)
+    {
+        //自检项检查
+        const auto 检查 = [](bool condition, const char* name)
+        {
+            //失败项单独留痕
+            if (!condition)
+                日志错误("配置监视自检：{} 失败", name);
+            return condition;
+        };
+
+        //临时目录
+        std::error_code ec;
+        const std::filesystem::path directory = std::filesystem::temp_directory_path(ec);
+        if (ec)
+        {
+            日志错误("配置监视自检：临时目录不可用");
+            return false;
+        }
+        const std::filesystem::path path = directory / u8"silverera_配置监视_测试.json";
+
+        //写入初版文件
+        {
+            std::ofstream stream(path, std::ios::binary | std::ios::trunc);
+            stream << "{}";
+        }
+
+        bool ok = true;
+        配置监视 monitor;
+        monitor.路径设置(path);
+        monitor.记录();
+
+        //未修改不报告变更
+        ok = 检查(!monitor.变更检测(1.0f) && monitor.文件存在(), "未修改不报告") && ok;
+
+        //不足一秒不检测
+        {
+            std::ofstream stream(path, std::ios::binary | std::ios::trunc);
+            stream << "{\"a\":1}";
+        }
+        ok = 检查(!monitor.变更检测(0.5f), "不足一秒不检测") && ok;
+
+        //修改后报告变更（等待文件时间粒度）
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        {
+            std::ofstream stream(path, std::ios::binary | std::ios::trunc);
+            stream << "{\"a\":2}";
+        }
+        ok = 检查(monitor.变更检测(1.0f), "修改后报告变更") && ok;
+
+        //文件缺失不报告变更
+        std::filesystem::remove(path, ec);
+        ok = 检查(!monitor.变更检测(1.0f) && !monitor.文件存在(), "缺失不报告") && ok;
+
+        //文件恢复报告一次变更
+        {
+            std::ofstream stream(path, std::ios::binary | std::ios::trunc);
+            stream << "{\"a\":3}";
+        }
+        ok = 检查(monitor.变更检测(1.0f), "恢复后报告变更") && ok;
+
+        //清理临时文件
+        std::filesystem::remove(path, ec);
+        日志信息("配置监视自检：{}", ok ? "通过" : "失败");
+        return ok;
     }
 }

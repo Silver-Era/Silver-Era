@@ -140,12 +140,9 @@ namespace SilverEra
         //创建玩家映射对象并转移焦点
         映射配置.默认填充();
         const std::filesystem::path mapping_path = 映射配置默认路径();
+        映射监视.路径设置(mapping_path);
         if (映射配置加载(mapping_path, 映射配置))
-        {
-            std::error_code ec;
-            映射文件时间 = std::filesystem::last_write_time(mapping_path, ec);
-            映射文件已记录 = !ec;
-        }
+            映射监视.记录();
         else
             映射缺失告警 = true;
         if (!对象创建() || !焦点转移())
@@ -191,18 +188,11 @@ namespace SilverEra
         if (!ready)
             return;
 
-        //限制到每秒一次
-        热重载累计 += dt;
-        if (热重载累计 < 1.0f)
-            return;
-        热重载累计 = 0.0f;
+        //配置变更检测（内部限频到每秒一次）
+        const bool changed = 映射监视.变更检测(dt);
 
         //文件不存在只告警一次
-        const std::filesystem::path path = 映射配置默认路径();
-        std::error_code ec;
-        const std::filesystem::file_time_type write_time =
-            std::filesystem::last_write_time(path, ec);
-        if (ec)
+        if (!映射监视.文件存在())
         {
             if (!映射缺失告警)
             {
@@ -214,10 +204,8 @@ namespace SilverEra
         映射缺失告警 = false;
 
         //修改时间未变化则跳过
-        if (映射文件已记录 && write_time == 映射文件时间)
+        if (!changed)
             return;
-        映射文件时间 = write_time;
-        映射文件已记录 = true;
 
         //重新加载并下发
         if (映射重载())

@@ -27,6 +27,7 @@
 #include "Gameplay/物品/合成配方.h"
 #include "Gameplay/资源/资源交互.h"
 #include "Foundation/应用配置/应用配置.h"
+#include "Foundation/配置加载/配置加载.h"
 #include "App/模块/模块注册表.h"
 #include "Presentation/渲染资源/资源缓存.h"
 
@@ -89,6 +90,8 @@ namespace SilverEra
         bool run_module_test(void);
         // 固定步长更新（累计模拟时间并调度模块）
         void update(float dt);
+        // 配置热重载更新（玩法参数 / 采集规则 / 合成配方）
+        void 配置热重载更新(float dt);
         // 每帧绘制（登记网格项）
         void frame_draw(void);
         // 将世界钟推导的光照与清屏色写入渲染器
@@ -181,6 +184,12 @@ namespace SilverEra
         世界掉落物 掉落物{};
         //合成配方表
         配方表 配方数据{};
+        //玩法参数配置监视
+        配置监视 玩法参数监视{};
+        //采集规则配置监视
+        配置监视 采集规则监视{};
+        //合成配方配置监视
+        配置监视 合成配方监视{};
         //当前工具
         工具类型 当前工具 = 工具类型::徒手;
         //存档数据

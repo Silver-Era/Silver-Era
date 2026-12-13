@@ -245,6 +245,7 @@ int main(int argc, char** argv)
         };
         report("配置", SilverEra::配置自检运行(config_path));
         report("玩法参数", SilverEra::玩法参数自检运行());
+        report("配置监视", SilverEra::配置监视自检运行());
         report("资产路径", SilverEra::资产路径自检运行());
         report("地形网格", SilverEra::地形网格自检运行());
         report("地形流式", SilverEra::地形流式自检运行());

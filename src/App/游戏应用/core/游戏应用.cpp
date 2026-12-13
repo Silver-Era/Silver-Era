@@ -188,7 +188,10 @@ namespace SilverEra
         //玩法参数（缺省时使用内置默认值，须先于资源点生成与玩家推进）
         const std::filesystem::path 玩法参数路径 =
             资产路径(std::filesystem::path(u8"config/玩法参数.json"));
+        玩法参数监视.路径设置(玩法参数路径);
         const bool 玩法参数已加载 = 玩法参数加载(玩法参数路径);
+        if (玩法参数已加载)
+            玩法参数监视.记录();
         SilverEngine::logger.info("玩法：玩法参数{}（{}）", 玩法参数已加载 ? "已加载" : "使用默认值",
             路径文本(玩法参数路径));
 
@@ -378,7 +381,11 @@ namespace SilverEra
         //配方表：默认转换配方 → 外部合成配方覆盖
         const std::filesystem::path 合成配方路径 =
             资产路径(std::filesystem::path(u8"config/合成配方.json"));
+        合成配方监视.路径设置(合成配方路径);
         配方数据 = 配方表加载(合成配方路径);
+        std::error_code 配方文件错误;
+        if (std::filesystem::exists(合成配方路径, 配方文件错误))
+            合成配方监视.记录();
         SilverEngine::logger.info("玩法：配方 {} 条（{}）", 配方数据.数量(),
             路径文本(合成配方路径));
 
@@ -492,9 +499,13 @@ namespace SilverEra
         //外部采集规则（缺省时使用内置默认表）
         const std::filesystem::path 采集规则路径 =
             资产路径(std::filesystem::path(u8"config/采集规则.json"));
+        采集规则监视.路径设置(采集规则路径);
         std::error_code 规则文件错误;
         if (std::filesystem::exists(采集规则路径, 规则文件错误) && 资源采集.规则加载(采集规则路径))
+        {
+            采集规则监视.记录();
             SilverEngine::logger.info("玩法：采集规则已加载 {}", 路径文本(采集规则路径));
+        }
 
         //相机初始状态（配置提供首帧基线）
         相机.状态获取().position[0] = config.相机位置[0];
@@ -845,6 +856,27 @@ namespace SilverEra
         return state;
     }
 
+    void 游戏应用::配置热重载更新(float dt)
+    {
+        //玩法参数（玩家运动、采集与掉落数值即时生效）
+        if (玩法参数监视.变更检测(dt)
+            && 玩法参数加载(玩法参数监视.路径获取()))
+            SilverEngine::logger.info("配置：玩法参数已热重载");
+        //采集规则
+        if (采集规则监视.变更检测(dt)
+            && 资源采集.规则加载(采集规则监视.路径获取()))
+            SilverEngine::logger.info("配置：采集规则已热重载");
+        //合成配方
+        if (合成配方监视.变更检测(dt))
+        {
+            配方数据 = 配方表加载(合成配方监视.路径获取());
+            SilverEngine::logger.info("配置：合成配方已热重载（{} 条）", 配方数据.数量());
+            //合成界面显示中则同步刷新
+            if (合成面板.是否显示())
+                合成面板.刷新(配方数据);
+        }
+    }
+
     void 游戏应用::update(float dt)
     {
         //累计模拟时间
@@ -857,6 +889,8 @@ namespace SilverEra
         registry.update(dt);
         //输入帧首（应用焦点转移）并驱动玩家
         输入.热重载更新(dt);
+        //配置热重载（玩法参数 / 采集规则 / 合成配方）
+        配置热重载更新(dt);
         输入.帧首();
         player_control(dt);
         //玩家组件推进（阻尼与重力）后按碰撞结果修正位置
