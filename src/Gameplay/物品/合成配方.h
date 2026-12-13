@@ -4,7 +4,7 @@
 
 #include "Gameplay/物品/物品栏.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     // 单配方材料种类上限
     inline constexpr std::int32_t 配方材料上限 = 3;

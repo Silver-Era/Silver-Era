@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace Sliver_Era
+namespace SilverEra
 {
     // 区块边长（列数；区块为 16×16 列的水平单位）
     inline constexpr std::int32_t 区块边长 = 16;

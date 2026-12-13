@@ -5,7 +5,7 @@
 
 #include "Foundation/应用配置/应用配置.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     /*
     游戏设置

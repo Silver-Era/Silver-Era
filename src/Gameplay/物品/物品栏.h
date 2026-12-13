@@ -4,7 +4,7 @@
 
 #include "Gameplay/物品/物品类型.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     /*
     物品格

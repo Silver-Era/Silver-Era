@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-namespace Sliver_Era
+namespace SilverEra
 {
     void 世界掉落物::清空(void)
     {

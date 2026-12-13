@@ -6,7 +6,7 @@
 #include "Engine/EngineSystem/src/world/ecs/ECS系统运行包.h"
 #include "World/对象/碰撞关联.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     //演员描述（构建参数）
     struct Actor_Desc

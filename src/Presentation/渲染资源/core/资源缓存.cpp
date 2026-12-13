@@ -6,7 +6,7 @@
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 #include "Foundation/资产路径/资产路径.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     bool 资源缓存::初始化(SilverEngine::Renderer* renderer)
     {

@@ -21,7 +21,7 @@
 #include "Foundation/资产路径/资产路径.h"
 #include "App/模块/游戏模块.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     namespace
     {

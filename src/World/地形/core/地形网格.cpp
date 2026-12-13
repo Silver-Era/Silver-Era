@@ -10,7 +10,7 @@
 #include "Foundation/运行日志/运行日志.h"
 #include "World/地形/地形生成.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     namespace
     {

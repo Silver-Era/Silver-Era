@@ -5,7 +5,7 @@
 #include "Engine/EngineRenderer/src/render/UI/用户界面.h"
 #include "Gameplay/物品/物品栏.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     /*
     快捷栏

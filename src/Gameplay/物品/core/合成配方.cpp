@@ -1,6 +1,6 @@
 #include "Gameplay/物品/合成配方.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     namespace
     {

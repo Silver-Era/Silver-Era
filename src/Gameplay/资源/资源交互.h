@@ -5,7 +5,7 @@
 
 #include "Gameplay/资源/资源点.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     // 采集射线长度上限（方块）
     inline constexpr float 采集距离 = 5.0f;

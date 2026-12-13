@@ -5,7 +5,7 @@
 
 #include "App/模块/游戏模块.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     /*
     模块注册表

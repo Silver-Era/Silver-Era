@@ -6,7 +6,7 @@
 #include "Engine/EngineFoundation/src/event/Event_Terminal/事件终端.h"
 #include "Engine/EngineSystem/src/world/ecs/ECS系统运行包.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     /*
     演员元信息组件

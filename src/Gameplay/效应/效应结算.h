@@ -8,7 +8,7 @@
 #include "Engine/EngineSystem/src/world/ecs/ECS系统运行包.h"
 #include "Gameplay/效应/效应.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     //类型化属性写入规则
     using Effect_Rule = std::function<bool(SilverEngine::ECS_Store&, SilverEngine::Entity,

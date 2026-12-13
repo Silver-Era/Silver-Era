@@ -7,7 +7,7 @@
 #include "Foundation/资产路径/资产路径.h"
 #include "Foundation/运行日志/运行日志.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     游戏设置 设置默认获取(const 应用配置& config)
     {

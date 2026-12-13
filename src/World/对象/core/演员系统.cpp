@@ -5,7 +5,7 @@
 #include "Foundation/运行日志/运行日志.h"
 #include "World/对象/演员.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     SilverEngine::Entity actor_build(SilverEngine::ECS_Store& store, const Actor_Desc& desc)
     {

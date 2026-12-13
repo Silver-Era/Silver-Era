@@ -4,7 +4,7 @@
 
 #include "Gameplay/物品/物品类型.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     // 单次掉落项上限
     inline constexpr std::int32_t 掉落表上限 = 4;

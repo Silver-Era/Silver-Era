@@ -6,7 +6,7 @@
 
 #include "Foundation/运行日志/运行日志.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     namespace
     {

@@ -1,6 +1,6 @@
 #include "World/性能/世界性能.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     void 性能采样器::重置(void)
     {

@@ -6,7 +6,7 @@
 #include <windows.h>
 #endif
 
-namespace Sliver_Era
+namespace SilverEra
 {
 #ifdef _WIN32
     namespace

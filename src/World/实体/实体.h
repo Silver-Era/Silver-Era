@@ -3,7 +3,7 @@
 //获取引擎 ECS 运行包
 #include "Engine/EngineSystem/src/world/ecs/ECS系统运行包.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     /*
     实体世界

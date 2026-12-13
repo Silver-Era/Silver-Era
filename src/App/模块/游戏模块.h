@@ -1,6 +1,6 @@
 #pragma once
 
-namespace Sliver_Era
+namespace SilverEra
 {
     /*
     游戏模块接口

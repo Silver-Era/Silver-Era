@@ -6,7 +6,7 @@
 
 #include "World/区块/区块坐标.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     // 单次更新默认预算（创建/卸载合计）
     inline constexpr std::int32_t 地形流式预算默认 = 2;

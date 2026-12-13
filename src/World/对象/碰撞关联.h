@@ -6,7 +6,7 @@
 
 #include "Engine/EngineSystem/src/world/ecs/ECS系统运行包.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     //碰撞体关联组件
     struct Collider_Link

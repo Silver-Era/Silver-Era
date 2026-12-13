@@ -6,7 +6,7 @@
 
 #include "Gameplay/存档/存档数据.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     // 存档文件路径：<exe>/saves/世界存档.json
     std::filesystem::path 存档文件路径(void);

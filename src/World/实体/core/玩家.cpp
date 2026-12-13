@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-namespace Sliver_Era
+namespace SilverEra
 {
     namespace
     {

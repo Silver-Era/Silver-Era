@@ -11,7 +11,7 @@
 #include "World/实体/玩家.h"
 #include "World/区块/区块坐标.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     //玩家碰撞体半长（水平）
     inline constexpr float 玩家半长 = 0.3f;

@@ -1,6 +1,6 @@
 #pragma once
 
-namespace Sliver_Era
+namespace SilverEra
 {
     /*
     天气类型

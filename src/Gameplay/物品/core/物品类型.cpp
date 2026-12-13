@@ -1,6 +1,6 @@
 #include "Gameplay/物品/物品类型.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     const char* 物品类型名称(物品类型 type)
     {

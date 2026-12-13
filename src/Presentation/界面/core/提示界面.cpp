@@ -2,7 +2,7 @@
 
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     namespace
     {

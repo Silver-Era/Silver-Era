@@ -6,7 +6,7 @@
 
 #include "Engine/EngineSystem/src/world/ecs/ECS系统运行包.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     //效应操作
     enum class Effect_Op

@@ -1,6 +1,6 @@
 #include "World/对象/演员.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     Actor_Info* actor_info_get(SilverEngine::ECS_Store& store, SilverEngine::Entity actor)
     {

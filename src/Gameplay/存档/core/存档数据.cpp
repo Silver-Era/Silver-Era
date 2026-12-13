@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace Sliver_Era
+namespace SilverEra
 {
     存档数据 存档默认创建(std::uint64_t seed)
     {

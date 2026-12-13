@@ -5,7 +5,7 @@
 #include "Engine/EngineRenderer/src/render/UI/用户界面.h"
 #include "Foundation/游戏设置/游戏设置.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     /*
     设置界面

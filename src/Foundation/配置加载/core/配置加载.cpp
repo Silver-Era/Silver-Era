@@ -18,7 +18,7 @@
 
 #include "Foundation/资产路径/资产路径.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     namespace
     {

@@ -4,7 +4,7 @@
 
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     bool 调试面板::初始化(SilverEngine::Ui_Context* ui, float width, float height)
     {

@@ -1,6 +1,6 @@
 #pragma once
 
-namespace Sliver_Era
+namespace SilverEra
 {
     /*
     鼠标状态

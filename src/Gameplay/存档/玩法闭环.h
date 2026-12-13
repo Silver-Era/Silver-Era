@@ -1,6 +1,6 @@
 #pragma once
 
-namespace Sliver_Era
+namespace SilverEra
 {
     /*
     玩法闭环自检

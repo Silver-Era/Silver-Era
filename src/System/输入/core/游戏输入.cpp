@@ -9,7 +9,7 @@
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 #include "Engine/EngineFoundation/src/event/Common/事件协议.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     namespace
     {

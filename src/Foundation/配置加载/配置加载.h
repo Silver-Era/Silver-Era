@@ -6,7 +6,7 @@
 
 #include "Engine/EngineFoundation/src/event/Event_Broker/事件中转器.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     /*
     配置模块接线

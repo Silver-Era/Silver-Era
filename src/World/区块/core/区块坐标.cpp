@@ -1,6 +1,6 @@
 #include "World/区块/区块坐标.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     bool operator==(const 区块坐标& left, const 区块坐标& right)
     {

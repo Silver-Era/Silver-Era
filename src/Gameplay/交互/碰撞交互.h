@@ -10,7 +10,7 @@
 #include "Gameplay/效应/效应结算.h"
 #include "World/对象/碰撞关联.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     /*
     碰撞效应应用

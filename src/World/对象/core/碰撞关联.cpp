@@ -4,7 +4,7 @@
 
 #include "Foundation/运行日志/运行日志.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     bool Collider_Index::link(SilverEngine::ECS_Store& store, SilverEngine::Entity actor,
         const std::uint64_t& collider_ID)

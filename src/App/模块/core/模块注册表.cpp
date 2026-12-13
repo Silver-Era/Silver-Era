@@ -2,7 +2,7 @@
 
 #include <cstring>
 
-namespace Sliver_Era
+namespace SilverEra
 {
     bool 模块注册表::注册(游戏模块* module)
     {

@@ -1,6 +1,6 @@
 #include "Gameplay/效应/效应.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     bool effect_op_parse(const std::string& text, Effect_Op& receiver)
     {

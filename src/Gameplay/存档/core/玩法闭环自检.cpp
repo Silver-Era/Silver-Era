@@ -7,7 +7,7 @@
 #include "Gameplay/资源/资源交互.h"
 #include "Gameplay/资源/资源点.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     namespace
     {

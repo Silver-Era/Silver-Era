@@ -2,7 +2,7 @@
 
 #include "World/实体/玩家.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     // 第一人称眼高（脚底到眼睛）
     inline constexpr float 相机眼高 = 1.6f;

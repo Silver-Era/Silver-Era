@@ -11,7 +11,7 @@
 #include "Engine/EngineSystem/src/input/mapping/Input_Manager/输入管理器.h"
 #include "System/输入/输入映射配置.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     // 玩家输入对象名
     inline constexpr const char* 玩家输入对象 = "玩家";

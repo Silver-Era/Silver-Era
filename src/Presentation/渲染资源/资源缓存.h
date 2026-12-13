@@ -6,7 +6,7 @@
 
 #include "Engine/EngineRenderer/src/render/Renderer/渲染器.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     /*
     资源缓存

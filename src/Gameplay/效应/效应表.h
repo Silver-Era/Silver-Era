@@ -9,7 +9,7 @@
 
 #include "Gameplay/效应/效应.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     //效应定义（效应表中的单条配置）
     struct Effect_Desc

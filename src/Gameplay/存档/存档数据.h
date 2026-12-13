@@ -7,7 +7,7 @@
 
 #include "Gameplay/物品/物品类型.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     // 当前存档版本（网格世界：不再保存地形修改）
     inline constexpr std::uint32_t 存档版本 = 2;

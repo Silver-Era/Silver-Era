@@ -7,7 +7,7 @@
 #include "Engine/EngineFoundation/src/loader/assets/Mesh_Loader/网格加载器.h"
 #include "World/区块/区块坐标.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     // 地形列高度（最高实心层索引；地表顶面世界坐标为 高度 + 1）
     std::int32_t 地形列高度(std::uint64_t seed, std::int32_t world_x, std::int32_t world_z);

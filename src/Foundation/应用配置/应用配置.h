@@ -6,7 +6,7 @@
 
 #include <nlohmann/json.hpp>
 
-namespace Sliver_Era
+namespace SilverEra
 {
     /*
     应用配置

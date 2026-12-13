@@ -4,7 +4,7 @@
 
 #include "Gameplay/物品/物品栏.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     // 掉落物容量
     inline constexpr std::int32_t 掉落物容量 = 64;

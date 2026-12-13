@@ -3,7 +3,7 @@
 #include <filesystem>
 #include <string>
 
-namespace Sliver_Era
+namespace SilverEra
 {
     // 可执行文件目录（绝对路径；取失败时回退当前路径）
     std::filesystem::path 可执行文件目录(void);

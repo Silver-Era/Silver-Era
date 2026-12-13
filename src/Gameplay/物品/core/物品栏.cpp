@@ -1,6 +1,6 @@
 #include "Gameplay/物品/物品栏.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     void 物品栏::清空(void)
     {

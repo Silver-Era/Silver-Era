@@ -4,7 +4,7 @@
 #include <string>
 #include <unordered_map>
 
-namespace Sliver_Era
+namespace SilverEra
 {
     /*
     通用属性组件集

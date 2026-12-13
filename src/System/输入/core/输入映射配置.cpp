@@ -6,7 +6,7 @@
 #include "Foundation/资产路径/资产路径.h"
 #include "Foundation/运行日志/运行日志.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     void 输入映射配置::默认填充(void)
     {

@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace Sliver_Era
+namespace SilverEra
 {
     /*
     地形命中

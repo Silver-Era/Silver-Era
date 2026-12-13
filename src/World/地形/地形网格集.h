@@ -6,7 +6,7 @@
 #include "Engine/EngineRenderer/src/render/Renderer/渲染器.h"
 #include "World/区块/区块坐标.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     /*
     地形网格集

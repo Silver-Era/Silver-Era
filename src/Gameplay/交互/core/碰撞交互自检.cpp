@@ -7,7 +7,7 @@
 #include "World/对象/演员系统.h"
 #include "World/对象/组件集.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     namespace
     {

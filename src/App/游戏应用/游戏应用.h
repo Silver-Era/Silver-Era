@@ -29,7 +29,7 @@
 #include "App/模块/模块注册表.h"
 #include "Presentation/渲染资源/资源缓存.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     //游戏模块（完整定义见 游戏模块.h；此处仅前置声明）
     class 游戏模块;

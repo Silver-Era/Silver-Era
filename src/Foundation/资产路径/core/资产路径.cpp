@@ -6,7 +6,7 @@
 #include "Engine/EngineFoundation/src/detail/methods/文件路径获取.h"
 #include "Engine/EngineFoundation/src/detail/methods/路径字符串转换.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     std::filesystem::path 可执行文件目录(void)
     {

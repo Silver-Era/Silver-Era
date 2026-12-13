@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace Sliver_Era
+namespace SilverEra
 {
     // 地形高度范围（含）
     inline constexpr std::int32_t 地形高度最小 = 2;

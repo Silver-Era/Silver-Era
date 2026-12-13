@@ -5,7 +5,7 @@
 #include "Engine/EngineRenderer/src/render/UI/用户界面.h"
 #include "Gameplay/物品/合成配方.h"
 
-namespace Sliver_Era
+namespace SilverEra
 {
     /*
     合成界面
