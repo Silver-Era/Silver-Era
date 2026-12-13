@@ -4,6 +4,7 @@
 
 #include "Foundation/运行日志/运行日志.h"
 #include "World/地形/地形网格.h"
+#include "World/地形/地形生成.h"
 
 namespace SilverEra
 {
@@ -106,24 +107,50 @@ namespace SilverEra
         const std::uint64_t seed = 20261212;
 
         //自高处垂直向下必然命中，距离约等于离地高度
-        const float origin[3] = { 0.5f, 30.0f, 0.5f };
+        //新地形起伏很大，原点附近可能是高山：优先选一块 2×2 等高的平原作为测试列
+        std::int32_t test_x = 0;
+        std::int32_t test_z = 0;
+        for (std::int32_t radius = 0; radius <= 96; radius += 4)
+            for (std::int32_t dz = -radius; dz <= radius; dz += 4)
+                for (std::int32_t dx = -radius; dx <= radius; dx += 4)
+                {
+                    const 地形列 column = 地形列生成(seed, dx, dz);
+                    //平原最平坦，射线交点可预期
+                    if (column.类型 != 地形类型::平原)
+                        continue;
+                    const std::int32_t h00 = 地形高度生成(seed, dx, dz);
+                    const std::int32_t h10 = 地形高度生成(seed, dx + 1, dz);
+                    const std::int32_t h01 = 地形高度生成(seed, dx, dz + 1);
+                    const std::int32_t h11 = 地形高度生成(seed, dx + 1, dz + 1);
+                    //要求 2×2 列高一致，避免微坡影响水平射线判定
+                    if (h00 != h10 || h00 != h01 || h00 != h11)
+                        continue;
+                    test_x = dx;
+                    test_z = dz;
+                    radius = 96;
+                    dz = radius;
+                    dx = radius;
+                }
+        const float test_center_x = static_cast<float>(test_x) + 0.5f;
+        const float test_center_z = static_cast<float>(test_z) + 0.5f;
+        const float surface = 地形顶面高度(seed, test_x, test_z);
+        const float origin[3] = { test_center_x, surface + 20.0f, test_center_z };
         const float down[3] = { 0.0f, -1.0f, 0.0f };
         地形命中 hit;
         ok = 检查(地形射线命中(origin, down, 100.0f, seed, hit), "垂直向下命中") && ok;
         if (hit.命中)
         {
-            const float surface = 地形顶面高度(seed, 0, 0);
             ok = 检查(std::fabs(hit.位置[1] - surface) <= 0.05f, "交点落在地表") && ok;
-            ok = 检查(std::fabs(hit.距离 - (30.0f - surface)) <= 0.05f, "命中距离正确") && ok;
+            ok = 检查(std::fabs(hit.距离 - 20.0f) <= 0.05f, "命中距离正确") && ok;
         }
 
-        //水平射线在地表之上不命中
-        const float level[3] = { 0.5f, 40.0f, 0.5f };
+        //水平射线在地表之上不命中（贴地 4 格、只走 2 格，2×2 平地必不命中）
+        const float level[3] = { test_center_x, surface + 4.0f, test_center_z };
         const float flat[3] = { 1.0f, 0.0f, 0.0f };
-        ok = 检查(!地形射线命中(level, flat, 20.0f, seed, hit), "高空水平射线不命中") && ok;
+        ok = 检查(!地形射线命中(level, flat, 2.0f, seed, hit), "高空水平射线不命中") && ok;
 
         //距离上界：过短则不命中
-        const float short_origin[3] = { 0.5f, 100.0f, 0.5f };
+        const float short_origin[3] = { test_center_x, surface + 100.0f, test_center_z };
         ok = 检查(!地形射线命中(short_origin, down, 10.0f, seed, hit), "超出距离不命中") && ok;
 
         //零方向拒绝

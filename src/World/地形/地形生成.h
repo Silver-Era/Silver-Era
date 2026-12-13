@@ -7,8 +7,8 @@
 namespace SilverEra
 {
     // 地形高度范围（含；实际起伏由玩法参数「世界」组的地貌参数决定）
-    inline constexpr std::int32_t 地形高度最小 = 0;
-    inline constexpr std::int32_t 地形高度最大 = 80;
+    inline constexpr std::int32_t 地形高度最小 = -8;
+    inline constexpr std::int32_t 地形高度最大 = 160;
 
     /*
     地形列

@@ -228,6 +228,10 @@ namespace SilverEra
         std::int32_t type_counts[12] = {};
         std::int32_t plain_low = 地形高度最大;
         std::int32_t plain_high = 地形高度最小;
+        std::int32_t peak_x = 0;
+        std::int32_t peak_z = 0;
+        std::int32_t pit_x = 0;
+        std::int32_t pit_z = 0;
         for (std::int32_t z = -256; z < 256; z += 4)
             for (std::int32_t x = -256; x < 256; x += 4)
             {
@@ -235,6 +239,16 @@ namespace SilverEra
                 const std::int32_t sample = static_cast<std::int32_t>(std::lround(column.高度));
                 lowest = std::min(lowest, sample);
                 highest = std::max(highest, sample);
+                if (sample == highest)
+                {
+                    peak_x = x;
+                    peak_z = z;
+                }
+                if (sample == lowest)
+                {
+                    pit_x = x;
+                    pit_z = z;
+                }
                 //高山：明显高于丘陵层的列
                 if (sample >= 20)
                     ++mountain_columns;
@@ -256,13 +270,13 @@ namespace SilverEra
             if (count > 0)
                 ++covered;
         }
-        日志信息("地形网格自检：高度 {}..{}（高山列 {}，谷地列 {}），类型覆盖 {}/12，平原高度 {}..{}",
-            lowest, highest, mountain_columns, valley_columns, covered, plain_low, plain_high);
+        日志信息("地形网格自检：高度 {}..{}（最高列 {}，{}；最低列 {}，{}），类型覆盖 {}/12，平原高度 {}..{}",
+            lowest, highest, peak_x, peak_z, pit_x, pit_z, covered, plain_low, plain_high);
         日志信息("地形网格自检：海洋 {} 浅海 {} 沙滩 {} 平原 {} 丘陵 {} 山地 {} 高山 {} 雪峰 {} 盆地 {} 深谷 {} 河谷 {} 高原 {}",
             type_counts[0], type_counts[1], type_counts[2], type_counts[3], type_counts[4],
             type_counts[5], type_counts[6], type_counts[7], type_counts[8], type_counts[9],
             type_counts[10], type_counts[11]);
-        ok = 检查(highest - lowest >= 30, "地形存在明显起伏") && ok;
+        ok = 检查(highest - lowest >= 60, "地形存在明显起伏") && ok;
         ok = 检查(covered >= 10, "覆盖至少 10 种地形") && ok;
         ok = 检查(type_counts[0] > 0 && type_counts[1] > 0, "存在海洋与浅海") && ok;
         ok = 检查(plain_high - plain_low <= 5, "平原足够平坦") && ok;

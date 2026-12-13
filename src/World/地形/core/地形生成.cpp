@@ -206,7 +206,8 @@ namespace SilverEra
         const float 山脉上限 = 参数.地形山脉密度 + 0.12f > 1.0f
             ? 1.0f : 参数.地形山脉密度 + 0.12f;
         const float 山脉场 = 平滑阶梯(山脉噪声, 山脉下限, 山脉上限);
-        const float 山脊 = 脊线采样(seed ^ 0x510e527full, fx, fz, 80.0f, 3);
+        //山脊：三层细节、更大格距，形成成片山体而非碎刺
+        const float 山脊 = 脊线采样(seed ^ 0x510e527full, fx, fz, 120.0f, 3);
         //高原（成片抬升的平顶）
         const float 高原场 = 平滑阶梯(平滑阶梯(
             分形采样(seed ^ 0x1f83d9abull, fx, fz, 300.0f, 2), 0.30f, 0.70f), 0.55f, 0.72f);
