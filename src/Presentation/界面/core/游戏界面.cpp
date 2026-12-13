@@ -91,20 +91,20 @@ namespace SilverEra
         const float decor_width = 外观数值("界面.装饰线宽", 130.0f);
         const float decor_height = 外观数值("界面.装饰线高", 2.0f);
         const float decor_dot_edge = 外观数值("界面.装饰点边长", 10.0f);
-        ui->panel_create(菜单面板,
+        装饰线左 = ui->panel_create(菜单面板,
             SilverEngine::Ui_Rect{ center_x - (decor_width + 16.0f) * scale_x,
                 decor_y * scale_y, decor_width * scale_x, decor_height * scale_y },
             装饰色);
-        ui->panel_create(菜单面板,
+        装饰线右 = ui->panel_create(菜单面板,
             SilverEngine::Ui_Rect{ center_x + 16.0f * scale_x, decor_y * scale_y,
                 decor_width * scale_x, decor_height * scale_y },
             装饰色);
-        const SilverEngine::Ui_Handle decor_dot = ui->panel_create(菜单面板,
+        装饰点 = ui->panel_create(菜单面板,
             SilverEngine::Ui_Rect{ center_x - decor_dot_edge * 0.5f * scale_x,
                 (decor_y - decor_dot_edge * 0.5f + decor_height * 0.5f) * scale_y,
                 decor_dot_edge * scale_x, decor_dot_edge * scale_y },
             装饰色);
-        ui->corner_radius_set(decor_dot, decor_dot_edge * 0.5f * scale_x);
+        ui->corner_radius_set(装饰点, decor_dot_edge * 0.5f * scale_x);
 
         //副标题
         const float subtitle_width = 外观数值("界面.副标题宽", 400.0f);
@@ -115,6 +115,7 @@ namespace SilverEra
                 subtitle_width * scale_x, subtitle_height * scale_y },
             "生存 · 建造 · 探索",
             外观颜色("界面.副标题文字", 0.78f, 0.82f, 0.88f, 1.0f));
+        副标题 = subtitle;
         ui->text_halign_set(subtitle, SilverEngine::Ui_Align::Center);
 
         // 开始 / 设置 / 退出按钮（圆角 + 描边）
@@ -152,7 +153,8 @@ namespace SilverEra
         // 任一控件创建失败
         if (准星横 == 0 || 准星竖 == 0 || 准星点 == 0 || 信息标签 == 0
             || 菜单面板 == 0 || 标题标签 == 0 || 开始按钮 == 0 || 设置按钮 == 0
-            || 退出按钮 == 0)
+            || 退出按钮 == 0 || 副标题 == 0 || 装饰线左 == 0 || 装饰线右 == 0
+            || 装饰点 == 0)
         {
             SilverEngine::logger.error("游戏界面：控件创建失败");
             return false;
@@ -177,6 +179,10 @@ namespace SilverEra
         开始按钮 = 0;
         设置按钮 = 0;
         退出按钮 = 0;
+        副标题 = 0;
+        装饰线左 = 0;
+        装饰线右 = 0;
+        装饰点 = 0;
         退出请求 = false;
         设置请求 = false;
     }
@@ -208,6 +214,14 @@ namespace SilverEra
             ++count;
         if (退出按钮 != 0)
             ++count;
+        if (副标题 != 0)
+            ++count;
+        if (装饰线左 != 0)
+            ++count;
+        if (装饰线右 != 0)
+            ++count;
+        if (装饰点 != 0)
+            ++count;
         return count;
     }
 
@@ -235,6 +249,11 @@ namespace SilverEra
         ui->visible_set(开始按钮, visible);
         ui->visible_set(设置按钮, visible);
         ui->visible_set(退出按钮, visible);
+        //副标题与装饰（句柄登记后随菜单一起隐藏，避免残留在画面上）
+        ui->visible_set(副标题, visible);
+        ui->visible_set(装饰线左, visible);
+        ui->visible_set(装饰线右, visible);
+        ui->visible_set(装饰点, visible);
 
         // HUD 与菜单互斥
         ui->visible_set(准星横, !visible);

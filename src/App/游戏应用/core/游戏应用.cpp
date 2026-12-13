@@ -365,15 +365,27 @@ namespace SilverEra
             config.相机注视[0], config.相机注视[1], config.相机注视[2]);
         renderer.scene().camera_fov_set(config.相机视场角);
         renderer.scene().camera_near_far_set(config.相机近平面, config.相机远平面);
-        //清屏色与方向光
+        //清屏色（首帧前占位，随后由光照系统按天空色覆写）
         renderer.scene().clear_color_set(config.清屏色);
-        renderer.scene().light_set(config.光照方向, config.光照颜色, config.光照强度, config.环境光);
+
+        //光照配置（缺省时使用内置默认值）
+        const std::filesystem::path 光照路径 =
+            资产路径(std::filesystem::path(u8"config/光照.json"));
+        光照配置 光照参数{};
+        const bool 光照已加载 = 光照配置加载(光照路径, 光照参数);
+        光照.配置设置(光照参数);
+        光照.静态设置应用(renderer);
+        光照监视.路径设置(光照路径);
+        if (光照已加载)
+            光照监视.记录();
+        SilverEngine::logger.info("光照：光照配置{}（{}）", 光照已加载 ? "已加载" : "使用默认值",
+            路径文本(光照路径));
 
         //世界钟：按玩法参数的一日时长与启动配置的起始时刻建立并应用首帧光照
         世界钟.初始化(玩法参数获取().世界一天秒数, config.起始时刻);
         世界光照明应用();
-        SilverEngine::logger.info("世界：时间 {:.2f} 时（{}）",
-            世界钟.时刻获取(), 世界钟.天气名称获取());
+        SilverEngine::logger.info("世界：时间 {:.2f} 时（{}），点光源 {} 盏",
+            世界钟.时刻获取(), 世界钟.天气名称获取(), 光照.最近点光源数量获取());
 
         //配方表：默认转换配方 → 外部合成配方覆盖
         const std::filesystem::path 合成配方路径 =
@@ -1018,6 +1030,17 @@ namespace SilverEra
                         设置.分辨率宽度, 设置.分辨率高度);
                     窗口尺寸应用(设置.分辨率宽度, 设置.分辨率高度);
                 }
+            }
+        }
+        //光照配置热重载：昼夜曲线、雾、点光源与阴影参数即时生效
+        if (光照监视.变更检测(dt))
+        {
+            光照配置 新光照{};
+            if (光照配置加载(光照监视.路径获取(), 新光照))
+            {
+                光照.配置设置(新光照);
+                光照.静态设置应用(renderer);
+                SilverEngine::logger.info("配置：光照配置已热重载");
             }
         }
     }
@@ -1743,11 +1766,33 @@ namespace SilverEra
 
     void 游戏应用::世界光照明应用(void)
     {
-        //世界钟推导的光照参数
-        const 光照参数 light = 世界钟.光照获取();
-        //写入场景光照与清屏色
-        renderer.scene().light_set(light.方向, light.颜色, light.强度, light.环境光);
-        renderer.scene().clear_color_set(light.清屏色);
+        //玩家位置（未创建时退回启动相机位置）
+        float 玩家位置[3] = { config.相机位置[0], config.相机位置[1], config.相机位置[2] };
+        if (玩家 != nullptr)
+        {
+            const 玩家状态& 状态 = 玩家->状态获取();
+            玩家位置[0] = 状态.position[0];
+            玩家位置[1] = 状态.position[1];
+            玩家位置[2] = 状态.position[2];
+        }
+
+        //发光掉落物位置（实际登记数量由光照配置的上限约束）
+        点光源输入 点光[8] = {};
+        std::uint32_t 点光数量 = 0;
+        for (std::int32_t index = 0; index < 掉落物.容量() && 点光数量 < 8; ++index)
+        {
+            const 掉落实体 drop = 掉落物.快照获取(index);
+            //跳过空槽
+            if (!drop.活动)
+                continue;
+            点光[点光数量].位置[0] = drop.position[0];
+            点光[点光数量].位置[1] = drop.position[1];
+            点光[点光数量].位置[2] = drop.position[2];
+            ++点光数量;
+        }
+
+        //交给光照系统统一写入场景（方向光/环境光/天空色/雾/点光源）
+        光照.应用(renderer, 世界钟, 玩家位置, 点光, 点光数量);
     }
 
     void 游戏应用::transform_build(float out[16], const float position[3], float yaw,

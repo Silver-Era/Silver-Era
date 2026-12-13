@@ -17,6 +17,7 @@
 #include "World/地形/地形网格.h"
 #include "World/区块/地形流式.h"
 #include "World/时间/世界时间.h"
+#include "World/光照/光照.h"
 #include "World/性能/世界性能.h"
 #include "Gameplay/物品/物品栏.h"
 #include "Gameplay/资源/资源点.h"
@@ -254,6 +255,7 @@ int main(int argc, char** argv)
         report("地形网格", SilverEra::地形网格自检运行());
         report("地形流式", SilverEra::地形流式自检运行());
         report("世界时间", SilverEra::世界时间自检运行());
+        report("光照", SilverEra::光照自检运行());
         report("世界性能", SilverEra::世界性能自检运行());
         report("物品栏", SilverEra::物品栏自检运行());
         report("资源点", SilverEra::资源点自检运行());

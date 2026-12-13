@@ -63,6 +63,13 @@ namespace SilverEra
         SilverEngine::Ui_Handle 设置按钮 = 0;
         // 退出按钮
         SilverEngine::Ui_Handle 退出按钮 = 0;
+        // 副标题
+        SilverEngine::Ui_Handle 副标题 = 0;
+        // 装饰线（左 / 右）
+        SilverEngine::Ui_Handle 装饰线左 = 0;
+        SilverEngine::Ui_Handle 装饰线右 = 0;
+        // 装饰圆点
+        SilverEngine::Ui_Handle 装饰点 = 0;
         // 菜单是否显示
         bool 菜单显示 = true;
         // 退出请求

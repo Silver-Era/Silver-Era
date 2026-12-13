@@ -7,6 +7,7 @@
 #include "World/区块/地形流式.h"
 #include "World/地形/地形网格集.h"
 #include "World/时间/世界时间.h"
+#include "World/光照/光照.h"
 #include "World/性能/世界性能.h"
 #include "World/实体/实体.h"
 #include "World/实体/玩家.h"
@@ -187,6 +188,10 @@ namespace SilverEra
         游戏设置 设置{};
         //世界时间与天气
         世界时间 世界钟{};
+        //光照系统（昼夜曲线/雾/点光源/方向光阴影）
+        光照系统 光照{};
+        //光照配置监视
+        配置监视 光照监视{};
         //世界重建耗时采样
         性能采样器 世界重建采样{};
         //玩家物品栏
