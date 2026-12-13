@@ -139,6 +139,9 @@ namespace SilverEra
         point.列X = world_x;
         point.列Z = world_z;
         point.高度 = 地形顶面高度(seed, world_x, world_z);
+        //水下与贴水面低滩不生成资源点，避免海底长树
+        if (point.高度 <= params.地形海平面 + 0.5f)
+            return false;
 
         out = point;
         return true;

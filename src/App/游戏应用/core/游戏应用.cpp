@@ -32,26 +32,86 @@ namespace SilverEra
 {
     namespace
     {
-        //按群系取区块主色（高山按雪线向雪色过渡）
-        void 群系颜色获取(群系类型 biome, std::int32_t surface_height, float out[4])
+        //按地形类型取区块主色（雪线以上向雪色过渡）
+        void 地形颜色获取(地形类型 type, std::int32_t surface_height, float out[4])
         {
-            switch (biome)
+            switch (type)
             {
-            case 群系类型::沙漠:
-                out[0] = 0.78f; out[1] = 0.70f; out[2] = 0.42f; out[3] = 1.0f;
-                break;
-            case 群系类型::雪原:
-                out[0] = 0.82f; out[1] = 0.86f; out[2] = 0.90f; out[3] = 1.0f;
-                break;
-            case 群系类型::森林:
-                out[0] = 0.18f; out[1] = 0.46f; out[2] = 0.18f; out[3] = 1.0f;
-                break;
-            case 群系类型::平原:
-                out[0] = 0.32f; out[1] = 0.62f; out[2] = 0.26f; out[3] = 1.0f;
+            case 地形类型::海洋:
+            {
+                const SilverEngine::Ui_Color c = 外观颜色("地形.色.海洋", 0.06f, 0.16f, 0.24f, 1.0f);
+                out[0] = c.r; out[1] = c.g; out[2] = c.b; out[3] = 1.0f;
                 break;
             }
+            case 地形类型::浅海:
+            {
+                const SilverEngine::Ui_Color c = 外观颜色("地形.色.浅海", 0.12f, 0.34f, 0.42f, 1.0f);
+                out[0] = c.r; out[1] = c.g; out[2] = c.b; out[3] = 1.0f;
+                break;
+            }
+            case 地形类型::沙滩:
+            {
+                const SilverEngine::Ui_Color c = 外观颜色("地形.色.沙滩", 0.80f, 0.74f, 0.52f, 1.0f);
+                out[0] = c.r; out[1] = c.g; out[2] = c.b; out[3] = 1.0f;
+                break;
+            }
+            case 地形类型::平原:
+            {
+                const SilverEngine::Ui_Color c = 外观颜色("地形.色.平原", 0.36f, 0.60f, 0.28f, 1.0f);
+                out[0] = c.r; out[1] = c.g; out[2] = c.b; out[3] = 1.0f;
+                break;
+            }
+            case 地形类型::丘陵:
+            {
+                const SilverEngine::Ui_Color c = 外观颜色("地形.色.丘陵", 0.30f, 0.50f, 0.24f, 1.0f);
+                out[0] = c.r; out[1] = c.g; out[2] = c.b; out[3] = 1.0f;
+                break;
+            }
+            case 地形类型::山地:
+            {
+                const SilverEngine::Ui_Color c = 外观颜色("地形.色.山地", 0.36f, 0.40f, 0.30f, 1.0f);
+                out[0] = c.r; out[1] = c.g; out[2] = c.b; out[3] = 1.0f;
+                break;
+            }
+            case 地形类型::高山:
+            {
+                const SilverEngine::Ui_Color c = 外观颜色("地形.色.高山", 0.42f, 0.42f, 0.44f, 1.0f);
+                out[0] = c.r; out[1] = c.g; out[2] = c.b; out[3] = 1.0f;
+                break;
+            }
+            case 地形类型::雪峰:
+            {
+                const SilverEngine::Ui_Color c = 外观颜色("地形.色.雪峰", 0.94f, 0.95f, 0.98f, 1.0f);
+                out[0] = c.r; out[1] = c.g; out[2] = c.b; out[3] = 1.0f;
+                break;
+            }
+            case 地形类型::盆地:
+            {
+                const SilverEngine::Ui_Color c = 外观颜色("地形.色.盆地", 0.30f, 0.44f, 0.26f, 1.0f);
+                out[0] = c.r; out[1] = c.g; out[2] = c.b; out[3] = 1.0f;
+                break;
+            }
+            case 地形类型::深谷:
+            {
+                const SilverEngine::Ui_Color c = 外观颜色("地形.色.深谷", 0.26f, 0.30f, 0.28f, 1.0f);
+                out[0] = c.r; out[1] = c.g; out[2] = c.b; out[3] = 1.0f;
+                break;
+            }
+            case 地形类型::河谷:
+            {
+                const SilverEngine::Ui_Color c = 外观颜色("地形.色.河谷", 0.34f, 0.52f, 0.34f, 1.0f);
+                out[0] = c.r; out[1] = c.g; out[2] = c.b; out[3] = 1.0f;
+                break;
+            }
+            case 地形类型::高原:
+            {
+                const SilverEngine::Ui_Color c = 外观颜色("地形.色.高原", 0.50f, 0.48f, 0.34f, 1.0f);
+                out[0] = c.r; out[1] = c.g; out[2] = c.b; out[3] = 1.0f;
+                break;
+            }
+            }
             //雪线：高于阈值的区块向雪色过渡（外观可配）
-            const float 雪线 = 外观数值("地形.雪线高度", 26.0f);
+            const float 雪线 = 外观数值("地形.雪线高度", 44.0f);
             const float 过渡 = 外观数值("地形.雪线过渡", 8.0f);
             const float t = (static_cast<float>(surface_height) - 雪线)
                 / (过渡 > 0.01f ? 过渡 : 0.01f);
@@ -492,6 +552,43 @@ namespace SilverEra
         if (spawn_state.position[1] < static_cast<float>(spawn_top) + 1.0f)
             玩家->位置设置(spawn_state.position[0], static_cast<float>(spawn_top) + 1.0f,
                 spawn_state.position[2]);
+
+        //出生点若在水域，向四周搜索最近的干燥陆地
+        if (地形类型为水域(地形列生成(存档.种子, spawn_x, spawn_z).类型))
+        {
+            const float 海平面 = 玩法参数获取().地形海平面;
+            bool 已找到 = false;
+            float 陆地x = 0.0f;
+            float 陆地y = 0.0f;
+            float 陆地z = 0.0f;
+            for (int radius = 4; radius <= 160 && !已找到; radius += 4)
+            {
+                for (int dz = -radius; dz <= radius && !已找到; dz += 8)
+                    for (int dx = -radius; dx <= radius && !已找到; dx += 8)
+                    {
+                        const std::int32_t 列x = spawn_x + dx;
+                        const std::int32_t 列z = spawn_z + dz;
+                        const 地形列 候选 = 地形列生成(存档.种子, 列x, 列z);
+                        //跳过水域与贴近水面的低滩
+                        if (地形类型为水域(候选.类型) || 候选.高度 < 海平面 + 1.0f)
+                            continue;
+                        陆地x = static_cast<float>(列x) + 0.5f;
+                        陆地z = static_cast<float>(列z) + 0.5f;
+                        陆地y = 候选.高度 + 1.0f;
+                        已找到 = true;
+                    }
+            }
+            if (已找到)
+            {
+                玩家->位置设置(陆地x, 陆地y, 陆地z);
+                SilverEngine::logger.info("框架：出生点位于水域，已移至最近陆地 ({:.1f}, {:.1f})",
+                    陆地x, 陆地z);
+            }
+            else
+            {
+                SilverEngine::logger.warn("框架：附近未找到陆地，出生点保留在水域上方");
+            }
+        }
         SilverEngine::logger.info("框架：玩家实体 槽位 {} 代际 {}（脚底 y {:.2f}）",
             玩家实体.index(), 玩家实体.generation(), 玩家->状态获取().position[1]);
 
@@ -1737,14 +1834,34 @@ namespace SilverEra
                 static_cast<float>(key.x * 区块边长), 0.0f,
                 static_cast<float>(key.z * 区块边长) };
             transform_build(chunk_transform, chunk_position, 0.0f, unit_scale);
-            //按区块原点群系着色，区分沙漠/雪原/森林/平原；高山按雪线转白
-            const 群系类型 biome = 群系获取(存档.种子,
-                key.x * 区块边长, key.z * 区块边长);
-            const std::int32_t chunk_height = 地形高度生成(存档.种子,
+            //按区块中心列的地形类型着色（平原/丘陵/山地/高山/雪峰/盆地/深谷/河谷/高原/海洋…）
+            const 地形列 chunk_column = 地形列生成(存档.种子,
                 key.x * 区块边长 + 区块边长 / 2, key.z * 区块边长 + 区块边长 / 2);
             float chunk_color[4] = {};
-            群系颜色获取(biome, chunk_height, chunk_color);
+            地形颜色获取(chunk_column.类型,
+                static_cast<std::int32_t>(chunk_column.高度), chunk_color);
             renderer.resource().mesh_draw(handle, chunk_transform, chunk_color);
+        }
+
+        //海平面水面：按区块铺半透明水片（地形高于水面的部分自然遮挡）
+        if (cube_mesh != 0)
+        {
+            const float 海平面 = 玩法参数获取().地形海平面;
+            const SilverEngine::Ui_Color 水色 = 外观颜色("地形.水色",
+                0.10f, 0.32f, 0.55f, 0.62f);
+            const float 水rgba[4] = { 水色.r, 水色.g, 水色.b, 水色.a };
+            for (const 区块坐标& key : 流式.区块集获取())
+            {
+                float water_transform[16] = {};
+                const float water_position[3] = {
+                    static_cast<float>(key.x * 区块边长) + static_cast<float>(区块边长) * 0.5f,
+                    海平面 + 0.06f,
+                    static_cast<float>(key.z * 区块边长) + static_cast<float>(区块边长) * 0.5f };
+                const float water_scale[3] = {
+                    static_cast<float>(区块边长), 0.08f, static_cast<float>(区块边长) };
+                transform_build(water_transform, water_position, 0.0f, water_scale);
+                renderer.resource().mesh_draw(cube_mesh, water_transform, 水rgba);
+            }
         }
 
         //世界掉落物：小型旋转立方体

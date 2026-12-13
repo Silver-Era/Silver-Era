@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <fstream>
 
 #include "Engine/EngineFoundation/src/detail/methods/路径字符串转换.h"
@@ -219,15 +220,19 @@ namespace SilverEra
         ok = 检查(近似(地形顶面高度(seed, 3, -7), static_cast<float>(height) + 1.0f, 1e-6f),
             "顶面高度为列高度加一") && ok;
 
-        //地形起伏：大范围采样（跨多个山脉单元）确认同时存在高山与谷地
+        //地形起伏与类型覆盖：大范围采样（跨多个地貌单元）
         std::int32_t lowest = 地形高度最大;
         std::int32_t highest = 地形高度最小;
         std::int32_t mountain_columns = 0;
         std::int32_t valley_columns = 0;
+        std::int32_t type_counts[12] = {};
+        std::int32_t plain_low = 地形高度最大;
+        std::int32_t plain_high = 地形高度最小;
         for (std::int32_t z = -256; z < 256; z += 4)
             for (std::int32_t x = -256; x < 256; x += 4)
             {
-                const std::int32_t sample = 地形列高度(seed, x, z);
+                const 地形列 column = 地形列生成(seed, x, z);
+                const std::int32_t sample = static_cast<std::int32_t>(std::lround(column.高度));
                 lowest = std::min(lowest, sample);
                 highest = std::max(highest, sample);
                 //高山：明显高于丘陵层的列
@@ -236,12 +241,32 @@ namespace SilverEra
                 //谷地：贴近最低层的列
                 if (sample <= 6)
                     ++valley_columns;
+                ++type_counts[static_cast<std::size_t>(column.类型)];
+                //平原必须足够平坦（避免全局噪声把平地也做凹凸）
+                if (column.类型 == 地形类型::平原)
+                {
+                    plain_low = std::min(plain_low, sample);
+                    plain_high = std::max(plain_high, sample);
+                }
             }
-        日志信息("地形网格自检：采样高度 {}..{}（高山列 {}，谷地列 {}）",
-            lowest, highest, mountain_columns, valley_columns);
-        ok = 检查(highest - lowest >= 14, "地形存在明显起伏") && ok;
-        ok = 检查(mountain_columns >= 64, "存在高山区域") && ok;
-        ok = 检查(valley_columns >= 64, "存在谷地区域") && ok;
+        //类型覆盖统计
+        std::int32_t covered = 0;
+        for (const std::int32_t count : type_counts)
+        {
+            if (count > 0)
+                ++covered;
+        }
+        日志信息("地形网格自检：高度 {}..{}（高山列 {}，谷地列 {}），类型覆盖 {}/12，平原高度 {}..{}",
+            lowest, highest, mountain_columns, valley_columns, covered, plain_low, plain_high);
+        日志信息("地形网格自检：海洋 {} 浅海 {} 沙滩 {} 平原 {} 丘陵 {} 山地 {} 高山 {} 雪峰 {} 盆地 {} 深谷 {} 河谷 {} 高原 {}",
+            type_counts[0], type_counts[1], type_counts[2], type_counts[3], type_counts[4],
+            type_counts[5], type_counts[6], type_counts[7], type_counts[8], type_counts[9],
+            type_counts[10], type_counts[11]);
+        ok = 检查(highest - lowest >= 30, "地形存在明显起伏") && ok;
+        ok = 检查(covered >= 10, "覆盖至少 10 种地形") && ok;
+        ok = 检查(type_counts[0] > 0 && type_counts[1] > 0, "存在海洋与浅海") && ok;
+        ok = 检查(plain_high - plain_low <= 5, "平原足够平坦") && ok;
+        ok = 检查(mountain_columns >= 64 && valley_columns >= 64, "存在高山与谷地") && ok;
 
         //网格规模与法线
         const 区块坐标 key{ 0, 0, 0 };

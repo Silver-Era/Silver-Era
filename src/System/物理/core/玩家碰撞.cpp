@@ -13,6 +13,7 @@
 #include "Foundation/玩法参数/玩法参数.h"
 #include "Foundation/运行日志/运行日志.h"
 #include "World/地形/地形网格.h"
+#include "World/地形/地形生成.h"
 
 namespace SilverEra
 {
@@ -559,18 +560,54 @@ namespace SilverEra
 
         //单步时长
         const float step = 1.0f / 60.0f;
-        //目标列的地表高度
-        const float surface = 地形顶面高度(seed, 0, 0);
+        //目标列的地表高度（新地形含山地与河谷，原点附近未必平坦：优先找一块平原）
+        std::int32_t test_x = 0;
+        std::int32_t test_z = 0;
+        bool found_plain = false;
+        bool found_flat = false;
+        for (std::int32_t radius = 0; radius <= 96; radius += 4)
+            for (std::int32_t dz = -radius; dz <= radius; dz += 4)
+                for (std::int32_t dx = -radius; dx <= radius; dx += 4)
+                {
+                    const 地形列 column = 地形列生成(seed, dx, dz);
+                    //平原最平坦，适合验证落地与站立
+                    if (column.类型 != 地形类型::平原)
+                        continue;
+                    if (!found_plain)
+                    {
+                        test_x = dx;
+                        test_z = dz;
+                        found_plain = true;
+                    }
+                    //优先选 2×2 列高完全一致的平地，避免微坡影响着地判定
+                    const std::int32_t h00 = 地形高度生成(seed, dx, dz);
+                    const std::int32_t h10 = 地形高度生成(seed, dx + 1, dz);
+                    const std::int32_t h01 = 地形高度生成(seed, dx, dz + 1);
+                    const std::int32_t h11 = 地形高度生成(seed, dx + 1, dz + 1);
+                    if (h00 == h10 && h00 == h01 && h00 == h11)
+                    {
+                        test_x = dx;
+                        test_z = dz;
+                        found_flat = true;
+                        break;
+                    }
+                }
+        if (!found_plain)
+            日志警告("玩家碰撞自检：附近未找到平原，退回原点测试");
+        const float surface = 地形顶面高度(seed, test_x, test_z);
+        const float test_center_x = static_cast<float>(test_x) + 0.5f;
+        const float test_center_z = static_cast<float>(test_z) + 0.5f;
 
         //落地：自高处下落后停在地表附近
         玩家状态 state;
-        state.position[0] = 0.5f;
+        state.position[0] = test_center_x;
         state.position[1] = surface + 6.0f;
-        state.position[2] = 0.5f;
+        state.position[2] = test_center_z;
         state.velocity[0] = 0.0f;
         state.velocity[1] = 0.0f;
         state.velocity[2] = 0.0f;
-        ok = 检查(collision.位置同步(0.5f, surface + 6.0f, 0.5f), "瞬移同步") && ok;
+        ok = 检查(collision.位置同步(test_center_x, surface + 6.0f, test_center_z),
+            "瞬移同步") && ok;
         for (int index = 0; index < 240; ++index)
         {
             //仅施加重力
