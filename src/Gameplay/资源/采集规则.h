@@ -31,6 +31,8 @@ namespace SilverEra
         bool 配置加载(const nlohmann::json& config);
         //从配置文件加载（取不到或非法时保留旧表）
         bool 规则加载(const std::filesystem::path& path);
+        //采集耗时查询（取该碰撞对效应时长的最大值；无规则返回 0 表示不可采集）
+        float 耗时查询(工具类型 tool, 资源类型 type) const;
         //产出查询（工具 × 资源 → 掉落表；无规则返回假且清空结果）
         bool 产出查询(工具类型 tool, 资源类型 type, 掉落表& out) const;
         //底层效应表

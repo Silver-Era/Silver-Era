@@ -74,6 +74,8 @@ namespace SilverEra
                     effect["attribute"] = 物品类型名称(item.物品);
                     effect["op"] = "add";
                     effect["amount"] = static_cast<double>(item.数量);
+                    //采集耗时随碰撞对写入效应时长
+                    effect["duration"] = static_cast<double>(采集耗时(type, tool));
                     effects.push_back(effect);
                 }
 
@@ -108,6 +110,24 @@ namespace SilverEra
         if (!配置读取(path, root))
             return false;
         return 配置加载(root);
+    }
+
+    float 采集规则::耗时查询(工具类型 tool, 资源类型 type) const
+    {
+        //查碰撞对
+        const std::vector<Effect_Desc>* effects =
+            表.pair_seek(工具类型编号(tool), 资源类型编号(type));
+        if (effects == nullptr)
+            return 0.0f;
+
+        //取该碰撞对效应时长的最大值
+        double duration = 0.0;
+        for (const Effect_Desc& desc : *effects)
+        {
+            if (desc.duration > duration)
+                duration = desc.duration;
+        }
+        return static_cast<float>(duration);
     }
 
     bool 采集规则::产出查询(工具类型 tool, 资源类型 type, 掉落表& out) const
@@ -164,20 +184,28 @@ namespace SilverEra
         掉落表 wood{};
         ok = 检查(rules.产出查询(工具类型::斧, 资源类型::树木, wood)
             && wood.项[0].物品 == 物品类型::木材, "斧可采树木") && ok;
+        //默认耗时与内置采集耗时一致
+        ok = 检查(rules.耗时查询(工具类型::斧, 资源类型::树木)
+            == 采集耗时(资源类型::树木, 工具类型::斧), "斧采树木耗时一致") && ok;
+        ok = 检查(rules.耗时查询(工具类型::镐, 资源类型::树木) == 0.0f,
+            "镐采树木无耗时") && ok;
 
         //不可采组合拒绝
         掉落表 none{};
         ok = 检查(!rules.产出查询(工具类型::镐, 资源类型::树木, none) && none.数量 == 0,
             "镐不可采树木") && ok;
 
-        //配置替换：徒手 × 树木 → 纤维 1
+        //配置替换：徒手 × 树木 → 纤维 1，耗时 1.25 秒
         const nlohmann::json config = nlohmann::json::parse(R"({
             "pairs": [
                 { "source_type": 1, "target_type": 11,
-                  "effects": [ { "effect_id": 1, "attribute": "纤维", "op": "add", "amount": 1 } ] }
+                  "effects": [ { "effect_id": 1, "attribute": "纤维", "op": "add",
+                                 "amount": 1, "duration": 1.25 } ] }
             ]
         })");
         ok = 检查(rules.配置加载(config), "配置替换加载") && ok;
+        ok = 检查(rules.耗时查询(工具类型::徒手, 资源类型::树木) == 1.25f,
+            "配置耗时生效") && ok;
         掉落表 fiber{};
         ok = 检查(rules.产出查询(工具类型::徒手, 资源类型::树木, fiber)
             && fiber.项[0].物品 == 物品类型::纤维 && fiber.项[0].数量 == 1,

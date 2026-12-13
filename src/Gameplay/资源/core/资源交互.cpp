@@ -93,7 +93,7 @@ namespace SilverEra
         有瞄准 = true;
 
         //当前工具不可采集则不累积进度
-        const float cost = 采集耗时(point.类型, tool);
+        const float cost = 规则.耗时查询(tool, point.类型);
         if (!(cost > 0.0f))
         {
             进度 = 0.0f;
