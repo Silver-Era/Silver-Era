@@ -1,0 +1,8 @@
+{
+  "items": [
+    { "item": "木材", "count": 32 },
+    { "item": "纤维", "count": 32 },
+    { "item": "石料", "count": 16 },
+    { "item": "砂砾", "count": 16 }
+  ]
+}

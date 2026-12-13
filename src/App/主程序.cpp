@@ -27,6 +27,7 @@
 #include "Gameplay/交互/碰撞交互.h"
 #include "World/对象/演员系统.h"
 #include "Gameplay/物品/合成配方.h"
+#include "Gameplay/物品/初始物资.h"
 #include "Gameplay/存档/玩法闭环.h"
 #include "World/实体/实体.h"
 #include "World/实体/玩家.h"
@@ -258,6 +259,7 @@ int main(int argc, char** argv)
         report("资源交互", SilverEra::资源交互自检运行());
         report("掉落物", SilverEra::掉落物自检运行());
         report("合成配方", SilverEra::合成自检运行());
+        report("初始物资", SilverEra::初始物资自检运行());
         report("玩法闭环", SilverEra::玩法闭环自检运行());
         report("实体", SilverEra::实体自检运行());
         report("对象", SilverEra::对象自检运行());

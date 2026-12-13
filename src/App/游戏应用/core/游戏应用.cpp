@@ -19,6 +19,7 @@
 #include "Engine/EngineSystem/common/runtime/逻辑帧.h"
 #include "Gameplay/资源/资源交互.h"
 #include "Gameplay/资源/资源点.h"
+#include "Gameplay/物品/初始物资.h"
 #include "World/地形/地形生成.h"
 #include "World/地形/生物群系.h"
 #include "Foundation/资产路径/资产路径.h"
@@ -162,13 +163,15 @@ namespace SilverEra
                 存档.物品栏[index].物品, 存档.物品栏[index].数量);
 
         //空背包给予初始物资，保证快捷栏与放置可直接验证
+        const std::filesystem::path 初始物资路径 =
+            资产路径(std::filesystem::path(u8"config/初始物资.json"));
+        std::error_code 物资文件错误;
+        const bool 初始物资已加载 = std::filesystem::exists(初始物资路径, 物资文件错误);
         if (背包.已用格数() == 0)
         {
-            背包.添加(物品类型::木材, 32);
-            背包.添加(物品类型::纤维, 32);
-            背包.添加(物品类型::石料, 16);
-            背包.添加(物品类型::砂砾, 16);
-            SilverEngine::logger.info("玩法：初始物资已发放");
+            const std::size_t 发放件数 = 初始物资发放(初始物资加载(初始物资路径), 背包);
+            SilverEngine::logger.info("玩法：初始物资已发放 {} 件（{}）", 发放件数,
+                路径文本(初始物资路径));
         }
 
         //用户设置（saves/设置.json）覆盖启动配置
@@ -520,11 +523,13 @@ namespace SilverEra
         相机.视场角设置(config.相机视场角);
 
         //启动配置汇总（各文件加载状态；缺失时对应模块使用内置默认值）
-        SilverEngine::logger.info("配置汇总：输入映射 {} · 玩法参数 {} · 采集规则 {} · 合成配方 {}",
+        SilverEngine::logger.info(
+            "配置汇总：输入映射 {} · 玩法参数 {} · 采集规则 {} · 合成配方 {} · 初始物资 {}",
             输入.映射配置已加载() ? "已加载" : "默认值",
             玩法参数已加载 ? "已加载" : "默认值",
             采集规则已加载 ? "已加载" : "默认值",
-            合成配方已加载 ? "已加载" : "默认值");
+            合成配方已加载 ? "已加载" : "默认值",
+            初始物资已加载 ? "已加载" : "默认值");
 
         //初始化完成即进入游戏中
         if (!state_set(应用状态::游戏中))
