@@ -153,6 +153,20 @@ namespace SilverEra
         //可变启动配置（用户设置可覆盖）
         应用配置 config = config_in;
 
+        //玩法参数（缺省时使用内置默认值，须先于存档恢复、资源点生成与玩家推进）
+        const std::filesystem::path 玩法参数路径 =
+            资产路径(std::filesystem::path(u8"config/玩法参数.json"));
+        玩法参数监视.路径设置(玩法参数路径);
+        const bool 玩法参数已加载 = 玩法参数加载(玩法参数路径);
+        if (玩法参数已加载)
+            玩法参数监视.记录();
+        SilverEngine::logger.info("玩法：玩法参数{}（{}）", 玩法参数已加载 ? "已加载" : "使用默认值",
+            路径文本(玩法参数路径));
+
+        //背包格数与掉落物槽位（启动期容量，热重载不改变）
+        背包.格数设置(玩法参数获取().背包格数);
+        掉落物.初始化(玩法参数获取().掉落物槽位);
+
         //存档：默认新世界 → 尝试读取已有存档
         存档 = 存档默认创建(默认世界种子);
         存档读取(存档文件路径(), 存档);
@@ -187,16 +201,6 @@ namespace SilverEra
 
         //记录最终启动配置
         this->config = config;
-
-        //玩法参数（缺省时使用内置默认值，须先于资源点生成与玩家推进）
-        const std::filesystem::path 玩法参数路径 =
-            资产路径(std::filesystem::path(u8"config/玩法参数.json"));
-        玩法参数监视.路径设置(玩法参数路径);
-        const bool 玩法参数已加载 = 玩法参数加载(玩法参数路径);
-        if (玩法参数已加载)
-            玩法参数监视.记录();
-        SilverEngine::logger.info("玩法：玩法参数{}（{}）", 玩法参数已加载 ? "已加载" : "使用默认值",
-            路径文本(玩法参数路径));
 
 #ifdef _WIN32
         //窗口不得超出桌面，否则菜单按钮会落在屏幕外
@@ -385,7 +389,7 @@ namespace SilverEra
         const std::filesystem::path 合成配方路径 =
             资产路径(std::filesystem::path(u8"config/合成配方.json"));
         合成配方监视.路径设置(合成配方路径);
-        配方数据 = 配方表加载(合成配方路径);
+        配方数据 = 配方表加载(合成配方路径, 玩法参数获取().配方容量);
         std::error_code 配方文件错误;
         const bool 合成配方已加载 = std::filesystem::exists(合成配方路径, 配方文件错误);
         if (合成配方已加载)
@@ -888,7 +892,7 @@ namespace SilverEra
         //合成配方
         if (合成配方监视.变更检测(dt))
         {
-            配方数据 = 配方表加载(合成配方监视.路径获取());
+            配方数据 = 配方表加载(合成配方监视.路径获取(), 玩法参数获取().配方容量);
             SilverEngine::logger.info("配置：合成配方已热重载（{} 条）", 配方数据.数量());
             //合成界面显示中则同步刷新
             if (合成面板.是否显示())
@@ -1503,7 +1507,7 @@ namespace SilverEra
         //世界掉落物：小型旋转立方体
         if (cube_mesh != 0)
         {
-            for (std::int32_t index = 0; index < 掉落物容量; ++index)
+            for (std::int32_t index = 0; index < 掉落物.容量(); ++index)
             {
                 const 掉落实体 drop = 掉落物.快照获取(index);
                 //跳过空槽

@@ -6,10 +6,31 @@
 
 namespace SilverEra
 {
+    世界掉落物::世界掉落物(void)
+    {
+        //默认容量
+        实体.resize(static_cast<std::size_t>(掉落物容量));
+    }
+
+    void 世界掉落物::初始化(std::int32_t capacity)
+    {
+        //钳制到 1..4096
+        if (capacity < 1)
+            capacity = 1;
+        if (capacity > 4096)
+            capacity = 4096;
+        实体.assign(static_cast<std::size_t>(capacity), 掉落实体{});
+    }
+
+    std::int32_t 世界掉落物::容量(void) const
+    {
+        return static_cast<std::int32_t>(实体.size());
+    }
+
     void 世界掉落物::清空(void)
     {
-        for (std::int32_t index = 0; index < 掉落物容量; ++index)
-            实体[index] = 掉落实体{};
+        for (掉落实体& slot : 实体)
+            slot = 掉落实体{};
     }
 
     bool 世界掉落物::生成(float x, float y, float z, 物品类型 item, std::uint32_t count)
@@ -19,7 +40,7 @@ namespace SilverEra
             return false;
 
         //寻找空槽
-        for (std::int32_t index = 0; index < 掉落物容量; ++index)
+        for (std::int32_t index = 0; index < 容量(); ++index)
         {
             if (实体[index].活动)
                 continue;
@@ -47,7 +68,7 @@ namespace SilverEra
         const float radius = 玩法参数获取().掉落物拾取半径;
         const float radius_sq = radius * radius;
 
-        for (std::int32_t index = 0; index < 掉落物容量; ++index)
+        for (std::int32_t index = 0; index < 容量(); ++index)
         {
             if (!实体[index].活动)
                 continue;
@@ -82,7 +103,7 @@ namespace SilverEra
     std::int32_t 世界掉落物::活动数量(void) const
     {
         std::int32_t count = 0;
-        for (std::int32_t index = 0; index < 掉落物容量; ++index)
+        for (std::int32_t index = 0; index < 容量(); ++index)
         {
             if (实体[index].活动)
                 ++count;
@@ -93,7 +114,7 @@ namespace SilverEra
     掉落实体 世界掉落物::快照获取(std::int32_t index) const
     {
         //越界返回空
-        if (index < 0 || index >= 掉落物容量)
+        if (index < 0 || index >= 容量())
             return 掉落实体{};
         return 实体[index];
     }

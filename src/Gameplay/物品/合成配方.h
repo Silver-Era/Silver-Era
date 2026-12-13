@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <vector>
 
 #include <nlohmann/json.hpp>
 
@@ -44,13 +45,17 @@ namespace SilverEra
 
     /*
     配方表
-    固定容量配方集合；非法配方拒绝注册。
+    容量可配置的配方集合；非法配方拒绝注册。
     */
     class 配方表
     {
     public:
         // 清空全部配方
         void 清空(void);
+        // 容量设置（清空超出的配方；钳制到 1..1024）
+        void 容量设置(std::int32_t capacity);
+        // 当前容量
+        std::int32_t 容量获取(void) const;
         // 注册配方（非法或已满返回假）
         bool 注册(const 合成配方& recipe);
         /*
@@ -65,10 +70,10 @@ namespace SilverEra
         合成配方 配方获取(std::int32_t index) const;
 
     private:
-        //固定配方槽
-        合成配方 配方[配方表容量]{};
-        //已注册数量
-        std::int32_t 已注册 = 0;
+        //配方列表
+        std::vector<合成配方> 配方{};
+        //当前容量
+        std::int32_t 容量 = 配方表容量;
     };
 
     // 配方是否合法（产物有效、材料数 1..3、材料非空）
@@ -76,7 +81,8 @@ namespace SilverEra
     // 默认配方表（木材×4→纤维、纤维×4→石料、石料×4→砂砾）
     配方表 默认配方表获取(void);
     // 从配置文件加载配方（取不到或解析失败时返回默认表）
-    配方表 配方表加载(const std::filesystem::path& path);
+    配方表 配方表加载(const std::filesystem::path& path,
+        std::int32_t 容量 = 配方表容量);
     // 材料是否足够
     bool 配方可合成(const 合成配方& recipe, const 物品栏& bag);
     /*

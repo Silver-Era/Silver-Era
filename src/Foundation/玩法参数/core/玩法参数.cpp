@@ -31,6 +31,23 @@ namespace SilverEra
             receiver = static_cast<float>(section[field].get<double>());
         }
 
+        //分组整数读取（缺失、非整数或超出合理范围时保持默认）
+        void 整数应用(const nlohmann::json& root, const char* group, const char* field,
+            std::int32_t& receiver)
+        {
+            //分组不存在或不是对象
+            if (!root.contains(group) || !root[group].is_object())
+                return;
+            const nlohmann::json& section = root[group];
+            //字段缺失或不是整数
+            if (!section.contains(field) || !section[field].is_number_integer())
+                return;
+            const std::int64_t raw = section[field].get<std::int64_t>();
+            if (raw < 0 || raw > 1000000)
+                return;
+            receiver = static_cast<std::int32_t>(raw);
+        }
+
         /*
         自检项检查
         条件不成立时记录失败项名称并返回假。
@@ -70,6 +87,9 @@ namespace SilverEra
         数值应用(root, "资源点", "生成概率", loaded.资源点生成概率);
         数值应用(root, "资源点", "石矿上限", loaded.石矿概率上限);
         数值应用(root, "资源点", "树木上限", loaded.树木概率上限);
+        整数应用(root, "物品", "背包格数", loaded.背包格数);
+        整数应用(root, "物品", "掉落物槽位", loaded.掉落物槽位);
+        整数应用(root, "物品", "配方容量", loaded.配方容量);
 
         //逐项校验，越界回落默认值
         if (!(loaded.玩家重力 > 0.0f))
@@ -140,6 +160,22 @@ namespace SilverEra
             loaded.石矿概率上限 = 默认.石矿概率上限;
             loaded.树木概率上限 = 默认.树木概率上限;
         }
+        //背包格数受快捷栏上限约束
+        if (!(loaded.背包格数 >= 1 && loaded.背包格数 <= 9))
+        {
+            日志警告("玩法参数：物品.背包格数 非法，保留默认值");
+            loaded.背包格数 = 默认.背包格数;
+        }
+        if (!(loaded.掉落物槽位 >= 1 && loaded.掉落物槽位 <= 4096))
+        {
+            日志警告("玩法参数：物品.掉落物槽位 非法，保留默认值");
+            loaded.掉落物槽位 = 默认.掉落物槽位;
+        }
+        if (!(loaded.配方容量 >= 1 && loaded.配方容量 <= 1024))
+        {
+            日志警告("玩法参数：物品.配方容量 非法，保留默认值");
+            loaded.配方容量 = 默认.配方容量;
+        }
 
         //整体替换
         参数内部获取() = loaded;
@@ -185,6 +221,8 @@ namespace SilverEra
             && defaults.掉落物生成高度偏移 == 0.4f, "默认掉落物参数") && ok;
         ok = 检查(defaults.资源点生成概率 == 0.30f && defaults.石矿概率上限 == 0.06f
             && defaults.树木概率上限 == 0.16f, "默认资源点概率") && ok;
+        ok = 检查(defaults.背包格数 == 9 && defaults.掉落物槽位 == 64
+            && defaults.配方容量 == 32, "默认容量参数") && ok;
 
         //合法覆盖
         const nlohmann::json valid = nlohmann::json::parse(R"({
@@ -193,7 +231,8 @@ namespace SilverEra
             "采集": { "射线长度": 8.0 },
             "世界": { "一天秒数": 600.0 },
             "掉落物": { "寿命": 30.0, "拾取半径": 2.0, "生成高度偏移": 0.6 },
-            "资源点": { "生成概率": 0.5, "石矿上限": 0.1, "树木上限": 0.3 }
+            "资源点": { "生成概率": 0.5, "石矿上限": 0.1, "树木上限": 0.3 },
+            "物品": { "背包格数": 6, "掉落物槽位": 128, "配方容量": 48 }
         })");
         ok = 检查(玩法参数应用(valid), "合法配置应用") && ok;
         const 玩法参数表& applied = 玩法参数获取();
@@ -205,6 +244,8 @@ namespace SilverEra
             "世界与生成偏移覆盖生效") && ok;
         ok = 检查(applied.掉落物寿命 == 30.0f && applied.掉落物拾取半径 == 2.0f
             && applied.资源点生成概率 == 0.5f, "掉落物与概率覆盖生效") && ok;
+        ok = 检查(applied.背包格数 == 6 && applied.掉落物槽位 == 128
+            && applied.配方容量 == 48, "容量参数覆盖生效") && ok;
 
         //部分缺失字段保留默认
         const nlohmann::json partial = nlohmann::json::parse(R"({
@@ -221,7 +262,8 @@ namespace SilverEra
             "采集": { "射线长度": 0.0 },
             "世界": { "一天秒数": 0.0 },
             "掉落物": { "寿命": -5.0, "生成高度偏移": -1.0 },
-            "资源点": { "生成概率": 2.0 }
+            "资源点": { "生成概率": 2.0 },
+            "物品": { "背包格数": 0, "掉落物槽位": 0, "配方容量": 0 }
         })");
         ok = 检查(玩法参数应用(invalid), "越界配置仍可应用") && ok;
         const 玩法参数表& fallback = 玩法参数获取();
@@ -233,6 +275,8 @@ namespace SilverEra
             && fallback.资源点生成概率 == 0.30f, "越界其余参数回落") && ok;
         ok = 检查(fallback.世界一天秒数 == 1200.0f
             && fallback.掉落物生成高度偏移 == 0.4f, "越界世界与偏移回落") && ok;
+        ok = 检查(fallback.背包格数 == 9 && fallback.掉落物槽位 == 64
+            && fallback.配方容量 == 32, "越界容量参数回落") && ok;
 
         //阈值逆序整体回落
         const nlohmann::json reversed = nlohmann::json::parse(R"({

@@ -52,18 +52,33 @@ namespace SilverEra
 
     void 配方表::清空(void)
     {
-        for (std::int32_t index = 0; index < 配方表容量; ++index)
-            配方[index] = 合成配方{};
-        已注册 = 0;
+        配方.clear();
+    }
+
+    void 配方表::容量设置(std::int32_t capacity)
+    {
+        //钳制到 1..1024
+        if (capacity < 1)
+            capacity = 1;
+        if (capacity > 1024)
+            capacity = 1024;
+        容量 = capacity;
+        //缩小后丢弃超出容量的配方
+        if (static_cast<std::int32_t>(配方.size()) > 容量)
+            配方.resize(static_cast<std::size_t>(容量));
+    }
+
+    std::int32_t 配方表::容量获取(void) const
+    {
+        return 容量;
     }
 
     bool 配方表::注册(const 合成配方& recipe)
     {
         //非法配方或已满
-        if (!配方合法(recipe) || 已注册 >= 配方表容量)
+        if (!配方合法(recipe) || static_cast<std::int32_t>(配方.size()) >= 容量)
             return false;
-        配方[已注册] = recipe;
-        ++已注册;
+        配方.push_back(recipe);
         return true;
     }
 
@@ -78,6 +93,7 @@ namespace SilverEra
 
         //在副本上组表，失败时保持旧表
         配方表 loaded;
+        loaded.容量设置(容量);
         for (const nlohmann::json& entry : config["recipes"])
         {
             //条目非对象
@@ -142,15 +158,15 @@ namespace SilverEra
 
     std::int32_t 配方表::数量(void) const
     {
-        return 已注册;
+        return static_cast<std::int32_t>(配方.size());
     }
 
     合成配方 配方表::配方获取(std::int32_t index) const
     {
         //越界返回空配方
-        if (index < 0 || index >= 已注册)
+        if (index < 0 || index >= 数量())
             return 合成配方{};
-        return 配方[index];
+        return 配方[static_cast<std::size_t>(index)];
     }
 
     bool 配方合法(const 合成配方& recipe)
@@ -180,10 +196,11 @@ namespace SilverEra
         return table;
     }
 
-    配方表 配方表加载(const std::filesystem::path& path)
+    配方表 配方表加载(const std::filesystem::path& path, std::int32_t 容量)
     {
-        //默认表兜底
+        //默认表兜底（按目标容量截断）
         配方表 table = 默认配方表获取();
+        table.容量设置(容量);
         nlohmann::json root{};
         if (!配置读取(path, root))
             return table;

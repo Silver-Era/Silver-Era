@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 
 #include <nlohmann/json.hpp>
@@ -41,6 +42,12 @@ namespace SilverEra
         float 石矿概率上限 = 0.06f;
         //树木占该概率区间的上限（须大于石矿上限且不超过生成概率）
         float 树木概率上限 = 0.16f;
+        //背包格数（1..9，受快捷栏上限约束）
+        std::int32_t 背包格数 = 9;
+        //掉落物槽位容量
+        std::int32_t 掉落物槽位 = 64;
+        //配方表容量
+        std::int32_t 配方容量 = 32;
     };
 
     /*

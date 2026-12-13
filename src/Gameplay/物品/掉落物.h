@@ -1,12 +1,13 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 #include "Gameplay/物品/物品栏.h"
 
 namespace SilverEra
 {
-    // 掉落物容量
+    // 掉落物默认槽位容量
     inline constexpr std::int32_t 掉落物容量 = 64;
 
     /*
@@ -34,6 +35,12 @@ namespace SilverEra
     class 世界掉落物
     {
     public:
+        // 默认构造（容量 掉落物容量）
+        世界掉落物(void);
+        // 槽位容量设置（清空全部槽位；钳制到 1..4096）
+        void 初始化(std::int32_t capacity);
+        // 当前槽位容量
+        std::int32_t 容量(void) const;
         // 清空全部槽位
         void 清空(void);
         // 生成一件掉落物（满或无效返回假）
@@ -46,8 +53,8 @@ namespace SilverEra
         掉落实体 快照获取(std::int32_t index) const;
 
     private:
-        //固定槽位
-        掉落实体 实体[掉落物容量]{};
+        //槽位（容量可配置）
+        std::vector<掉落实体> 实体{};
     };
 
     /*

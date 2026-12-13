@@ -107,13 +107,27 @@ namespace SilverEra
         配方表 full;
         const 合成配方 single = 单项(物品类型::木材, 1, 物品类型::纤维, 1);
         std::int32_t registered = 0;
-        for (std::int32_t index = 0; index < 配方表容量; ++index)
+        for (std::int32_t index = 0; index < full.容量获取(); ++index)
         {
             if (full.注册(single))
                 ++registered;
         }
-        ok = 检查(registered == 配方表容量, "填满配方表") && ok;
+        ok = 检查(registered == full.容量获取(), "填满配方表") && ok;
         ok = 检查(!full.注册(single), "容量满拒绝注册") && ok;
+
+        // 容量可配置：4 条上限时第 5 条被拒绝
+        配方表 limited;
+        limited.容量设置(4);
+        ok = 检查(limited.容量获取() == 4, "配方容量设置") && ok;
+        std::int32_t limited_registered = 0;
+        for (std::int32_t index = 0; index < 5; ++index)
+        {
+            if (limited.注册(single))
+                ++limited_registered;
+        }
+        ok = 检查(limited_registered == 4 && limited.数量() == 4, "四容量上限") && ok;
+        limited.容量设置(2);
+        ok = 检查(limited.数量() == 2, "缩小容量截断配方") && ok;
 
         // 非法配方
         配方表 invalid_table;

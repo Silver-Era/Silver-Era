@@ -59,13 +59,24 @@ namespace SilverEra
         // 容量上限
         世界掉落物 full;
         std::int32_t generated = 0;
-        for (std::int32_t index = 0; index < 掉落物容量; ++index)
+        for (std::int32_t index = 0; index < full.容量(); ++index)
         {
             if (full.生成(static_cast<float>(index), 0.5f, 0.0f, 物品类型::纤维, 1))
                 ++generated;
         }
-        ok = 检查(generated == 掉落物容量, "填满容量") && ok;
+        ok = 检查(generated == full.容量(), "填满容量") && ok;
         ok = 检查(!full.生成(0.0f, 0.5f, 0.0f, 物品类型::纤维, 1), "容量满拒绝") && ok;
+
+        // 槽位容量可配置
+        世界掉落物 small;
+        small.初始化(3);
+        ok = 检查(small.容量() == 3, "槽位容量设置") && ok;
+        ok = 检查(small.生成(0.0f, 0.5f, 0.0f, 物品类型::木材, 1)
+            && small.生成(1.0f, 0.5f, 0.0f, 物品类型::木材, 1)
+            && small.生成(2.0f, 0.5f, 0.0f, 物品类型::木材, 1), "三槽填满") && ok;
+        ok = 检查(!small.生成(3.0f, 0.5f, 0.0f, 物品类型::木材, 1), "超出槽位拒绝") && ok;
+        small.初始化(2);
+        ok = 检查(small.容量() == 2 && small.活动数量() == 0, "重新初始化清空") && ok;
 
         // 无效生成
         世界掉落物 invalid;

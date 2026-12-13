@@ -20,13 +20,17 @@ namespace SilverEra
 
     /*
     物品栏
-    固定 9 格，按格堆叠；添加先补未满堆叠再占空格。
+    默认 9 格，按格堆叠；格数可在 1..物品栏格数 内配置。
     */
     class 物品栏
     {
     public:
         // 清空全部格子并复位选中
         void 清空(void);
+        // 格数设置（钳制到 1..物品栏格数；缩小后超出格子的物品丢弃）
+        void 格数设置(std::int32_t count);
+        // 当前格数
+        std::int32_t 格数(void) const;
         // 添加物品，返回实际入包数量
         std::uint32_t 添加(物品类型 type, std::uint32_t count);
         // 移除物品，返回实际移除数量
@@ -49,8 +53,10 @@ namespace SilverEra
         std::int32_t 选中获取(void) const;
 
     private:
-        //九个物品格
+        //九个物品格（容量上限）
         物品格 格子[物品栏格数]{};
+        //当前可用格数
+        std::int32_t 槽数 = 物品栏格数;
         //当前选中格
         std::int32_t 选中 = 0;
     };
