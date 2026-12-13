@@ -64,6 +64,8 @@ namespace SilverEra
         SilverEngine::Ui_Context* ui = nullptr;
         // 覆盖层面板
         SilverEngine::Ui_Handle 面板 = 0;
+        // 中央卡片
+        SilverEngine::Ui_Handle 卡片 = 0;
         // 标题与文本
         SilverEngine::Ui_Handle 标题 = 0;
         SilverEngine::Ui_Handle 文本 = 0;

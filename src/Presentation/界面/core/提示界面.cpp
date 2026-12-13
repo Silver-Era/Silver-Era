@@ -49,14 +49,14 @@ namespace SilverEra
         // 中央卡片（圆角 + 描边）
         const float card_width = 外观数值("提示.卡片宽", 560.0f) * scale_x;
         const float card_height = 外观数值("提示.卡片高", 360.0f) * scale_y;
-        const SilverEngine::Ui_Handle card = ui->panel_create(root,
+        卡片 = ui->panel_create(root,
             SilverEngine::Ui_Rect{ center_x - card_width * 0.5f,
                 center_y - card_height * 0.5f, card_width, card_height },
             外观颜色("提示.卡片", 0.08f, 0.09f, 0.12f, 0.96f));
-        if (card != 0)
+        if (卡片 != 0)
         {
-            ui->corner_radius_set(card, 外观数值("提示.卡片圆角", 14.0f) * scale_x);
-            ui->border_set(card, 外观数值("提示.卡片描边宽", 2.0f) * scale_x,
+            ui->corner_radius_set(卡片, 外观数值("提示.卡片圆角", 14.0f) * scale_x);
+            ui->border_set(卡片, 外观数值("提示.卡片描边宽", 2.0f) * scale_x,
                 外观颜色("提示.卡片描边", 0.85f, 0.72f, 0.36f, 0.55f));
         }
 
@@ -106,7 +106,7 @@ namespace SilverEra
             "确定", &提示界面::确定点击, this);
 
         // 任一控件创建失败
-        if (面板 == 0 || 标题 == 0 || 文本 == 0 || 继续按钮 == 0
+        if (面板 == 0 || 卡片 == 0 || 标题 == 0 || 文本 == 0 || 继续按钮 == 0
             || 设置按钮 == 0 || 退出按钮 == 0 || 确定按钮 == 0)
         {
             SilverEngine::logger.error("提示界面：控件创建失败");
@@ -124,6 +124,7 @@ namespace SilverEra
         // 只清句柄
         ui = nullptr;
         面板 = 0;
+        卡片 = 0;
         标题 = 0;
         文本 = 0;
         继续按钮 = 0;
@@ -145,7 +146,7 @@ namespace SilverEra
     std::int32_t 提示界面::控件数量(void) const
     {
         // 统计非零句柄
-        const SilverEngine::Ui_Handle handles[控件总数] = { 面板, 标题, 文本,
+        const SilverEngine::Ui_Handle handles[控件总数] = { 面板, 卡片, 标题, 文本,
             继续按钮, 设置按钮, 退出按钮, 确定按钮 };
         std::int32_t count = 0;
         for (const SilverEngine::Ui_Handle handle : handles)
@@ -166,6 +167,7 @@ namespace SilverEra
         ui->text_set(标题, "加载中");
         ui->text_set(文本, text);
         ui->visible_set(面板, true);
+        ui->visible_set(卡片, true);
         ui->visible_set(标题, true);
         ui->visible_set(文本, true);
         ui->visible_set(继续按钮, false);
@@ -184,6 +186,7 @@ namespace SilverEra
         ui->text_set(标题, "已暂停");
         ui->text_set(文本, "");
         ui->visible_set(面板, true);
+        ui->visible_set(卡片, true);
         ui->visible_set(标题, true);
         ui->visible_set(文本, false);
         ui->visible_set(继续按钮, true);
@@ -202,6 +205,7 @@ namespace SilverEra
         ui->text_set(标题, "错误");
         ui->text_set(文本, text);
         ui->visible_set(面板, true);
+        ui->visible_set(卡片, true);
         ui->visible_set(标题, true);
         ui->visible_set(文本, true);
         ui->visible_set(继续按钮, false);
@@ -217,6 +221,7 @@ namespace SilverEra
             return;
         current = 模式::无;
         ui->visible_set(面板, false);
+        ui->visible_set(卡片, false);
         ui->visible_set(标题, false);
         ui->visible_set(文本, false);
         ui->visible_set(继续按钮, false);
