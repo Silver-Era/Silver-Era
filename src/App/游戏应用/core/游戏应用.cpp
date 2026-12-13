@@ -1,4 +1,4 @@
-#include "App/游戏应用/游戏应用.h"
+﻿#include "App/游戏应用/游戏应用.h"
 
 #include <chrono>
 #include <cmath>
@@ -161,6 +161,9 @@ namespace SilverEra
         const std::filesystem::path 外观路径 =
             资产路径(std::filesystem::path(u8"config/外观.json"));
         const bool 外观已加载 = 外观配置文件加载(外观路径);
+        外观监视.路径设置(外观路径);
+        if (外观已加载)
+            外观监视.记录();
         SilverEngine::logger.info("外观：外观配置{}（{}）", 外观已加载 ? "已加载" : "使用默认值",
             路径文本(外观路径));
 
@@ -191,7 +194,9 @@ namespace SilverEra
 
         //用户设置（saves/设置.json）覆盖启动配置
         设置 = 设置默认获取(config);
-        if (设置加载(设置文件路径(), 设置))
+        const std::filesystem::path 设置路径 = 设置文件路径();
+        const bool 设置已加载 = 设置加载(设置路径, 设置);
+        if (设置已加载)
         {
             config.窗口宽度 = 设置.分辨率宽度;
             config.窗口高度 = 设置.分辨率高度;
@@ -199,6 +204,11 @@ namespace SilverEra
             config.垂直同步 = 设置.垂直同步;
         }
         设置归一(设置);
+
+        //设置监视：运行期文件变更即热重载（分辨率优先）
+        设置监视.路径设置(设置路径);
+        if (设置已加载)
+            设置监视.记录();
 
         //记录最终启动配置
         this->config = config;
@@ -368,6 +378,10 @@ namespace SilverEra
             shutdown();
             return false;
         }
+
+        //界面基准尺寸（绘制区变化时据此重建）
+        界面宽 = static_cast<float>(config.窗口宽度);
+        界面高 = static_cast<float>(config.窗口高度);
 
         //相机基线
         renderer.scene().camera_position_set(
@@ -763,8 +777,16 @@ namespace SilverEra
                 accumulator = 0.0;
             }
 
+            //更新阶段已请求退出：不再绘制该帧，直接收敛
+            if (state_get() == 应用状态::退出)
+                break;
+
             //登记本帧绘制项
             frame_draw();
+
+            //界面层在本帧请求退出（菜单 / 暂停层按钮）：跳过本帧提交
+            if (state_get() == 应用状态::退出)
+                break;
 
             //推进一帧（事件泵 → 录制 → 提交 → 呈现）
             if (!renderer.frame_render())
@@ -877,6 +899,82 @@ namespace SilverEra
         return state;
     }
 
+    void 游戏应用::窗口尺寸应用(std::uint32_t width, std::uint32_t height)
+    {
+        const std::uint32_t 当前宽 = renderer.device().extent_width();
+        const std::uint32_t 当前高 = renderer.device().extent_height();
+        //与当前绘制区一致时无需重建
+        if (width == 当前宽 && height == 当前高)
+            return;
+        //调整窗口并置重建标志，界面在下一帧按新绘制区重建
+        if (renderer.device().window_size_set(width, height))
+            SilverEngine::logger.info("配置：窗口尺寸已应用（{}×{}）", width, height);
+        else
+            SilverEngine::logger.warn("配置：窗口尺寸应用失败（{}×{}）", width, height);
+    }
+
+    bool 游戏应用::界面重建(void)
+    {
+        auto* context = renderer.ui().ui_context();
+        if (context == nullptr)
+            return false;
+        const float width = static_cast<float>(renderer.device().extent_width());
+        const float height = static_cast<float>(renderer.device().extent_height());
+        if (!(width > 0.0f) || !(height > 0.0f))
+            return false;
+
+        //记录显隐状态，重建后恢复
+        const bool menu_visible = 界面.菜单是否显示();
+        const bool settings_visible = 设置面板.是否显示();
+        const bool craft_visible = 合成面板.是否显示();
+        const bool overlay_visible = 提示.是否显示();
+        const bool debug_visible = 调试.是否显示();
+
+        //解除旧句柄并清空控件树（旧控件随上下文一并销毁）
+        界面.关闭();
+        热栏.关闭();
+        合成面板.关闭();
+        设置面板.关闭();
+        提示.关闭();
+        调试.关闭();
+        context->shutdown();
+        context->build();
+
+        //按新尺寸重建全部界面
+        const bool ok = 界面.初始化(context, width, height)
+            && 热栏.初始化(context, width, height)
+            && 合成面板.初始化(context, width, height)
+            && 调试.初始化(context, width, height)
+            && 设置面板.初始化(context, width, height, 设置)
+            && 提示.初始化(context, width, height);
+        界面宽 = width;
+        界面高 = height;
+        if (!ok)
+        {
+            SilverEngine::logger.error("框架：界面重建失败（{}×{}）", width, height);
+            return false;
+        }
+
+        //恢复显隐与数据
+        界面.菜单显隐设置(menu_visible);
+        if (settings_visible)
+        {
+            设置面板.刷新();
+            设置面板.显隐设置(true);
+        }
+        if (craft_visible)
+        {
+            合成面板.刷新(配方数据);
+            合成面板.显隐设置(true);
+        }
+        if (overlay_visible && state_get() == 应用状态::暂停)
+            提示.暂停显示();
+        调试.显示设置(debug_visible);
+        热栏.刷新(背包);
+        SilverEngine::logger.info("界面：已按绘制区 {}×{} 重建", width, height);
+        return true;
+    }
+
     void 游戏应用::配置热重载更新(float dt)
     {
         //玩法参数（玩家运动、采集与掉落数值即时生效）
@@ -899,6 +997,34 @@ namespace SilverEra
             //合成界面显示中则同步刷新
             if (合成面板.是否显示())
                 合成面板.刷新(配方数据);
+        }
+        //外观（配色/布局）热重载：重新读取后按新外观重建界面
+        if (外观监视.变更检测(dt))
+        {
+            if (外观配置文件加载(外观监视.路径获取()))
+            {
+                SilverEngine::logger.info("配置：外观已热重载");
+                if (!界面重建())
+                    SilverEngine::logger.warn("框架：外观热重载后界面重建失败");
+            }
+        }
+        //用户设置热重载：分辨率变化即调整窗口，界面随之按新绘制区重建
+        if (设置监视.变更检测(dt))
+        {
+            游戏设置 新设置 = 设置;
+            if (设置加载(设置监视.路径获取(), 新设置))
+            {
+                设置归一(新设置);
+                //仅分辨率变化需要重建交换链，其余设置下次启动生效
+                if (新设置.分辨率宽度 != 设置.分辨率宽度
+                    || 新设置.分辨率高度 != 设置.分辨率高度)
+                {
+                    设置 = 新设置;
+                    SilverEngine::logger.info("配置：设置已热重载（分辨率 {}×{}）",
+                        设置.分辨率宽度, 设置.分辨率高度);
+                    窗口尺寸应用(设置.分辨率宽度, 设置.分辨率高度);
+                }
+            }
         }
     }
 
@@ -1058,15 +1184,6 @@ namespace SilverEra
         if (dt > 0.0f)
             frame_rate = frame_rate * 0.9f + (1.0f / dt) * 0.1f;
 
-        //主菜单设置请求
-        if (界面.设置请求取走())
-        {
-            SilverEngine::logger.info("界面：打开设置面板");
-            界面.菜单显隐设置(false);
-            设置面板.刷新();
-            设置面板.显隐设置(true);
-        }
-
         //刷新 HUD 信息
         if (玩家 != nullptr)
         {
@@ -1106,10 +1223,6 @@ namespace SilverEra
             debug_data.player[2] = player_state.position[2];
         }
         调试.刷新(debug_data);
-
-        //界面退出请求
-        if (界面.退出请求取走())
-            state_set(应用状态::退出);
     }
 
     bool 游戏应用::modules_build(void)
@@ -1202,6 +1315,9 @@ namespace SilverEra
         if (!ready)
             return;
 
+        //关闭计时（用于定位退出卡顿）
+        const auto 关闭开始 = std::chrono::steady_clock::now();
+
         //先逆序关闭模块（模块可能持有渲染资源）
         registry.shutdown();
         模块_输入.reset();
@@ -1284,8 +1400,14 @@ namespace SilverEra
             ui_font = 0;
         }
 
+        //资源释放阶段耗时（渲染器关闭前记录，避免日志系统随渲染器一并关闭后丢失）
+        const double 释放毫秒 = std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - 关闭开始).count();
+        SilverEngine::logger.info("框架：关闭阶段完成（资源释放），耗时 {:.1f} ms", 释放毫秒);
+
         //关闭渲染器（窗口、设备与默认资源）
         renderer.shutdown();
+
         //清理完成后进入退出态
         state = 应用状态::退出;
         ready = false;
@@ -1454,12 +1576,17 @@ namespace SilverEra
                 提示.隐藏();
         }
 
-        //设置保存请求（重启后生效）
+        //设置保存请求（分辨率即时生效，其余项重启后生效）
         if (设置面板.保存请求取走())
         {
+            const std::uint32_t 旧宽 = 设置.分辨率宽度;
+            const std::uint32_t 旧高 = 设置.分辨率高度;
             设置 = 设置面板.设置获取();
             if (设置保存(设置文件路径(), 设置))
-                SilverEngine::logger.info("设置：已保存，重启后生效");
+                SilverEngine::logger.info("设置：已保存（分辨率即时生效，其余重启后生效）");
+            //分辨率变化立即应用，界面随后按新绘制区重建
+            if (设置.分辨率宽度 != 旧宽 || 设置.分辨率高度 != 旧高)
+                窗口尺寸应用(设置.分辨率宽度, 设置.分辨率高度);
             if (state_get() == 应用状态::暂停)
                 提示.暂停显示();
         }
@@ -1467,8 +1594,27 @@ namespace SilverEra
 
     void 游戏应用::frame_draw(void)
     {
+        //绘制区尺寸变化 → 按新尺寸重建界面（随窗口/屏幕自动缩放）
+        const float extent_width = static_cast<float>(renderer.device().extent_width());
+        const float extent_height = static_cast<float>(renderer.device().extent_height());
+        if (extent_width > 0.0f && extent_height > 0.0f
+            && (std::fabs(extent_width - 界面宽) > 0.5f
+                || std::fabs(extent_height - 界面高) > 0.5f))
+            界面重建();
+
         //覆盖层请求（暂停 / 错误）每帧处理，保证暂停时仍可操作
         overlay_process();
+
+        //主菜单请求每帧处理（不依赖固定更新状态，暂停/菜单层也能退出）
+        if (界面.设置请求取走())
+        {
+            SilverEngine::logger.info("界面：打开设置面板");
+            界面.菜单显隐设置(false);
+            设置面板.刷新();
+            设置面板.显隐设置(true);
+        }
+        if (界面.退出请求取走())
+            state_set(应用状态::退出);
 
         //菜单或设置面板打开时隐藏快捷栏
         热栏.显隐设置(!界面.菜单是否显示() && !设置面板.是否显示()

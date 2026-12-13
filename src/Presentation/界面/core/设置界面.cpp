@@ -62,12 +62,18 @@ namespace SilverEra
             SilverEngine::Ui_Rect{ center_x - panel_width * 0.5f, panel_y,
                 panel_width, panel_height },
             面板色);
+        //面板圆角与描边
+        ui->corner_radius_set(面板, 外观数值("设置.面板圆角", 12.0f) * scale_x);
+        ui->border_set(面板, 外观数值("设置.面板描边宽", 2.0f) * scale_x,
+            外观颜色("设置.面板描边", 0.85f, 0.72f, 0.36f, 0.55f));
         标题 = ui->label_create(面板,
             SilverEngine::Ui_Rect{ center_x - 外观数值("设置.标题宽", 160.0f) * 0.5f * scale_x,
                 外观数值("设置.标题Y", 240.0f) * scale_y,
                 外观数值("设置.标题宽", 160.0f) * scale_x,
                 外观数值("设置.标题高", 36.0f) * scale_y },
             "设置", 标题色);
+        //标题水平居中
+        ui->text_halign_set(标题, SilverEngine::Ui_Align::Center);
 
         // 多重采样按钮
         多重采样按钮 = ui->button_create(面板,

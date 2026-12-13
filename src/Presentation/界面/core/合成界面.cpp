@@ -51,16 +51,30 @@ namespace SilverEra
         背景 = ui->panel_create(root, SilverEngine::Ui_Rect{ 0.0f, 0.0f, width, height }, 背景色);
         面板 = ui->panel_create(root,
             SilverEngine::Ui_Rect{ panel_x, panel_y, panel_w, panel_h }, 面板色);
+        //面板圆角与描边
+        ui->corner_radius_set(面板, 外观数值("合成.面板圆角", 12.0f) * scale_x);
+        ui->border_set(面板, 外观数值("合成.面板描边宽", 2.0f) * scale_x,
+            外观颜色("合成.面板描边", 0.85f, 0.72f, 0.36f, 0.55f));
         标题 = ui->label_create(面板,
             SilverEngine::Ui_Rect{ panel_x + 28.0f * scale_x, panel_y + 20.0f * scale_y,
                 260.0f * scale_x, 36.0f * scale_y },
             "合成", 标题色);
+        //标题下分隔线
+        SilverEngine::Ui_Color 分隔色 = 标题色;
+        分隔色.a = 0.35f;
+        ui->panel_create(面板,
+            SilverEngine::Ui_Rect{ panel_x + 28.0f * scale_x, panel_y + 64.0f * scale_y,
+                panel_w - 56.0f * scale_x, 2.0f * scale_y }, 分隔色);
 
         // 3×3 材料格
         const float slot = 外观数值("合成.格子边长", 64.0f) * scale_x;
         const float gap = 外观数值("合成.格子间距", 10.0f) * scale_x;
         const float grid_x = panel_x + 外观数值("合成.网格X偏移", 48.0f) * scale_x;
         const float grid_y = panel_y + 外观数值("合成.网格Y偏移", 96.0f) * scale_y;
+        const float 格子圆角 = 外观数值("合成.格子圆角", 6.0f) * scale_x;
+        const float 格子描边宽 = 外观数值("合成.格子描边宽", 1.0f) * scale_x;
+        const SilverEngine::Ui_Color 格子描边 = 外观颜色("合成.格子描边",
+            0.35f, 0.38f, 0.45f, 0.9f);
         for (std::int32_t row = 0; row < 3; ++row)
             for (std::int32_t column = 0; column < 3; ++column)
             {
@@ -69,6 +83,12 @@ namespace SilverEra
                     SilverEngine::Ui_Rect{ grid_x + static_cast<float>(column) * (slot + gap),
                         grid_y + static_cast<float>(row) * (slot + gap), slot, slot },
                     格子色);
+                //材料格圆角与描边
+                if (材料格[index] != 0)
+                {
+                    ui->corner_radius_set(材料格[index], 格子圆角);
+                    ui->border_set(材料格[index], 格子描边宽, 格子描边);
+                }
             }
 
         // 结果格与箭头说明
@@ -76,10 +96,18 @@ namespace SilverEra
         const float result_y = panel_y + 外观数值("合成.网格Y偏移", 96.0f) * scale_y + slot + gap;
         结果格 = ui->panel_create(面板,
             SilverEngine::Ui_Rect{ result_x, result_y, slot, slot }, 结果色);
+        //结果格圆角与金色描边
+        if (结果格 != 0)
+        {
+            ui->corner_radius_set(结果格, 格子圆角);
+            ui->border_set(结果格, 外观数值("合成.结果描边宽", 2.0f) * scale_x,
+                外观颜色("合成.结果描边", 0.95f, 0.82f, 0.42f, 0.9f));
+        }
         结果标签 = ui->label_create(面板,
             SilverEngine::Ui_Rect{ panel_x + 340.0f * scale_x, panel_y + 180.0f * scale_y,
                 60.0f * scale_x, 32.0f * scale_y },
             "→", 标题色);
+        ui->text_halign_set(结果标签, SilverEngine::Ui_Align::Center);
 
         // 配方摘要与关闭按钮
         摘要标签 = ui->label_create(面板,
@@ -90,6 +118,9 @@ namespace SilverEra
             SilverEngine::Ui_Rect{ panel_x + 240.0f * scale_x, panel_y + 366.0f * scale_y,
                 160.0f * scale_x, 48.0f * scale_y },
             "关闭", &合成界面::关闭点击, this);
+        ui->corner_radius_set(关闭按钮, 外观数值("合成.按钮圆角", 8.0f) * scale_x);
+        ui->border_set(关闭按钮, 外观数值("合成.按钮描边宽", 1.0f) * scale_x,
+            外观颜色("合成.按钮描边", 0.85f, 0.72f, 0.36f, 0.65f));
 
         // 控件完整性
         if (背景 == 0 || 面板 == 0 || 标题 == 0 || 结果格 == 0 || 结果标签 == 0

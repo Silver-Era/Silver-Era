@@ -48,20 +48,43 @@ namespace SilverEra
         const float start_x = (width - total) * 0.5f;
         const float start_y = height - slot_y - 底部留白 * scale_y;
 
-        // 逐格创建面板与数量标签
-        bool created = true;
+        // 整体背板（半透明圆角衬底）
+        const float 背板内边距 = 外观数值("快捷栏.背板内边距", 8.0f);
+        const float 格圆角 = 外观数值("快捷栏.格圆角", 8.0f) * scale_x;
+        背板 = ui->panel_create(root,
+            SilverEngine::Ui_Rect{ start_x - 背板内边距 * scale_x,
+                start_y - 背板内边距 * scale_y,
+                total + 背板内边距 * 2.0f * scale_x,
+                slot_y + 背板内边距 * 2.0f * scale_y },
+            外观颜色("快捷栏.背板", 0.03f, 0.04f, 0.06f, 0.55f));
+        ui->corner_radius_set(背板, 外观数值("快捷栏.背板圆角", 14.0f) * scale_x);
+
+        // 逐格创建面板、数量标签与数字键标签
+        bool created = 背板 != 0;
         for (std::int32_t index = 0; index < 物品栏格数; ++index)
         {
             const float x = start_x + static_cast<float>(index) * (slot_x + gap_x);
             格子面板[index] = ui->panel_create(root,
                 SilverEngine::Ui_Rect{ x, start_y, slot_x, slot_y }, 普通格色);
+            //格子圆角
+            if (格子面板[index] != 0)
+                ui->corner_radius_set(格子面板[index], 格圆角);
             数量标签[index] = ui->label_create(root,
                 SilverEngine::Ui_Rect{ x + 文字内边距 * scale_x,
                     start_y + 文字内边距 * scale_y,
                     slot_x - 文字外缩 * scale_x, slot_y - 文字外缩 * scale_y },
                 "", 文字色);
+            //数量右下对齐
+            if (数量标签[index] != 0)
+                ui->text_halign_set(数量标签[index], SilverEngine::Ui_Align::End);
+            //左上角数字键
+            键位标签[index] = ui->label_create(root,
+                SilverEngine::Ui_Rect{ x + 4.0f * scale_x, start_y + 1.0f * scale_y,
+                    18.0f * scale_x, 16.0f * scale_y },
+                std::to_string(index + 1),
+                外观颜色("快捷栏.键位文字", 0.72f, 0.76f, 0.82f, 0.85f));
             // 任一控件缺失即判失败
-            if (格子面板[index] == 0 || 数量标签[index] == 0)
+            if (格子面板[index] == 0 || 数量标签[index] == 0 || 键位标签[index] == 0)
                 created = false;
         }
 
@@ -82,10 +105,12 @@ namespace SilverEra
     {
         // 只清句柄
         ui = nullptr;
+        背板 = 0;
         for (std::int32_t index = 0; index < 物品栏格数; ++index)
         {
             格子面板[index] = 0;
             数量标签[index] = 0;
+            键位标签[index] = 0;
         }
         显示 = false;
     }
@@ -97,12 +122,14 @@ namespace SilverEra
 
     std::int32_t 快捷栏::控件数量(void) const
     {
-        std::int32_t count = 0;
+        std::int32_t count = 背板 != 0 ? 1 : 0;
         for (std::int32_t index = 0; index < 物品栏格数; ++index)
         {
             if (格子面板[index] != 0)
                 ++count;
             if (数量标签[index] != 0)
+                ++count;
+            if (键位标签[index] != 0)
                 ++count;
         }
         return count;
@@ -120,6 +147,9 @@ namespace SilverEra
             0.08f, 0.09f, 0.11f, 0.72f);
         const SilverEngine::Ui_Color 选中格色 = 外观颜色("快捷栏.选中格",
             0.85f, 0.78f, 0.45f, 0.88f);
+        const SilverEngine::Ui_Color 选中描边 = 外观颜色("快捷栏.选中描边",
+            0.95f, 0.82f, 0.42f, 1.0f);
+        const float 选中描边宽 = 外观数值("快捷栏.选中描边宽", 2.0f);
         for (std::int32_t index = 0; index < 物品栏格数; ++index)
         {
             // 格子内容
@@ -130,10 +160,14 @@ namespace SilverEra
                 : std::format("{}{}", 物品类型短名(slot.物品), slot.数量);
             if (数量标签[index] != 0)
                 ui->text_set(数量标签[index], text);
-            // 选中格高亮
+            // 选中格高亮并加描边
             if (格子面板[index] != 0)
+            {
                 ui->color_set(格子面板[index],
                     index == selected ? 选中格色 : 普通格色);
+                ui->border_set(格子面板[index],
+                    index == selected ? 选中描边宽 : 0.0f, 选中描边);
+            }
         }
     }
 
@@ -143,10 +177,12 @@ namespace SilverEra
         if (ui == nullptr)
             return;
         显示 = visible;
+        ui->visible_set(背板, visible);
         for (std::int32_t index = 0; index < 物品栏格数; ++index)
         {
             ui->visible_set(格子面板[index], visible);
             ui->visible_set(数量标签[index], visible);
+            ui->visible_set(键位标签[index], visible);
         }
     }
 

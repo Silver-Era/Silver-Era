@@ -33,10 +33,14 @@ namespace SilverEra
     private:
         // UI 上下文
         SilverEngine::Ui_Context* ui = nullptr;
+        // 整体背板
+        SilverEngine::Ui_Handle 背板 = 0;
         // 格子面板
         SilverEngine::Ui_Handle 格子面板[物品栏格数] = {};
         // 数量标签
         SilverEngine::Ui_Handle 数量标签[物品栏格数] = {};
+        // 数字键标签（1..9）
+        SilverEngine::Ui_Handle 键位标签[物品栏格数] = {};
         // 是否显示
         bool 显示 = true;
     };

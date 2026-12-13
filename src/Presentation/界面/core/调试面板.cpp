@@ -37,6 +37,10 @@ namespace SilverEra
                 外观数值("调试.面板宽", 380.0f) * scale_x,
                 外观数值("调试.面板高", 160.0f) * scale_y },
             外观颜色("调试.背景", 0.04f, 0.05f, 0.07f, 0.78f));
+        //面板圆角与描边
+        ui->corner_radius_set(面板, 外观数值("调试.圆角", 8.0f) * scale_x);
+        ui->border_set(面板, 外观数值("调试.描边宽", 1.0f) * scale_x,
+            外观颜色("调试.描边", 0.35f, 0.55f, 0.40f, 0.8f));
 
         // 五行标签
         const SilverEngine::Ui_Color text_color = 外观颜色("调试.文字",

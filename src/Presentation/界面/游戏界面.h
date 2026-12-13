@@ -49,6 +49,8 @@ namespace SilverEra
         SilverEngine::Ui_Handle 准星横 = 0;
         // 准星竖条
         SilverEngine::Ui_Handle 准星竖 = 0;
+        // 准星中心点
+        SilverEngine::Ui_Handle 准星点 = 0;
         // 信息标签
         SilverEngine::Ui_Handle 信息标签 = 0;
         // 菜单面板

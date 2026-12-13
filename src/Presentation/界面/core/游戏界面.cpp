@@ -44,6 +44,13 @@ namespace SilverEra
             SilverEngine::Ui_Rect{ center_x - crosshair_thick * 0.5f * scale_x,
                 center_y - crosshair_length * 0.5f * scale_y,
                 crosshair_thick * scale_x, crosshair_length * scale_y }, crosshair);
+        //中心圆点
+        const float dot_edge = 外观数值("界面.准星点边长", 4.0f);
+        准星点 = ui->panel_create(root,
+            SilverEngine::Ui_Rect{ center_x - dot_edge * 0.5f * scale_x,
+                center_y - dot_edge * 0.5f * scale_y,
+                dot_edge * scale_x, dot_edge * scale_y }, crosshair);
+        ui->corner_radius_set(准星点, dot_edge * 0.5f * scale_x);
 
         // 左上信息标签
         信息标签 = ui->label_create(root,
@@ -66,29 +73,81 @@ namespace SilverEra
                 title_width * scale_x, title_height * scale_y },
             "白银纪元",
             外观颜色("界面.标题文字", 0.95f, 0.93f, 0.85f, 1.0f));
+        //标题水平居中并加投影，避免文字在标题框内偏左
+        ui->text_halign_set(标题标签, SilverEngine::Ui_Align::Center);
+        SilverEngine::Ui_Text_Shadow title_shadow{};
+        title_shadow.offset_x = 外观数值("界面.标题阴影X", 2.0f);
+        title_shadow.offset_y = 外观数值("界面.标题阴影Y", 2.0f);
+        title_shadow.color = 外观颜色("界面.标题阴影色", 0.0f, 0.0f, 0.0f, 0.55f);
+        ui->text_shadow_set(标题标签, title_shadow);
 
-        // 开始 / 设置 / 退出按钮
+        //标题下方装饰：左线 + 中央圆点 + 右线
+        const SilverEngine::Ui_Color 装饰色 = 外观颜色("界面.装饰线",
+            0.85f, 0.72f, 0.36f, 0.75f);
+        const float decor_y = 外观数值("界面.装饰线Y", 372.0f);
+        const float decor_width = 外观数值("界面.装饰线宽", 130.0f);
+        const float decor_height = 外观数值("界面.装饰线高", 2.0f);
+        const float decor_dot_edge = 外观数值("界面.装饰点边长", 10.0f);
+        ui->panel_create(菜单面板,
+            SilverEngine::Ui_Rect{ center_x - (decor_width + 16.0f) * scale_x,
+                decor_y * scale_y, decor_width * scale_x, decor_height * scale_y },
+            装饰色);
+        ui->panel_create(菜单面板,
+            SilverEngine::Ui_Rect{ center_x + 16.0f * scale_x, decor_y * scale_y,
+                decor_width * scale_x, decor_height * scale_y },
+            装饰色);
+        const SilverEngine::Ui_Handle decor_dot = ui->panel_create(菜单面板,
+            SilverEngine::Ui_Rect{ center_x - decor_dot_edge * 0.5f * scale_x,
+                (decor_y - decor_dot_edge * 0.5f + decor_height * 0.5f) * scale_y,
+                decor_dot_edge * scale_x, decor_dot_edge * scale_y },
+            装饰色);
+        ui->corner_radius_set(decor_dot, decor_dot_edge * 0.5f * scale_x);
+
+        //副标题
+        const float subtitle_width = 外观数值("界面.副标题宽", 400.0f);
+        const float subtitle_height = 外观数值("界面.副标题高", 24.0f);
+        const SilverEngine::Ui_Handle subtitle = ui->label_create(菜单面板,
+            SilverEngine::Ui_Rect{ center_x - subtitle_width * 0.5f * scale_x,
+                外观数值("界面.副标题Y", 386.0f) * scale_y,
+                subtitle_width * scale_x, subtitle_height * scale_y },
+            "生存 · 建造 · 探索",
+            外观颜色("界面.副标题文字", 0.78f, 0.82f, 0.88f, 1.0f));
+        ui->text_halign_set(subtitle, SilverEngine::Ui_Align::Center);
+
+        // 开始 / 设置 / 退出按钮（圆角 + 描边）
         const float menu_button_width = 外观数值("界面.菜单按钮宽", 220.0f);
         const float menu_button_height = 外观数值("界面.菜单按钮高", 56.0f);
         const float menu_button_x = center_x - menu_button_width * 0.5f * scale_x;
+        const SilverEngine::Ui_Color 按钮底色 = 外观颜色("界面.按钮底色",
+            0.16f, 0.22f, 0.30f, 0.95f);
+        const SilverEngine::Ui_Color 按钮描边 = 外观颜色("界面.按钮描边",
+            0.85f, 0.72f, 0.36f, 0.9f);
+        const float 按钮圆角 = 外观数值("界面.按钮圆角", 10.0f) * scale_x;
+        const float 按钮描边宽 = 外观数值("界面.按钮描边宽", 2.0f) * scale_x;
         开始按钮 = ui->button_create(菜单面板,
             SilverEngine::Ui_Rect{ menu_button_x,
                 外观数值("界面.菜单按钮1Y", 420.0f) * scale_y,
                 menu_button_width * scale_x, menu_button_height * scale_y },
-            "开始游戏", &游戏界面::开始点击, this);
+            "开始游戏", &游戏界面::开始点击, this, 按钮底色);
         设置按钮 = ui->button_create(菜单面板,
             SilverEngine::Ui_Rect{ menu_button_x,
                 外观数值("界面.菜单按钮2Y", 490.0f) * scale_y,
                 menu_button_width * scale_x, menu_button_height * scale_y },
-            "设置", &游戏界面::设置点击, this);
+            "设置", &游戏界面::设置点击, this, 按钮底色);
         退出按钮 = ui->button_create(菜单面板,
             SilverEngine::Ui_Rect{ menu_button_x,
                 外观数值("界面.菜单按钮3Y", 560.0f) * scale_y,
                 menu_button_width * scale_x, menu_button_height * scale_y },
-            "退出", &游戏界面::退出点击, this);
+            "退出", &游戏界面::退出点击, this, 按钮底色);
+        for (const SilverEngine::Ui_Handle button : { 开始按钮, 设置按钮, 退出按钮 })
+        {
+            //圆角与金色描边
+            ui->corner_radius_set(button, 按钮圆角);
+            ui->border_set(button, 按钮描边宽, 按钮描边);
+        }
 
         // 任一控件创建失败
-        if (准星横 == 0 || 准星竖 == 0 || 信息标签 == 0
+        if (准星横 == 0 || 准星竖 == 0 || 准星点 == 0 || 信息标签 == 0
             || 菜单面板 == 0 || 标题标签 == 0 || 开始按钮 == 0 || 设置按钮 == 0
             || 退出按钮 == 0)
         {
@@ -98,7 +157,7 @@ namespace SilverEra
 
         // 初始显示菜单，隐藏 HUD
         菜单显隐设置(true);
-        SilverEngine::logger.info("游戏界面：已建立（控件 8 个）");
+        SilverEngine::logger.info("游戏界面：已建立（控件 {} 个）", 控件数量());
         return true;
     }
 
@@ -108,6 +167,7 @@ namespace SilverEra
         ui = nullptr;
         准星横 = 0;
         准星竖 = 0;
+        准星点 = 0;
         信息标签 = 0;
         菜单面板 = 0;
         标题标签 = 0;
@@ -130,6 +190,8 @@ namespace SilverEra
         if (准星横 != 0)
             ++count;
         if (准星竖 != 0)
+            ++count;
+        if (准星点 != 0)
             ++count;
         if (信息标签 != 0)
             ++count;
@@ -174,6 +236,7 @@ namespace SilverEra
         // HUD 与菜单互斥
         ui->visible_set(准星横, !visible);
         ui->visible_set(准星竖, !visible);
+        ui->visible_set(准星点, !visible);
         ui->visible_set(信息标签, !visible);
     }
 

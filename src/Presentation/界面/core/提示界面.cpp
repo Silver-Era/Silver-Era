@@ -34,6 +34,7 @@ namespace SilverEra
         const float scale_x = width / 1600.0f;
         const float scale_y = height / 900.0f;
         const float center_x = width * 0.5f;
+        const float center_y = height * 0.5f;
 
         // 全屏暗层与文字配色（可配置）
         const SilverEngine::Ui_Color 背景色 = 外观颜色("提示.背景",
@@ -45,6 +46,20 @@ namespace SilverEra
         面板 = ui->panel_create(root,
             SilverEngine::Ui_Rect{ 0.0f, 0.0f, width, height }, 背景色);
 
+        // 中央卡片（圆角 + 描边）
+        const float card_width = 外观数值("提示.卡片宽", 560.0f) * scale_x;
+        const float card_height = 外观数值("提示.卡片高", 360.0f) * scale_y;
+        const SilverEngine::Ui_Handle card = ui->panel_create(root,
+            SilverEngine::Ui_Rect{ center_x - card_width * 0.5f,
+                center_y - card_height * 0.5f, card_width, card_height },
+            外观颜色("提示.卡片", 0.08f, 0.09f, 0.12f, 0.96f));
+        if (card != 0)
+        {
+            ui->corner_radius_set(card, 外观数值("提示.卡片圆角", 14.0f) * scale_x);
+            ui->border_set(card, 外观数值("提示.卡片描边宽", 2.0f) * scale_x,
+                外观颜色("提示.卡片描边", 0.85f, 0.72f, 0.36f, 0.55f));
+        }
+
         // 标题与文本
         const float title_width = 外观数值("提示.标题宽", 400.0f);
         const float title_height = 外观数值("提示.标题高", 48.0f);
@@ -53,6 +68,7 @@ namespace SilverEra
                 外观数值("提示.标题Y", 300.0f) * scale_y,
                 title_width * scale_x, title_height * scale_y },
             "已暂停", 标题色);
+        ui->text_halign_set(标题, SilverEngine::Ui_Align::Center);
         const float body_width = 外观数值("提示.正文宽", 600.0f);
         const float body_height = 外观数值("提示.正文高", 32.0f);
         文本 = ui->label_create(面板,
@@ -60,6 +76,7 @@ namespace SilverEra
                 外观数值("提示.正文Y", 360.0f) * scale_y,
                 body_width * scale_x, body_height * scale_y },
             "", 正文色);
+        ui->text_halign_set(文本, SilverEngine::Ui_Align::Center);
 
         // 暂停按钮
         const float pause_button_width = 外观数值("提示.按钮宽", 220.0f);
