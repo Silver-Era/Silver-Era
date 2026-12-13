@@ -372,8 +372,8 @@ namespace SilverEra
         renderer.scene().clear_color_set(config.清屏色);
         renderer.scene().light_set(config.光照方向, config.光照颜色, config.光照强度, config.环境光);
 
-        //世界钟：按启动配置的起始时刻建立并应用首帧光照
-        世界钟.初始化(1200.0f, config.起始时刻);
+        //世界钟：按玩法参数的一日时长与启动配置的起始时刻建立并应用首帧光照
+        世界钟.初始化(玩法参数获取().世界一天秒数, config.起始时刻);
         世界光照明应用();
         SilverEngine::logger.info("世界：时间 {:.2f} 时（{}）",
             世界钟.时刻获取(), 世界钟.天气名称获取());
@@ -871,7 +871,11 @@ namespace SilverEra
         //玩法参数（玩家运动、采集与掉落数值即时生效）
         if (玩法参数监视.变更检测(dt)
             && 玩法参数加载(玩法参数监视.路径获取()))
+        {
+            //一日时长变化同步到世界钟（不重置当前时刻）
+            世界钟.一天秒数设置(玩法参数获取().世界一天秒数);
             SilverEngine::logger.info("配置：玩法参数已热重载");
+        }
         //采集规则
         if (采集规则监视.变更检测(dt)
             && 资源采集.规则加载(采集规则监视.路径获取()))
@@ -1029,7 +1033,8 @@ namespace SilverEra
                 //采集完成：产出掉落物并播报
                 for (std::int32_t index = 0; index < 采集掉落.数量; ++index)
                 {
-                    掉落物.生成(采集资源点.列X + 0.5f, 采集资源点.高度 + 0.4f,
+                    掉落物.生成(采集资源点.列X + 0.5f,
+                        采集资源点.高度 + 玩法参数获取().掉落物生成高度偏移,
                         采集资源点.列Z + 0.5f, 采集掉落.项[index].物品,
                         采集掉落.项[index].数量);
                 }
@@ -1332,7 +1337,7 @@ namespace SilverEra
             if (输入.指针增量(look_x, look_y) && (look_x != 0.0f || look_y != 0.0f))
             {
                 //像素增量转弧度
-                const float sensitivity = 0.0025f;
+                const float sensitivity = 玩法参数获取().玩家视角灵敏度;
                 玩家->朝向设置(state.yaw - look_x * sensitivity,
                     state.pitch - look_y * sensitivity);
             }
@@ -1361,7 +1366,7 @@ namespace SilverEra
             const float sin_yaw = std::sin(state.yaw);
             const float cos_yaw = std::cos(state.yaw);
             //前 = (-sin, 0, -cos)，右 = (cos, 0, -sin)
-            const float speed = 5.0f;
+            const float speed = 玩法参数获取().玩家移动速度;
             const float velocity_x = (-sin_yaw * norm_forward + cos_yaw * norm_right) * speed;
             const float velocity_z = (-cos_yaw * norm_forward - sin_yaw * norm_right) * speed;
             玩家->速度设置(velocity_x, state.velocity[1], velocity_z);
@@ -1369,7 +1374,7 @@ namespace SilverEra
 
         //着地时跳跃
         if (输入.键按住(SilverEngine::INPUT_KEY_SPACE) && state.on_ground)
-            玩家->速度设置(state.velocity[0], 5.0f, state.velocity[2]);
+            玩家->速度设置(state.velocity[0], 玩法参数获取().玩家跳跃速度, state.velocity[2]);
     }
 
     void 游戏应用::overlay_process(void)
