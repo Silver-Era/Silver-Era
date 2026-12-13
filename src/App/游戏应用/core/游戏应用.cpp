@@ -281,34 +281,9 @@ namespace SilverEra
             this->config = config;
         }
 
-        //加载中文字体并绑定 UI（未绑定字体时所有文字不绘制）
-        const std::filesystem::path ui_font_path =
-            资产路径(std::filesystem::path(u8"fonts/UI_Font.ttf"));
-        //优先系统黑体（路径纯 ASCII，避免窄路径乱码），失败再用随包字体
-        if (!renderer.ui().font_load_file(ui_font,
-            "C:\\Windows\\Fonts\\simhei.ttf", 20))
-        {
-            //引擎字体接口使用窄路径，须传系统本地编码而非 UTF-8
-            const std::string ui_font_open = ui_font_path.string();
-            if (!renderer.ui().font_load_file(ui_font, ui_font_open, 20))
-            {
-                ui_font = 0;
-                SilverEngine::logger.warn("框架：UI 字体加载失败 {}", 路径文本(ui_font_path));
-            }
-        }
-        if (ui_font == 0)
-        {
-            SilverEngine::logger.warn("框架：UI 字体不可用，文字将不显示");
-        }
-        else if (renderer.ui().ui_context() == nullptr)
-        {
-            SilverEngine::logger.warn("框架：UI 上下文为空，文字暂不可用");
-        }
-        else
-        {
-            renderer.ui().ui_context()->font_set(ui_font);
-            SilverEngine::logger.info("框架：UI 字体已加载（句柄 {}）", ui_font);
-        }
+        //界面字体：按绘制区缩放生成四档字号（未绑定字体时所有文字不绘制）
+        if (!界面字体加载(renderer, 界面缩放获取(), 界面字型))
+            SilverEngine::logger.warn("框架：界面字体不可用，文字将不显示");
 
         //接入游戏输入（渲染层事件桥 → 焦点 → 输入映射）
         输入.接线(&renderer, broker);
@@ -717,6 +692,9 @@ namespace SilverEra
                 dt = 0.1f;
             last_time = frame_start;
 
+            //视角采样：按渲染帧累计指针增量（与固定更新解耦），并处理边缘回中
+            视角采样();
+
             //状态自检脚本：0.10 s 暂停、0.30 s 恢复、0.60 s 退出
             if (config.状态自检)
             {
@@ -850,9 +828,9 @@ namespace SilverEra
             流式.区块集获取().size(), 世界网格.网格数量(), perf.采样次数,
             世界重建采样.平均耗时毫秒(), perf.峰值耗时毫秒);
         //UI 字体诊断：跳过码点应保持 0
-        if (ui_font != 0)
+        if (界面字型.正文 != 0)
             SilverEngine::logger.info("框架：UI 字体跳过码点 {}",
-                renderer.ui().font_skipped_codepoints(ui_font));
+                renderer.ui().font_skipped_codepoints(界面字型.正文));
         return 0;
     }
 
@@ -899,6 +877,18 @@ namespace SilverEra
         return state;
     }
 
+    float 游戏应用::界面缩放获取(void) const
+    {
+        const std::uint32_t 宽 = renderer.device().extent_width();
+        const std::uint32_t 高 = renderer.device().extent_height();
+        if (宽 == 0 || 高 == 0)
+            return 1.0f;
+        //取宽高缩放的较小值，避免非等比例时文字过大
+        const float 缩放x = static_cast<float>(宽) / 1600.0f;
+        const float 缩放y = static_cast<float>(高) / 900.0f;
+        return 缩放x < 缩放y ? 缩放x : 缩放y;
+    }
+
     void 游戏应用::窗口尺寸应用(std::uint32_t width, std::uint32_t height)
     {
         const std::uint32_t 当前宽 = renderer.device().extent_width();
@@ -939,6 +929,10 @@ namespace SilverEra
         调试.关闭();
         context->shutdown();
         context->build();
+
+        //按新绘制区重载界面字体分级（旧字体随旧控件树一并弃用）
+        if (!界面字体加载(renderer, 界面缩放获取(), 界面字型))
+            SilverEngine::logger.warn("框架：界面重建后字体加载失败");
 
         //按新尺寸重建全部界面
         const bool ok = 界面.初始化(context, width, height)
@@ -1393,12 +1387,8 @@ namespace SilverEra
         //释放鼠标捕获
         鼠标.关闭();
 
-        //卸载 UI 字体（须在渲染器关闭前）
-        if (ui_font != 0)
-        {
-            renderer.ui().font_unload(ui_font);
-            ui_font = 0;
-        }
+        //卸载界面字体（须在渲染器关闭前）
+        界面字体卸载(renderer, 界面字型);
 
         //资源释放阶段耗时（渲染器关闭前记录，避免日志系统随渲染器一并关闭后丢失）
         const double 释放毫秒 = std::chrono::duration<double, std::milli>(
@@ -1452,36 +1442,79 @@ namespace SilverEra
         return true;
     }
 
+    bool 游戏应用::视角可用(void) const
+    {
+        //隐藏窗口、非前台或任一面板显示时不可视角
+        return !config.隐藏窗口 && 鼠标.前台()
+            && !界面.菜单是否显示() && !设置面板.是否显示()
+            && !合成面板.是否显示() && !提示.是否显示();
+    }
+
+    void 游戏应用::视角采样(void)
+    {
+        float dx = 0.0f;
+        float dy = 0.0f;
+        const bool 有增量 = 输入.指针增量(dx, dy);
+        //扣除上一帧回中造成的位移，避免视角跳变
+        dx -= 回中补偿X;
+        dy -= 回中补偿Y;
+        回中补偿X = 0.0f;
+        回中补偿Y = 0.0f;
+
+        //非视角态丢弃累计，避免恢复视角时跳变
+        if (!视角可用())
+        {
+            视角累计X = 0.0f;
+            视角累计Y = 0.0f;
+            return;
+        }
+        if (有增量)
+        {
+            视角累计X += dx;
+            视角累计Y += dy;
+        }
+
+        //指针贴边即回中，保证屏幕边缘仍能持续转动
+        float 位移x = 0.0f;
+        float 位移y = 0.0f;
+        if (鼠标.指针回中(位移x, 位移y))
+        {
+            回中补偿X = 位移x;
+            回中补偿Y = 位移y;
+        }
+    }
+
     void 游戏应用::player_control(float)
-    {        //玩家或输入不可用则不驱动
+    {
+        //玩家或输入不可用则不驱动
         if (玩家 == nullptr || !输入.可用())
             return;
 
         玩家状态& state = 玩家->状态获取();
 
-        //鼠标视角：窗口前台且无覆盖界面时取引擎指针增量
-        const bool look_available = !config.隐藏窗口 && 鼠标.前台()
-            && !界面.菜单是否显示() && !设置面板.是否显示()
-            && !合成面板.是否显示() && !提示.是否显示();
+        //鼠标视角：消费按渲染帧累计的指针增量（与渲染帧率解耦）
+        const bool look_available = 视角可用();
         if (look_available)
         {
-            float look_x = 0.0f;
-            float look_y = 0.0f;
-            if (输入.指针增量(look_x, look_y) && (look_x != 0.0f || look_y != 0.0f))
+            if (视角累计X != 0.0f || 视角累计Y != 0.0f)
             {
                 //像素增量转弧度
                 const float sensitivity = 玩法参数获取().玩家视角灵敏度;
-                玩家->朝向设置(state.yaw - look_x * sensitivity,
-                    state.pitch - look_y * sensitivity);
+                玩家->朝向设置(state.yaw - 视角累计X * sensitivity,
+                    state.pitch - 视角累计Y * sensitivity);
             }
         }
         else
         {
+            //非视角态退化为轴值（手柄等）
             const float mouse_x = 输入.轴值("鼠标X");
             const float mouse_y = 输入.轴值("鼠标Y");
             if (mouse_x != 0.0f || mouse_y != 0.0f)
                 玩家->朝向设置(state.yaw - mouse_x, state.pitch - mouse_y);
         }
+        //累计一次消费完
+        视角累计X = 0.0f;
+        视角累计Y = 0.0f;
 
         //前后左右输入
         const float forward = (输入.键按住(SilverEngine::INPUT_KEY_W) ? 1.0f : 0.0f)

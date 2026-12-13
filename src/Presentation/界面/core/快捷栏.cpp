@@ -5,6 +5,7 @@
 
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 #include "Presentation/外观/外观配置.h"
+#include "Presentation/界面/界面字体.h"
 
 namespace SilverEra
 {
@@ -74,15 +75,21 @@ namespace SilverEra
                     start_y + 文字内边距 * scale_y,
                     slot_x - 文字外缩 * scale_x, slot_y - 文字外缩 * scale_y },
                 "", 文字色);
-            //数量右下对齐
+            //数量用小字档并贴右下，避免与角标数字挤在一起
             if (数量标签[index] != 0)
+            {
+                ui->text_font_set(数量标签[index], 界面字体获取().小字);
+                ui->text_layout_set(数量标签[index], false, 0.0f, SilverEngine::Ui_Align::End);
                 ui->text_halign_set(数量标签[index], SilverEngine::Ui_Align::End);
-            //左上角数字键
+            }
+            //左上角数字键（微字档）
             键位标签[index] = ui->label_create(root,
                 SilverEngine::Ui_Rect{ x + 4.0f * scale_x, start_y + 1.0f * scale_y,
                     18.0f * scale_x, 16.0f * scale_y },
                 std::to_string(index + 1),
                 外观颜色("快捷栏.键位文字", 0.72f, 0.76f, 0.82f, 0.85f));
+            if (键位标签[index] != 0)
+                ui->text_font_set(键位标签[index], 界面字体获取().微字);
             // 任一控件缺失即判失败
             if (格子面板[index] == 0 || 数量标签[index] == 0 || 键位标签[index] == 0)
                 created = false;

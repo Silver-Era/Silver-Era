@@ -5,6 +5,7 @@
 
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 #include "Presentation/外观/外观配置.h"
+#include "Presentation/界面/界面字体.h"
 
 namespace SilverEra
 {
@@ -59,6 +60,8 @@ namespace SilverEra
             SilverEngine::Ui_Rect{ panel_x + 28.0f * scale_x, panel_y + 20.0f * scale_y,
                 260.0f * scale_x, 36.0f * scale_y },
             "合成", 标题色);
+        //面板标题用标题档字号
+        ui->text_font_set(标题, 界面字体获取().标题);
         //标题下分隔线
         SilverEngine::Ui_Color 分隔色 = 标题色;
         分隔色.a = 0.35f;

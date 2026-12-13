@@ -16,6 +16,7 @@
 #include "Foundation/平台/鼠标捕获.h"
 #include "Presentation/相机/游戏相机.h"
 #include "Presentation/界面/游戏界面.h"
+#include "Presentation/界面/界面字体.h"
 #include "Presentation/界面/调试面板.h"
 #include "Presentation/界面/设置界面.h"
 #include "Presentation/界面/提示界面.h"
@@ -82,6 +83,10 @@ namespace SilverEra
         bool world_build(void);
         // 玩家输入驱动（移动、视角与跳跃）
         void player_control(float dt);
+        // 视角采样（每渲染帧累计指针增量并处理边缘回中）
+        void 视角采样(void);
+        // 视角是否可用（前台、非隐藏窗口且无覆盖界面）
+        bool 视角可用(void) const;
         // 覆盖层请求处理（暂停 / 错误）
         void overlay_process(void);
         // 模块构建与注册
@@ -94,6 +99,8 @@ namespace SilverEra
         void 配置热重载更新(float dt);
         // 界面重建（窗口尺寸变化或外观热重载后按新尺寸重排）
         bool 界面重建(void);
+        // 绘制区相对 1600×900 的界面缩放（取宽高较小值）
+        float 界面缩放获取(void) const;
         // 窗口尺寸应用（与当前绘制区不同才调整，界面随绘制区变化重建）
         void 窗口尺寸应用(std::uint32_t width, std::uint32_t height);
         // 每帧绘制（登记网格项）
@@ -109,8 +116,8 @@ namespace SilverEra
         应用配置 config{};
         //渲染器实例
         SilverEngine::Renderer renderer{};
-        //UI 字体句柄
-        std::uint64_t ui_font = 0;
+        //界面字体分级（标题/正文/小字/微字，按绘制区缩放）
+        界面字体 界面字型{};
         //基准立方体网格句柄
         SilverEngine::Mesh_Handle cube_mesh = 0;
         //已推进帧数
@@ -201,6 +208,12 @@ namespace SilverEra
         //界面基准宽高（绘制区尺寸变化时重建）
         float 界面宽 = 0.0f;
         float 界面高 = 0.0f;
+        //视角待消费的指针增量（按渲染帧累计，固定更新消费一次）
+        float 视角累计X = 0.0f;
+        float 视角累计Y = 0.0f;
+        //上一帧指针回中造成的位移（从增量中扣除）
+        float 回中补偿X = 0.0f;
+        float 回中补偿Y = 0.0f;
         //当前工具
         工具类型 当前工具 = 工具类型::徒手;
         //存档数据

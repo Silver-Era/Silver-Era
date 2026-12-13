@@ -2,6 +2,7 @@
 
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 #include "Presentation/外观/外观配置.h"
+#include "Presentation/界面/界面字体.h"
 
 namespace SilverEra
 {
@@ -68,6 +69,8 @@ namespace SilverEra
                 外观数值("提示.标题Y", 300.0f) * scale_y,
                 title_width * scale_x, title_height * scale_y },
             "已暂停", 标题色);
+        //覆盖层标题用标题档字号
+        ui->text_font_set(标题, 界面字体获取().标题);
         ui->text_halign_set(标题, SilverEngine::Ui_Align::Center);
         const float body_width = 外观数值("提示.正文宽", 600.0f);
         const float body_height = 外观数值("提示.正文高", 32.0f);

@@ -4,6 +4,7 @@
 
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 #include "Presentation/外观/外观配置.h"
+#include "Presentation/界面/界面字体.h"
 
 namespace SilverEra
 {
@@ -73,6 +74,8 @@ namespace SilverEra
                 title_width * scale_x, title_height * scale_y },
             "白银纪元",
             外观颜色("界面.标题文字", 0.95f, 0.93f, 0.85f, 1.0f));
+        //标题使用标题档字号（随绘制区缩放）
+        ui->text_font_set(标题标签, 界面字体获取().标题);
         //标题水平居中并加投影，避免文字在标题框内偏左
         ui->text_halign_set(标题标签, SilverEngine::Ui_Align::Center);
         SilverEngine::Ui_Text_Shadow title_shadow{};

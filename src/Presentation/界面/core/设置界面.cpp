@@ -5,6 +5,7 @@
 
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 #include "Presentation/外观/外观配置.h"
+#include "Presentation/界面/界面字体.h"
 
 namespace SilverEra
 {
@@ -72,6 +73,8 @@ namespace SilverEra
                 外观数值("设置.标题宽", 160.0f) * scale_x,
                 外观数值("设置.标题高", 36.0f) * scale_y },
             "设置", 标题色);
+        //面板标题用标题档字号
+        ui->text_font_set(标题, 界面字体获取().标题);
         //标题水平居中
         ui->text_halign_set(标题, SilverEngine::Ui_Align::Center);
 
