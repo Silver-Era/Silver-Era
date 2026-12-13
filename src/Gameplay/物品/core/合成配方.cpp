@@ -1,5 +1,12 @@
 #include "Gameplay/物品/合成配方.h"
 
+#include <string>
+
+#include "Foundation/资产路径/资产路径.h"
+#include "Foundation/运行日志/运行日志.h"
+#include "Foundation/配置加载/配置加载.h"
+#include "Gameplay/物品/物品类型.h"
+
 namespace SilverEra
 {
     namespace
@@ -19,6 +26,28 @@ namespace SilverEra
             recipe.产物数量 = 产物数量;
             return recipe;
         }
+
+        //物品名称解析（缺失、非字符串或未知返回无）
+        物品类型 物品解析(const nlohmann::json& object, const char* field)
+        {
+            //字段缺失或不是字符串
+            if (!object.contains(field) || !object[field].is_string())
+                return 物品类型::无;
+            return 物品类型解析(object[field].get<std::string>());
+        }
+
+        //正数数量读取（缺失、非整数或非正返回假）
+        bool 数量读取(const nlohmann::json& object, const char* field, std::uint32_t& out)
+        {
+            //字段缺失或不是整数
+            if (!object.contains(field) || !object[field].is_number_integer())
+                return false;
+            const std::int64_t raw = object[field].get<std::int64_t>();
+            if (raw <= 0 || raw > 0xFFFFFFFFLL)
+                return false;
+            out = static_cast<std::uint32_t>(raw);
+            return true;
+        }
     }
 
     void 配方表::清空(void)
@@ -35,6 +64,79 @@ namespace SilverEra
             return false;
         配方[已注册] = recipe;
         ++已注册;
+        return true;
+    }
+
+    bool 配方表::配置加载(const nlohmann::json& config)
+    {
+        //总表字段缺失
+        if (!config.is_object() || !config.contains("recipes") || !config["recipes"].is_array())
+        {
+            日志错误("合成配方：配置缺少 recipes 数组");
+            return false;
+        }
+
+        //在副本上组表，失败时保持旧表
+        配方表 loaded;
+        for (const nlohmann::json& entry : config["recipes"])
+        {
+            //条目非对象
+            if (!entry.is_object())
+            {
+                日志警告("合成配方：配方条目非对象，已跳过");
+                continue;
+            }
+
+            //产物与数量
+            合成配方 recipe{};
+            recipe.产物 = 物品解析(entry, "output");
+            数量读取(entry, "count", recipe.产物数量);
+
+            //材料数组
+            if (!entry.contains("materials") || !entry["materials"].is_array())
+            {
+                日志警告("合成配方：配方缺少 materials 数组，已跳过");
+                continue;
+            }
+
+            //逐项材料（超出材料上限视为非法）
+            bool materials_ok = true;
+            for (const nlohmann::json& material : entry["materials"])
+            {
+                if (!material.is_object() || recipe.材料数 >= 配方材料上限)
+                {
+                    materials_ok = false;
+                    break;
+                }
+                const 物品类型 item = 物品解析(material, "item");
+                std::uint32_t count = 0;
+                if (item == 物品类型::无 || !数量读取(material, "count", count))
+                {
+                    materials_ok = false;
+                    break;
+                }
+                recipe.材料[recipe.材料数].物品 = item;
+                recipe.材料[recipe.材料数].数量 = count;
+                ++recipe.材料数;
+            }
+
+            //非法或超容量跳过
+            if (!materials_ok || !loaded.注册(recipe))
+            {
+                日志警告("合成配方：配方字段非法或超出容量，已跳过");
+                continue;
+            }
+        }
+
+        //没有可用配方视为失败
+        if (loaded.数量() == 0)
+        {
+            日志错误("合成配方：没有可用配方，保留旧表");
+            return false;
+        }
+
+        //整体替换
+        *this = loaded;
         return true;
     }
 
@@ -75,6 +177,18 @@ namespace SilverEra
         table.注册(单项配方(物品类型::木材, 4, 物品类型::纤维, 1));
         table.注册(单项配方(物品类型::纤维, 4, 物品类型::石料, 1));
         table.注册(单项配方(物品类型::石料, 4, 物品类型::砂砾, 1));
+        return table;
+    }
+
+    配方表 配方表加载(const std::filesystem::path& path)
+    {
+        //默认表兜底
+        配方表 table = 默认配方表获取();
+        nlohmann::json root{};
+        if (!配置读取(path, root))
+            return table;
+        if (!table.配置加载(root))
+            日志警告("合成配方：{} 加载失败，使用默认配方", 路径文本(path));
         return table;
     }
 

@@ -1,6 +1,9 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
+
+#include <nlohmann/json.hpp>
 
 #include "Gameplay/物品/物品栏.h"
 
@@ -50,6 +53,12 @@ namespace SilverEra
         void 清空(void);
         // 注册配方（非法或已满返回假）
         bool 注册(const 合成配方& recipe);
+        /*
+        配置加载
+        读取 recipes[].{output,count,materials[].{item,count}}；
+        解析成功且至少一条合法配方时整体替换旧表，否则保留旧表并返回假。
+        */
+        bool 配置加载(const nlohmann::json& config);
         // 已注册数量
         std::int32_t 数量(void) const;
         // 按下标获取（越界返回空配方）
@@ -64,8 +73,10 @@ namespace SilverEra
 
     // 配方是否合法（产物有效、材料数 1..3、材料非空）
     bool 配方合法(const 合成配方& recipe);
-    // 默认配方表（草×4→土、土×4→石、石×4→沙）
+    // 默认配方表（木材×4→纤维、纤维×4→石料、石料×4→砂砾）
     配方表 默认配方表获取(void);
+    // 从配置文件加载配方（取不到或解析失败时返回默认表）
+    配方表 配方表加载(const std::filesystem::path& path);
     // 材料是否足够
     bool 配方可合成(const 合成配方& recipe, const 物品栏& bag);
     /*

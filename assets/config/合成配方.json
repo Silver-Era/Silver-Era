@@ -1,0 +1,19 @@
+{
+  "recipes": [
+    {
+      "output": "纤维",
+      "count": 1,
+      "materials": [ { "item": "木材", "count": 4 } ]
+    },
+    {
+      "output": "石料",
+      "count": 1,
+      "materials": [ { "item": "纤维", "count": 4 } ]
+    },
+    {
+      "output": "砂砾",
+      "count": 1,
+      "materials": [ { "item": "石料", "count": 4 } ]
+    }
+  ]
+}

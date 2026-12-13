@@ -47,6 +47,26 @@ namespace SilverEra
         }
         ok = 检查(valid_all, "默认配方合法") && ok;
 
+        // 配置替换：木材×2 → 砂砾 2，未知物品条目被跳过
+        const nlohmann::json config = nlohmann::json::parse(R"({
+            "recipes": [
+                { "output": "砂砾", "count": 2,
+                  "materials": [ { "item": "木材", "count": 2 } ] },
+                { "output": "不存在", "count": 1,
+                  "materials": [ { "item": "木材", "count": 1 } ] }
+            ]
+        })");
+        配方表 configured;
+        ok = 检查(configured.配置加载(config), "配置加载") && ok;
+        ok = 检查(configured.数量() == 1, "非法配方被跳过") && ok;
+        ok = 检查(configured.配方获取(0).产物 == 物品类型::砂砾
+            && configured.配方获取(0).产物数量 == 2, "配置配方生效") && ok;
+        // 缺 recipes 或空表：拒绝且保留旧表
+        ok = 检查(!configured.配置加载(nlohmann::json::object()), "缺 recipes 拒绝") && ok;
+        ok = 检查(configured.数量() == 1, "失败保留旧表") && ok;
+        ok = 检查(!configured.配置加载(nlohmann::json::parse(R"({"recipes":[]})")),
+            "空配方表拒绝") && ok;
+
         // 材料足够并成功合成
         物品栏 bag;
         bag.添加(物品类型::木材, 4);

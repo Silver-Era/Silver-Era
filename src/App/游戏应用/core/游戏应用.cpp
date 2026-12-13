@@ -375,9 +375,12 @@ namespace SilverEra
         SilverEngine::logger.info("世界：时间 {:.2f} 时（{}）",
             世界钟.时刻获取(), 世界钟.天气名称获取());
 
-        //配方表：默认转换配方
-        配方数据 = 默认配方表获取();
-        SilverEngine::logger.info("玩法：配方 {} 条", 配方数据.数量());
+        //配方表：默认转换配方 → 外部合成配方覆盖
+        const std::filesystem::path 合成配方路径 =
+            资产路径(std::filesystem::path(u8"config/合成配方.json"));
+        配方数据 = 配方表加载(合成配方路径);
+        SilverEngine::logger.info("玩法：配方 {} 条（{}）", 配方数据.数量(),
+            路径文本(合成配方路径));
 
         //场景基线资源
         if (!scene_build())
