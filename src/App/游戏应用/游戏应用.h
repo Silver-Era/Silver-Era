@@ -10,6 +10,7 @@
 #include "World/性能/世界性能.h"
 #include "World/实体/实体.h"
 #include "World/实体/玩家.h"
+#include "World/对象/碰撞关联.h"
 #include "System/物理/玩家碰撞.h"
 #include "System/输入/游戏输入.h"
 #include "Foundation/平台/鼠标捕获.h"
@@ -134,6 +135,8 @@ namespace SilverEra
         玩家组件* 玩家 = nullptr;
         //玩家碰撞（引擎碰撞代理器）
         玩家碰撞 碰撞{};
+        //碰撞体↔演员索引（碰撞体编号反查对象）
+        Collider_Index 碰撞索引{};
         //游戏输入
         游戏输入 输入{};
         //鼠标捕获（视角旋转）

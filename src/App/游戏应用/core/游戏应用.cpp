@@ -2,9 +2,12 @@
 
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <new>
 #include <string>
+#include <system_error>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #ifdef _WIN32
@@ -19,6 +22,7 @@
 #include "World/地形/地形生成.h"
 #include "World/地形/生物群系.h"
 #include "Foundation/资产路径/资产路径.h"
+#include "World/对象/演员.h"
 #include "App/模块/游戏模块.h"
 
 namespace SilverEra
@@ -456,8 +460,30 @@ namespace SilverEra
             shutdown();
             return false;
         }
+        //玩家演员身份与碰撞体关联（供碰撞体反查对象）
+        {
+            Actor_Info 玩家演员{};
+            玩家演员.type_id = 1;
+            玩家演员.name = "玩家";
+            玩家演员.acl_key = static_cast<std::int64_t>(
+                玩家演员.event_terminal.key().value_or(0));
+            if (实体表.component_add<Actor_Info>(玩家实体, std::move(玩家演员)) == nullptr)
+                SilverEngine::logger.warn("框架：玩家演员元信息挂载失败");
+            else if (!碰撞索引.link(实体表, 玩家实体, 碰撞.玩家碰撞体编号()))
+                SilverEngine::logger.warn("框架：玩家碰撞体关联失败");
+            else
+                SilverEngine::logger.info("框架：玩家碰撞体已关联（碰撞体 {}）",
+                    碰撞.玩家碰撞体编号());
+        }
+
         //资源交互（采集记录随世界种子）
         资源采集.初始化(存档.种子);
+        //外部采集规则（缺省时使用内置默认表）
+        const std::filesystem::path 采集规则路径 =
+            资产路径(std::filesystem::path(u8"config/采集规则.json"));
+        std::error_code 规则文件错误;
+        if (std::filesystem::exists(采集规则路径, 规则文件错误) && 资源采集.规则加载(采集规则路径))
+            SilverEngine::logger.info("玩法：采集规则已加载 {}", 路径文本(采集规则路径));
 
         //相机初始状态（配置提供首帧基线）
         相机.状态获取().position[0] = config.相机位置[0];

@@ -367,6 +367,11 @@ namespace SilverEra
         return 玩家几何构建(x, y, z);
     }
 
+    std::uint64_t 玩家碰撞::玩家碰撞体编号(void) const
+    {
+        return 玩家编号;
+    }
+
     void 玩家碰撞::推进(float dt, 玩家状态& state, std::uint64_t seed)
     {
         //未就绪不推进

@@ -1,8 +1,10 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <unordered_set>
 
+#include "Gameplay/资源/采集规则.h"
 #include "Gameplay/资源/资源点.h"
 
 namespace SilverEra
@@ -21,8 +23,11 @@ namespace SilverEra
         资源交互(void) = default;
         ~资源交互(void) = default;
 
-        // 初始化（世界种子）
+        // 初始化（世界种子；同时构建默认采集规则）
         void 初始化(std::uint64_t seed);
+
+        // 采集规则外部配置加载（失败保留默认表）
+        bool 规则加载(const std::filesystem::path& path);
 
         /*
         更新
@@ -47,6 +52,8 @@ namespace SilverEra
 
         // 世界种子
         std::uint64_t 种子 = 0;
+        // 采集规则（工具 × 资源 → 产出）
+        采集规则 规则{};
         // 已采集列
         std::unordered_set<std::uint64_t> 已采集列{};
         // 当前瞄准的资源点

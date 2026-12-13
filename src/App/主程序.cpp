@@ -21,6 +21,7 @@
 #include "Gameplay/资源/地形射线.h"
 #include "Gameplay/资源/资源交互.h"
 #include "Gameplay/物品/掉落物.h"
+#include "Gameplay/资源/采集规则.h"
 #include "Gameplay/效应/效应结算.h"
 #include "Gameplay/交互/碰撞交互.h"
 #include "World/对象/演员系统.h"
@@ -257,6 +258,7 @@ int main(int argc, char** argv)
         report("实体", SilverEra::实体自检运行());
         report("对象", SilverEra::对象自检运行());
         report("效应", SilverEra::效应自检运行());
+        report("采集规则", SilverEra::采集规则自检运行());
         report("碰撞交互", SilverEra::碰撞交互自检运行());
         report("玩家", SilverEra::玩家自检运行());
         report("玩家碰撞", SilverEra::玩家碰撞自检运行());

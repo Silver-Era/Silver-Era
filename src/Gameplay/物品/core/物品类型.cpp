@@ -41,4 +41,17 @@ namespace SilverEra
         }
         return "?";
     }
+
+    物品类型 物品类型解析(const std::string& name)
+    {
+        //逐项比对名称
+        for (std::uint8_t raw = 1; raw < 物品类型数量; ++raw)
+        {
+            const 物品类型 type = static_cast<物品类型>(raw);
+            if (name == 物品类型名称(type))
+                return type;
+        }
+        //未匹配按空格处理
+        return 物品类型::无;
+    }
 }

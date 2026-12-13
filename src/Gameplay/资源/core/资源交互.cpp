@@ -30,7 +30,14 @@ namespace SilverEra
     void 资源交互::初始化(std::uint64_t seed)
     {
         种子 = seed;
+        //默认采集规则（工具 × 资源 → 产出）
+        规则.默认构建();
         清空();
+    }
+
+    bool 资源交互::规则加载(const std::filesystem::path& path)
+    {
+        return 规则.规则加载(path);
     }
 
     void 资源交互::清空(void)
@@ -103,7 +110,9 @@ namespace SilverEra
         进度 = 0.0f;
         有瞄准 = false;
         harvested = point;
-        drops = 资源掉落获取(point.类型);
+        //按采集规则表取产出（工具 × 资源）
+        if (!规则.产出查询(tool, point.类型, drops))
+            drops = 掉落表{};
         return true;
     }
 

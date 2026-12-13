@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 namespace SilverEra
 {
@@ -30,4 +31,6 @@ namespace SilverEra
     const char* 物品类型名称(物品类型 type);
     // 物品短名（HUD 显示用；「无」返回空串）
     const char* 物品类型短名(物品类型 type);
+    // 按名称解析物品类型（未匹配返回「无」）
+    物品类型 物品类型解析(const std::string& name);
 }
