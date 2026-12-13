@@ -66,6 +66,8 @@ namespace SilverEra
         float 轴值(const char* axis) const;
         // 当前主对象名
         const std::string& 主对象获取(void) const;
+        // 映射配置是否已从文件加载
+        bool 映射配置已加载(void) const;
         // 手柄状态（占位，当前恒未连接）
         手柄状态 手柄状态获取(void) const;
         // 启用 / 禁用玩家输入对象（暂停时关闭）
@@ -94,6 +96,8 @@ namespace SilverEra
         输入映射配置 映射配置{};
         // 映射文件监视
         配置监视 映射监视{};
+        // 映射配置是否已从文件加载
+        bool 映射已加载 = false;
         // 映射缺失是否已告警
         bool 映射缺失告警 = false;
         // 是否可用

@@ -384,7 +384,8 @@ namespace SilverEra
         合成配方监视.路径设置(合成配方路径);
         配方数据 = 配方表加载(合成配方路径);
         std::error_code 配方文件错误;
-        if (std::filesystem::exists(合成配方路径, 配方文件错误))
+        const bool 合成配方已加载 = std::filesystem::exists(合成配方路径, 配方文件错误);
+        if (合成配方已加载)
             合成配方监视.记录();
         SilverEngine::logger.info("玩法：配方 {} 条（{}）", 配方数据.数量(),
             路径文本(合成配方路径));
@@ -501,7 +502,9 @@ namespace SilverEra
             资产路径(std::filesystem::path(u8"config/采集规则.json"));
         采集规则监视.路径设置(采集规则路径);
         std::error_code 规则文件错误;
-        if (std::filesystem::exists(采集规则路径, 规则文件错误) && 资源采集.规则加载(采集规则路径))
+        const bool 采集规则已加载 = std::filesystem::exists(采集规则路径, 规则文件错误)
+            && 资源采集.规则加载(采集规则路径);
+        if (采集规则已加载)
         {
             采集规则监视.记录();
             SilverEngine::logger.info("玩法：采集规则已加载 {}", 路径文本(采集规则路径));
@@ -515,6 +518,13 @@ namespace SilverEra
         相机.状态获取().target[1] = config.相机注视[1];
         相机.状态获取().target[2] = config.相机注视[2];
         相机.视场角设置(config.相机视场角);
+
+        //启动配置汇总（各文件加载状态；缺失时对应模块使用内置默认值）
+        SilverEngine::logger.info("配置汇总：输入映射 {} · 玩法参数 {} · 采集规则 {} · 合成配方 {}",
+            输入.映射配置已加载() ? "已加载" : "默认值",
+            玩法参数已加载 ? "已加载" : "默认值",
+            采集规则已加载 ? "已加载" : "默认值",
+            合成配方已加载 ? "已加载" : "默认值");
 
         //初始化完成即进入游戏中
         if (!state_set(应用状态::游戏中))

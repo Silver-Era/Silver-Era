@@ -82,7 +82,7 @@ int main(int argc, char** argv)
 
     //默认值 → JSON
     SilverEra::应用配置 config{};
-    SilverEra::配置加载(config, config_path);
+    const bool 应用配置已加载 = SilverEra::配置加载(config, config_path);
 
     //JSON → 命令行
     if (!SilverEra::配置解析(config, argc, argv))
@@ -110,7 +110,8 @@ int main(int argc, char** argv)
 
     //启动信息
     SilverEra::日志信息("启动：exe 目录 {}", SilverEra::路径文本(SilverEra::可执行文件目录()));
-    SilverEra::日志信息("启动：配置 {}", SilverEra::路径文本(config_path));
+    SilverEra::日志信息("启动：游戏配置 {}（{}）", 应用配置已加载 ? "已加载" : "默认值",
+        SilverEra::路径文本(config_path));
     SilverEra::日志信息("启动：日志级别 {}", config.日志级别);
 
     //路径自检不进入渲染

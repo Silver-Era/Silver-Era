@@ -142,7 +142,10 @@ namespace SilverEra
         const std::filesystem::path mapping_path = 映射配置默认路径();
         映射监视.路径设置(mapping_path);
         if (映射配置加载(mapping_path, 映射配置))
+        {
+            映射已加载 = true;
             映射监视.记录();
+        }
         else
             映射缺失告警 = true;
         if (!对象创建() || !焦点转移())
@@ -293,6 +296,11 @@ namespace SilverEra
     const std::string& 游戏输入::主对象获取(void) const
     {
         return 焦点.current_main_get();
+    }
+
+    bool 游戏输入::映射配置已加载(void) const
+    {
+        return 映射已加载;
     }
 
     bool 游戏输入::对象创建(void)
