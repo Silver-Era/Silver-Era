@@ -415,7 +415,7 @@ namespace SilverEra
             const float 颜色[3] = { config.玩家光色[0] * 夜间增益, config.玩家光色[1] * 夜间增益,
                 config.玩家光色[2] * 夜间增益 };
             if (renderer.scene().light_add_point(位置, 颜色, config.玩家光半径,
-                config.玩家光强度 * 夜间增益, config.玩家光环境光))
+                config.玩家光强度 * 夜间增益, config.玩家光环境光, 1))
                 ++登记数量;
         }
         if (config.掉落物光启用 && lights != nullptr && config.掉落物光上限 > 0)
@@ -428,7 +428,7 @@ namespace SilverEra
                 const float 位置[3] = { lights[index].位置[0],
                     lights[index].位置[1] + config.掉落物光高度偏移, lights[index].位置[2] };
                 if (renderer.scene().light_add_point(位置, 颜色, config.掉落物光半径,
-                    config.掉落物光强度 * 夜间增益, config.掉落物光环境光))
+                    config.掉落物光强度 * 夜间增益, config.掉落物光环境光, 1))
                     ++登记数量;
             }
         }
