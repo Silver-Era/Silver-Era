@@ -160,6 +160,35 @@ foreach(_byjy_pair IN ITEMS "EngineSystem|BYJY_ENGINE_SYSTEM_LIB" "EngineFoundat
         IMPORTED_LOCATION_MINSIZEREL "${${_byjy_base}_Release}")
 endforeach()
 
+# -----------------------------------------------------------------------------
+# 2.1 引擎系统层私有第三方静态库（bullet3 / SDL3）
+# -----------------------------------------------------------------------------
+# 引擎把 bullet3 与 SDL3 独立成 EngineBullet3.lib / EngineSDL3.lib，不再编入
+# EngineSystem.lib；其对外接口只给出「相对库所在目录」的文件名清单
+# BYJY_ENGINE_SYSTEM_OUT_LINK_REL。该变量在 byjy_jieru_xiaceng() 的函数作用域内
+# 取值，故此处重新 include 同一份对外接口文件（纯数据赋值，重复 include 无副作用），
+# 再按当前配置的 Engine 副本库目录逐项展开后显式链接。
+include("${BYJY_PROJECT_ROOT}/Engine/cmake/对外接口.cmake")
+foreach(_byjy_cfg IN ITEMS Debug Release)
+    set(_byjy_third_list "")
+    foreach(_byjy_rel IN LISTS BYJY_ENGINE_SYSTEM_OUT_LINK_REL)
+        set(_byjy_third_file "${SLIVER_ERA_ENGINE_BUNDLE}/x64-${_byjy_cfg}/lib/${_byjy_rel}")
+        if(NOT EXISTS "${_byjy_third_file}")
+            message(FATAL_ERROR "外部 Engine 副本缺少第三方静态库：${_byjy_third_file}")
+        endif()
+        list(APPEND _byjy_third_list "${_byjy_third_file}")
+    endforeach()
+    set(BYJY_ENGINE_THIRD_LIB_${_byjy_cfg} "${_byjy_third_list}")
+endforeach()
+
+if("${CMAKE_BUILD_TYPE}" STREQUAL "Release"
+   OR "${CMAKE_BUILD_TYPE}" STREQUAL "RelWithDebInfo"
+   OR "${CMAKE_BUILD_TYPE}" STREQUAL "MinSizeRel")
+    set(BYJY_ENGINE_THIRD_LIB "${BYJY_ENGINE_THIRD_LIB_Release}")
+else()
+    set(BYJY_ENGINE_THIRD_LIB "${BYJY_ENGINE_THIRD_LIB_Debug}")
+endif()
+
 # =============================================================================
 # 3. 接入渲染核心（EngineRenderer）
 # =============================================================================
@@ -247,7 +276,10 @@ target_include_directories(sliver_era PRIVATE
     ${BYJY_APP_INC}
     "${PROJECT_ROOT_DIR}/src"
 )
-target_link_libraries(sliver_era PRIVATE EngineFoundation EngineSystem EngineRenderer)
+target_link_libraries(sliver_era PRIVATE
+    EngineFoundation EngineSystem EngineRenderer
+    ${BYJY_ENGINE_THIRD_LIB}
+)
 
 if(MSVC)
     # /utf-8：源码与执行字符集统一 UTF-8（工程文件名、标识符、文案均含中文）

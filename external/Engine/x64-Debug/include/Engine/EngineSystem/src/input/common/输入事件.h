@@ -67,6 +67,8 @@ namespace SilverEngine
 
 		//对象名
 		inline constexpr const char* field_object = "object";
+		//发起对象名（事件发起者的业务名称，替代旧事件字符串发起者）
+		inline constexpr const char* field_sender = "sender";
 		//宿主名
 		inline constexpr const char* field_host = "host";
 		//子对象名
@@ -77,9 +79,13 @@ namespace SilverEngine
 		inline constexpr const char* field_enabled = "enabled";
 		//文本接收者
 		inline constexpr const char* field_text_sink = "text_sink";
+		//文本输入意图（ChildFocus 载荷：UI 声明目标为系统文本接收者）
+		inline constexpr const char* field_text_input = "text_input";
 		//帧号与时间步长
 		inline constexpr const char* field_frame = "frame";
 		inline constexpr const char* field_dt = "dt";
+		//窗口编号（原始帧发布者标识；0 = 未绑定窗口）
+		inline constexpr const char* field_window = "window";
 		//键位边沿
 		inline constexpr const char* field_keys = "keys";
 		inline constexpr const char* field_key = "key";
@@ -94,7 +100,7 @@ namespace SilverEngine
 		//映射语义与目标
 		inline constexpr const char* field_command = "command";
 		inline constexpr const char* field_target = "target";
-		//文本模式标记
+		//文本模式标记（参考值：系统侧键位映射以焦点系统状态为准，本字段仅供旁听者参考）
 		inline constexpr const char* field_text_mode = "text_mode";
 	}
 

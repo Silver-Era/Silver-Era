@@ -37,12 +37,12 @@ namespace SilverEra
         */
         void 端口绑定(SilverEngine::Event_Terminal& terminal, SilverEngine::Event_Broker& broker)
         {
-            //中转站接入端口
+            //中转站接入端口（转交中转站处理并回传接入应答）
             terminal->bind(SilverEngine::Port_ID::Broker_Attacher,
-                [&broker](const std::string& name, const std::uint64_t& acl_key,
+                [&broker](std::shared_ptr<SilverEngine::Event> attach_info,
                     std::function<void(std::shared_ptr<SilverEngine::Event>)> receiver)
                 {
-                    broker.attach(name, acl_key, std::move(receiver));
+                    return broker.attach(std::move(attach_info), std::move(receiver));
                 });
             //单事件发送端口
             terminal->bind(SilverEngine::Port_ID::Evt_Sender,
@@ -125,7 +125,8 @@ namespace SilverEra
     bool 玩家碰撞::事件发送(const char* tag, const nlohmann::json& payload)
     {
         //构造碰撞类别事件（接收方为空即组播给订阅者）
-        auto evt = 事件终端.build("玩家碰撞", "", SilverEngine::collision_event::category, tag);
+        auto evt = 事件终端.build(SilverEngine::Event_Identity(
+            SilverEngine::collision_event::category, tag));
         if (evt == nullptr)
         {
             SilverEngine::logger.error("玩家碰撞：事件构造失败({})", tag);
@@ -314,8 +315,8 @@ namespace SilverEra
             return false;
         }
         事件密钥 = static_cast<std::uint64_t>(key.value());
-        //事件终端接入中转站
-        if (!事件终端.attach("玩家碰撞", 事件密钥))
+        //事件终端接入中转站（取回中转站分配的用户身份密钥）
+        if (!事件终端.attach(事件密钥).has_value())
         {
             SilverEngine::logger.error("玩家碰撞：事件终端接入失败");
             return false;

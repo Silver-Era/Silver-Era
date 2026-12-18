@@ -65,12 +65,12 @@ namespace SilverEra
         */
         void 端口绑定(SilverEngine::Event_Terminal& terminal, SilverEngine::Event_Broker& broker)
         {
-            //中转站接入端口
+            //中转站接入端口（转交中转站处理并回传接入应答）
             terminal->bind(SilverEngine::Port_ID::Broker_Attacher,
-                [&broker](const std::string& name, const std::uint64_t& acl_key,
+                [&broker](std::shared_ptr<SilverEngine::Event> attach_info,
                     std::function<void(std::shared_ptr<SilverEngine::Event>)> receiver)
                 {
-                    broker.attach(name, acl_key, std::move(receiver));
+                    return broker.attach(std::move(attach_info), std::move(receiver));
                 });
             //单事件发送端口
             terminal->bind(SilverEngine::Port_ID::Evt_Sender,
@@ -115,7 +115,7 @@ namespace SilverEra
         {
             //路由条目
             nlohmann::json entry = nlohmann::json::object();
-            entry[SilverEngine::event_protocol::field_object] = 接收对象;
+            entry[SilverEngine::config_event::field_object] = 接收对象;
             entry[SilverEngine::config_event::field_config_path] = config_text;
             //路由文件内容
             nlohmann::json route = nlohmann::json::object();
@@ -136,24 +136,37 @@ namespace SilverEra
         //订阅事件登记（登记配置投递标识，否则配置事件被中转站丢弃）
         bool 订阅事件登记(配置模块状态& state)
         {
+            //中转站身份密钥（订阅管理事件须定向投递）
+            const std::optional<std::uint64_t> broker_key = state.接收终端.broker();
+            if (!broker_key.has_value())
+            {
+                SilverEngine::logger.error("配置：中转站身份密钥缺失");
+                return false;
+            }
+
             //订阅事件标识
             nlohmann::json identifier = nlohmann::json::object();
-            identifier[SilverEngine::event_protocol::field_category] = SilverEngine::event_protocol::config;
-            identifier[SilverEngine::event_protocol::field_tag] = SilverEngine::event_protocol::load;
+            identifier[SilverEngine::event_protocol::field_category] = SilverEngine::config_event::config;
+            identifier[SilverEngine::event_protocol::field_tag] = SilverEngine::config_event::load;
             //订阅事件清单
             nlohmann::json subscribed = nlohmann::json::array({ identifier });
 
+            //订阅事件路径（接收者为中转站）
+            SilverEngine::Event_Path path{};
+            path.receiver = broker_key;
             //构造订阅事件
-            auto evt = state.接收终端.build("", "",
-                SilverEngine::event_protocol::subscribed_events, SilverEngine::event_protocol::add);
+            auto evt = state.接收终端.build(path,
+                SilverEngine::Event_Identity(SilverEngine::event_protocol::subscribed_events,
+                    SilverEngine::event_protocol::add));
             if (evt == nullptr)
             {
                 SilverEngine::logger.error("配置：订阅事件构造失败");
                 return false;
             }
-            //写入目标对象名、权限密钥与订阅清单
-            evt->config[SilverEngine::event_protocol::field_object] = 接收对象;
-            evt->config[SilverEngine::event_protocol::field_acl_key] = state.接收密钥;
+            /*
+            写入订阅清单
+            用户身份密钥与终端身份密钥由终端发送时自动补入，此处无需填写。
+            */
             evt->config[SilverEngine::event_protocol::field_subscribed_events] = subscribed;
             //发送订阅事件
             if (!state.接收终端.send(evt, state.接收密钥))
@@ -164,13 +177,13 @@ namespace SilverEra
             return true;
         }
 
-        //可信根目录事件发送（目标为引擎配置加载器）
+        //可信根目录事件发送（组播给订阅该标识的引擎配置加载器）
         bool 可信根事件发送(配置模块状态& state, const std::string& route,
             const std::string& directory_text, const char* tag)
         {
-            //构造可信根目录事件
-            auto evt = state.接收终端.build(接收对象, "Config_Loader",
-                SilverEngine::config_event::believed_root, tag);
+            //构造可信根目录事件（接收者留空即组播）
+            auto evt = state.接收终端.build(SilverEngine::Event_Path(),
+                SilverEngine::Event_Identity(SilverEngine::config_event::believed_root, tag));
             if (evt == nullptr)
             {
                 SilverEngine::logger.error("配置：可信根目录事件构造失败");
@@ -291,26 +304,37 @@ namespace SilverEra
             return true;
 
         //接收终端密钥生成
-        const std::optional<std::int64_t> key = state.接收终端.key();
+        const std::optional<std::uint64_t> key = state.接收终端.key();
         if (!key.has_value())
         {
             SilverEngine::logger.error("配置：接收终端密钥生成失败");
             return false;
         }
-        state.接收密钥 = static_cast<std::uint64_t>(key.value());
+        state.接收密钥 = key.value();
 
         //接收终端接收入口（仅收下目标为本模块的配置投递）
         state.接收终端->bind(SilverEngine::Port_ID::Evt_Receiver,
             [](std::shared_ptr<SilverEngine::Event> evt)
             {
-                //空事件或非本模块目标则略过
-                if (evt == nullptr || evt->receiver != 接收对象)
+                //空事件则略过
+                if (evt == nullptr)
                     return;
+                //取载荷目标对象名（配置投递已改为组播，接收方按载荷过滤）
+                const auto object = evt->config.find(SilverEngine::config_event::field_object);
+                //非本模块目标则略过
+                if (object == evt->config.end() || !object->is_string() ||
+                    object->get<std::string>() != 接收对象)
+                    return;
+                //剔除投递语义字段与终端发送时注入的身份密钥，只保留配置本体
+                evt->config.erase(SilverEngine::config_event::field_object);
+                evt->config.erase(SilverEngine::event_protocol::field_user_key);
+                evt->config.erase(SilverEngine::event_protocol::field_terminal_key);
                 状态获取().投递结果 = evt->config;
-            });
+            }, state.接收密钥);
 
-        //接收终端接入中转站
-        if (!state.接收终端.attach(接收对象, state.接收密钥))
+        //接收终端接入中转站（取回中转站分配的用户身份密钥）
+        const std::optional<std::uint64_t> user_key = state.接收终端.attach(state.接收密钥);
+        if (!user_key.has_value())
         {
             SilverEngine::logger.error("配置：接收终端接入失败");
             return false;
@@ -377,11 +401,11 @@ namespace SilverEra
 
         //可信根目录加载（引擎扫描路由文件并投递配置）
         if (!可信根事件发送(state, 动态路由目录名, directory_text,
-            SilverEngine::event_protocol::load))
+            SilverEngine::config_event::load))
             return false;
         //可信根目录卸载（清除缓存与条目标记，便于同进程内重复读取）
         if (!可信根事件发送(state, 动态路由目录名, directory_text,
-            SilverEngine::event_protocol::unload))
+            SilverEngine::config_event::unload))
             return false;
 
         //若未收到配置投递

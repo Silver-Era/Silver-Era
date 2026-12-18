@@ -17,6 +17,8 @@
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 #include "Engine/EngineFoundation/src/time/Timer/计时器.h"
 #include "Engine/EngineSystem/common/runtime/逻辑帧.h"
+#include "Engine/EngineRenderer/src/render/Asset/渲染fbx加载.h"
+#include "Engine/EngineRenderer/src/render/Pipeline/材质数据.h"
 #include "Gameplay/资源/资源交互.h"
 #include "Gameplay/资源/资源点.h"
 #include "Gameplay/物品/初始物资.h"
@@ -1564,6 +1566,8 @@ namespace SilverEra
             return false;
         }
 
+        //玩家角色模型（失败保持方块占位，不阻断场景构建）
+        玩家模型加载();
         return true;
     }
 
@@ -1888,38 +1892,148 @@ namespace SilverEra
             }
         }
 
-        //玩家角色占位：仅第三人称可见（身体 + 头），第一人称不绘制自身
-        if (玩家 != nullptr && 相机.模式获取() == 相机模式::第三人称 && cube_mesh != 0)
+        //玩家角色：仅第三人称可见（第一人称不绘制自身）
+        if (玩家 != nullptr && 相机.模式获取() == 相机模式::第三人称)
         {
-            const 玩家状态& player_state = 玩家->状态获取();
-            //身体
-            float body_transform[16] = {};
-            const float body_width = 外观数值("玩家.身体宽度", 0.6f);
-            const float body_height = 外观数值("玩家.身体高度", 1.8f);
-            const float body_position[3] = { player_state.position[0],
-                player_state.position[1] + 外观数值("玩家.身体中心Y偏移", 0.9f),
-                player_state.position[2] };
-            const float body_scale[3] = { body_width, body_height, body_width };
-            transform_build(body_transform, body_position, player_state.yaw, body_scale);
-            const SilverEngine::Ui_Color body_color = 外观颜色("玩家.身体颜色",
-                0.20f, 0.42f, 0.70f, 1.0f);
-            const float body_rgba[4] = { body_color.r, body_color.g, body_color.b,
-                body_color.a };
-            renderer.resource().mesh_draw(cube_mesh, body_transform, body_rgba);
-            //头部
-            float head_transform[16] = {};
-            const float head_edge = 外观数值("玩家.头部边长", 0.42f);
-            const float head_position[3] = { player_state.position[0],
-                player_state.position[1] + 外观数值("玩家.头部Y偏移", 2.1f),
-                player_state.position[2] };
-            const float head_scale[3] = { head_edge, head_edge, head_edge };
-            transform_build(head_transform, head_position, player_state.yaw, head_scale);
-            const SilverEngine::Ui_Color head_color = 外观颜色("玩家.头部颜色",
-                0.92f, 0.76f, 0.62f, 1.0f);
-            const float head_rgba[4] = { head_color.r, head_color.g, head_color.b,
-                head_color.a };
-            renderer.resource().mesh_draw(cube_mesh, head_transform, head_rgba);
+            //首次启用时加载角色模型（失败回落方块占位）
+            if (!player_model_tried)
+                玩家模型加载();
+            //模型可用则绘制模型
+            if (player_mesh != 0)
+                玩家模型绘制(玩家->状态获取());
+            //模型不可用时保持原方块占位
+            else if (cube_mesh != 0)
+            {
+                const 玩家状态& player_state = 玩家->状态获取();
+                //身体
+                float body_transform[16] = {};
+                const float body_width = 外观数值("玩家.身体宽度", 0.6f);
+                const float body_height = 外观数值("玩家.身体高度", 1.8f);
+                const float body_position[3] = { player_state.position[0],
+                    player_state.position[1] + 外观数值("玩家.身体中心Y偏移", 0.9f),
+                    player_state.position[2] };
+                const float body_scale[3] = { body_width, body_height, body_width };
+                transform_build(body_transform, body_position, player_state.yaw, body_scale);
+                const SilverEngine::Ui_Color body_color = 外观颜色("玩家.身体颜色",
+                    0.20f, 0.42f, 0.70f, 1.0f);
+                const float body_rgba[4] = { body_color.r, body_color.g, body_color.b,
+                    body_color.a };
+                renderer.resource().mesh_draw(cube_mesh, body_transform, body_rgba);
+                //头部
+                float head_transform[16] = {};
+                const float head_edge = 外观数值("玩家.头部边长", 0.42f);
+                const float head_position[3] = { player_state.position[0],
+                    player_state.position[1] + 外观数值("玩家.头部Y偏移", 2.1f),
+                    player_state.position[2] };
+                const float head_scale[3] = { head_edge, head_edge, head_edge };
+                transform_build(head_transform, head_position, player_state.yaw, head_scale);
+                const SilverEngine::Ui_Color head_color = 外观颜色("玩家.头部颜色",
+                    0.92f, 0.76f, 0.62f, 1.0f);
+                const float head_rgba[4] = { head_color.r, head_color.g, head_color.b,
+                    head_color.a };
+                renderer.resource().mesh_draw(cube_mesh, head_transform, head_rgba);
+            }
         }
+    }
+
+    bool 游戏应用::玩家模型加载(void)
+    {
+        //只尝试一次（失败后保持方块占位）
+        if (player_model_tried)
+            return player_mesh != 0;
+        player_model_tried = true;
+
+        //模型路径（exe/assets 下，纯 ASCII 以避开窄路径编码问题）
+        const std::string 模型路径 =
+            路径文本(资产路径(std::filesystem::path(u8"models/player/jk_girl_01.fbx")));
+        bool 蒙皮 = false;
+        std::uint32_t 骨骼数 = 0;
+        if (!SilverEngine::fbx_mesh_load(renderer, 模型路径, player_mesh, &蒙皮, &骨骼数))
+        {
+            SilverEngine::logger.warn("玩家模型：加载失败 {}", 模型路径);
+            player_mesh = 0;
+            return false;
+        }
+        SilverEngine::logger.info("玩家模型：网格已创建（句柄 {}，蒙皮 {}，骨骼 {}）",
+            player_mesh, 蒙皮 ? "是" : "否", 骨骼数);
+
+        //包围盒归一：按目标身高缩放，并记录脚底偏移
+        float 最小[3] = { 0.0f, 0.0f, 0.0f };
+        float 最大[3] = { 0.0f, 0.0f, 0.0f };
+        const float 目标身高 = 外观数值("玩家.身体高度", 1.8f);
+        if (renderer.resource().mesh_bounds(player_mesh, 最小, 最大))
+        {
+            const float 高度 = 最大[1] - 最小[1];
+            player_model_scale = 高度 > 0.01f ? 目标身高 / 高度 : 1.0f;
+            player_model_foot_offset = -最小[1] * player_model_scale;
+            SilverEngine::logger.info("玩家模型：包围盒 y {:.2f}..{:.2f}，缩放 {:.3f}",
+                最小[1], 最大[1], player_model_scale);
+        }
+
+        //贴图（基础色 / 法线 / 粗糙度）
+        const std::string 基础色路径 =
+            路径文本(资产路径(std::filesystem::path(u8"models/player/player_base.png")));
+        const std::string 法线路径 =
+            路径文本(资产路径(std::filesystem::path(u8"models/player/player_normal.png")));
+        const std::string 粗糙度路径 =
+            路径文本(资产路径(std::filesystem::path(u8"models/player/player_roughness.png")));
+        if (!renderer.resource().texture_load_file(player_base_texture, 基础色路径))
+        {
+            SilverEngine::logger.warn("玩家模型：基础色贴图加载失败 {}", 基础色路径);
+            player_base_texture = 0;
+        }
+        if (!renderer.resource().texture_load_file(player_normal_texture, 法线路径))
+            player_normal_texture = 0;
+        if (!renderer.resource().texture_load_file(player_roughness_texture, 粗糙度路径))
+            player_roughness_texture = 0;
+        SilverEngine::logger.info("玩家模型：贴图 基础色 {} 法线 {} 粗糙度 {}", player_base_texture,
+            player_normal_texture, player_roughness_texture);
+
+        //材质：默认场景管线 + PBR 粗糙度，贴图按句柄挂接
+        SilverEngine::Material_Data 材质{};
+        材质.pipeline = 0;
+        材质.texture = player_base_texture;
+        材质.normal_texture = player_normal_texture;
+        材质.normal_strength = player_normal_texture != 0 ? 1.0f : 0.0f;
+        材质.roughness_texture = player_roughness_texture;
+        材质.pbr_override = true;
+        材质.pbr_roughness = 0.9f;
+        材质.pbr_metallic = 0.0f;
+        if (!renderer.resource().material_load(player_material, 材质))
+        {
+            SilverEngine::logger.warn("玩家模型：材质创建失败，改用纯色绘制");
+            player_material = 0;
+        }
+
+        SilverEngine::logger.info("玩家模型：已加载（缩放 {:.2f}，脚底偏移 {:.2f}，蒙皮 {}，骨骼 {}）",
+            player_model_scale, player_model_foot_offset, 蒙皮 ? "是" : "否", 骨骼数);
+        return true;
+    }
+
+    void 游戏应用::玩家模型绘制(const 玩家状态& player_state)
+    {
+        //模型不可用直接返回
+        if (player_mesh == 0)
+            return;
+
+        //变换：脚底贴玩家位置，按偏航旋转并统一缩放
+        //模型正面朝 +Z，与玩家前进方向（-Y 偏航下的 -Z）相反，故补 180° 朝向偏移
+        float 变换[16] = {};
+        const float 位置[3] = { player_state.position[0],
+            player_state.position[1] + player_model_foot_offset, player_state.position[2] };
+        const float 缩放[3] = { player_model_scale, player_model_scale, player_model_scale };
+        transform_build(变换, 位置, player_state.yaw + 3.14159265f, 缩放);
+
+        //有材质走分段绘制（FBX 多材质段统一回落本材质）
+        if (player_material != 0)
+        {
+            const SilverEngine::Material_Handle 材质[1] = { player_material };
+            renderer.resource().mesh_draw_sections(player_mesh, 变换, 材质, 1);
+            return;
+        }
+        //无材质退化为纯色
+        const float 颜色[4] = { 0.82f, 0.80f, 0.78f, 1.0f };
+        renderer.resource().mesh_draw(player_mesh, 变换, 颜色);
     }
 
     void 游戏应用::世界光照明应用(void)

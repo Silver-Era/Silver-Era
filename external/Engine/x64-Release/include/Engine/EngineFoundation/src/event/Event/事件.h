@@ -9,6 +9,89 @@
 //游戏引擎命名空间
 namespace SilverEngine
 {
+    //辅助工具命名空间
+    namespace detail
+    {
+        //可选值哈希 —— 标准库未提供 std::hash<std::optional<T>> 特化
+        template<typename T>
+        inline size_t optional_hash(const std::optional<T>& value) noexcept
+        {
+            //空值以固定常量表达
+            if (!value.has_value())
+                return static_cast<size_t>(0x9e3779b9u);
+            //有值则委托给元素类型哈希
+            return std::hash<T>{}(value.value());
+        }
+    }
+
+    //事件路径
+    struct Event_Path
+    {
+        //事件发送者
+        std::optional<uint64_t> sender = std::nullopt;
+        //事件接收者
+        std::optional<uint64_t> receiver = std::nullopt;
+
+        //默认构造函数
+        Event_Path()
+        {
+
+        }
+        //含参构造函数 —— 携带发起者路径
+        Event_Path(const uint64_t& sender)
+        {
+            this->sender = sender;
+        }
+        //含参构造函数 —— 携带完整路径
+        Event_Path(const uint64_t& sender, const uint64_t& receiver)
+        {
+            this->sender = sender;
+            this->receiver = receiver;
+        }
+
+        //使用默认等于运算符
+        bool operator==(const Event_Path& other) const
+        {
+            if (this->sender == other.sender &&
+                this->receiver == other.receiver)
+                return true;
+            else
+                return false;
+        }
+
+    };
+
+    //事件标识
+    struct Event_Identity
+    {
+        //事件分类
+        std::string category{};
+        //事件标签
+        std::string tag{};
+
+        //默认构造函数
+        Event_Identity()
+        {
+
+        }
+        //含参构造函数 —— 构造事件标签
+        Event_Identity(const std::string& category, const std::string& tag)
+        {
+            this->category = category;
+            this->tag = tag;
+        }
+
+        //使用默认等于运算符
+        bool operator==(const Event_Identity& other) const
+        {
+            if (this->category == other.category &&
+                this->tag == other.tag)
+                return true;
+            else
+                return false;
+        }
+    };
+
     //事件
     struct Event
     {
@@ -17,33 +100,24 @@ namespace SilverEngine
         {
 
         }
-        //含参构造函数 —— 构造事件标签
-        Event(const std::string& category, const std::string& tag)
+        //含参构造函数 —— 以事件标识构造
+        Event(const Event_Identity& identity)
+            : identity(identity)
         {
-            this->category = category;
-            this->tag = tag;
-        }
 
+        }
         //含参构造函数 —— 构造对象标签
-        Event(const std::string& sender, const std::string& receiver,
-            const std::string& category, const std::string& tag)
+        Event(const Event_Path& path, const Event_Identity& identity)
+            : path(path), identity(identity)
         {
-            this->sender = sender;
-            this->receiver = receiver;
-            this->category = category;
-            this->tag = tag;
-        }
 
+        }
         //含参构造函数 —— 全量构造
-        Event(const std::string& sender,const std::string& receiver,
-            const std::string& category,const std::string& tag,
+        Event(const Event_Path& path, const Event_Identity& identity,
             const nlohmann::json& config)
+            : path(path), identity(identity), config(config)
         {
-            this->sender = sender;
-            this->receiver = receiver;
-            this->category = category;
-            this->tag = tag;
-            this->config = config;
+
         }
 
         //默认析构函数
@@ -52,23 +126,18 @@ namespace SilverEngine
 
         }
 
-        //事件发起者
-        std::string sender{};
-        //事件目标
-        std::string receiver{};
-        //事件分类
-        std::string category;
-        //类内标签
-        std::string tag;
+        //事件路径
+        Event_Path path{};
+        //事件标识
+        Event_Identity identity{};
         //配置包
         nlohmann::json config;
 
-        //使用默认等于运算符
+        //相等判定 —— 不含发起者，仅发起者不同的事件视为同一事件
         bool operator==(const Event& other) const
         {
-            if (this->category == other.category &&
-                this->tag == other.tag &&
-                this->receiver == other.receiver &&
+            if (this->identity == other.identity &&
+                this->path.receiver == other.path.receiver &&
                 this->config == other.config)
                 return true;
             else
@@ -79,27 +148,55 @@ namespace SilverEngine
 
 namespace std
 {
+    //事件路径哈希
     template<>
-    struct hash<SilverEngine::Event>
+    struct hash<SilverEngine::Event_Path>
     {
-        size_t operator()(const SilverEngine::Event& evt) const noexcept
+        size_t operator()(const SilverEngine::Event_Path& path) const noexcept
         {
-            std::hash<std::string> str_hasher;
+            //哈希种子
             size_t seed = 0;
-
-            // 1. 哈希基类成员（与 Event 一致）
-            seed = str_hasher(evt.category);
-            SilverEngine::detail::hash_combine(seed, str_hasher(evt.tag));
-            SilverEngine::detail::hash_combine(seed, str_hasher(evt.receiver));
-
-            // 2. 哈希派生类成员 config（将 json 转为字符串再哈希）
-            //    注意：dump() 可能抛出异常，但 noexcept 标记要求不抛，这里假设不会。
-            //    若担心，可以捕获异常并返回一个默认值（但会破坏一致性）。
-            std::string config_str = evt.config.dump();
-            SilverEngine::detail::hash_combine(seed, str_hasher(config_str));
-
+            //混入事件发送者
+            SilverEngine::detail::hash_combine(seed,
+                SilverEngine::detail::optional_hash(path.sender));
+            //混入事件接收者
+            SilverEngine::detail::hash_combine(seed,
+                SilverEngine::detail::optional_hash(path.receiver));
             return seed;
         }
     };
 
+    //事件标识哈希
+    template<>
+    struct hash<SilverEngine::Event_Identity>
+    {
+        size_t operator()(const SilverEngine::Event_Identity& identity) const noexcept
+        {
+            //哈希种子
+            size_t seed = 0;
+            //混入事件分类
+            SilverEngine::detail::hash_combine(seed, hash<string>{}(identity.category));
+            //混入事件标签
+            SilverEngine::detail::hash_combine(seed, hash<string>{}(identity.tag));
+            return seed;
+        }
+    };
+
+    //事件哈希 —— 口径与 Event::operator== 严格一致
+    template<>
+    struct hash<SilverEngine::Event>
+    {
+        size_t operator()(const SilverEngine::Event& evt) const
+        {
+            //事件标识哈希
+            size_t seed = hash<SilverEngine::Event_Identity>{}(evt.identity);
+            //混入事件接收者（不含发起者）
+            SilverEngine::detail::hash_combine(seed,
+                SilverEngine::detail::optional_hash(evt.path.receiver));
+            //配置包转字符串后混入
+            std::string config_str = evt.config.dump();
+            SilverEngine::detail::hash_combine(seed, hash<std::string>{}(config_str));
+            return seed;
+        }
+    };
 }

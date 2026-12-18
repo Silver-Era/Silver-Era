@@ -108,6 +108,10 @@ namespace SilverEra
         void frame_draw(void);
         // 将世界钟推导的光照与清屏色写入渲染器
         void 世界光照明应用(void);
+        // 玩家角色模型加载（首次启用时调用，失败保持方块占位）
+        bool 玩家模型加载(void);
+        // 玩家角色模型绘制（第三人称可见）
+        void 玩家模型绘制(const 玩家状态& player_state);
         // 变换矩阵构建（列主序，绕 Y 轴旋转 + 缩放 + 平移）
         void transform_build(float out[16], const float position[3], float yaw,
             const float scale[3]) const;
@@ -121,6 +125,22 @@ namespace SilverEra
         界面字体 界面字型{};
         //基准立方体网格句柄
         SilverEngine::Mesh_Handle cube_mesh = 0;
+        //玩家角色模型网格句柄（0 = 未加载）
+        SilverEngine::Mesh_Handle player_mesh = 0;
+        //玩家角色模型材质句柄（0 = 未加载）
+        SilverEngine::Material_Handle player_material = 0;
+        //玩家模型基础色贴图句柄
+        std::uint64_t player_base_texture = 0;
+        //玩家模型法线贴图句柄
+        std::uint64_t player_normal_texture = 0;
+        //玩家模型粗糙度贴图句柄
+        std::uint64_t player_roughness_texture = 0;
+        //玩家模型是否已尝试加载（避免每帧重复失败）
+        bool player_model_tried = false;
+        //玩家模型缩放（按目标身高归一）
+        float player_model_scale = 1.0f;
+        //玩家模型脚底到包围盒底部的偏移
+        float player_model_foot_offset = 0.0f;
         //已推进帧数
         std::uint64_t frame_index = 0;
         //固定更新次数

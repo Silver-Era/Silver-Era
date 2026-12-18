@@ -19,12 +19,12 @@ namespace SilverEra
         */
         void 端口绑定(SilverEngine::Event_Terminal& terminal, SilverEngine::Event_Broker& broker)
         {
-            //中转站接入端口
+            //中转站接入端口（转交中转站处理并回传接入应答）
             terminal->bind(SilverEngine::Port_ID::Broker_Attacher,
-                [&broker](const std::string& name, const std::uint64_t& acl_key,
+                [&broker](std::shared_ptr<SilverEngine::Event> attach_info,
                     std::function<void(std::shared_ptr<SilverEngine::Event>)> receiver)
                 {
-                    broker.attach(name, acl_key, std::move(receiver));
+                    return broker.attach(std::move(attach_info), std::move(receiver));
                 });
             //单事件发送端口
             terminal->bind(SilverEngine::Port_ID::Evt_Sender,
@@ -85,9 +85,10 @@ namespace SilverEra
         事件密钥 = key.value();
         //接收端口：语义输入事件由引擎内部消费，本作只做订阅登记，收到即丢弃
         事件终端->bind(SilverEngine::Port_ID::Evt_Receiver,
-            [](std::shared_ptr<SilverEngine::Event>) {});
+            [](std::shared_ptr<SilverEngine::Event>) {}, 事件密钥);
 
-        if (!事件终端.attach("游戏输入", 事件密钥))
+        //游戏侧终端接入中转站（取回中转站分配的用户身份密钥）
+        if (!事件终端.attach(事件密钥).has_value())
         {
             SilverEngine::logger.error("游戏输入：游戏侧终端接入失败");
             return false;
@@ -109,6 +110,14 @@ namespace SilverEra
 
         //原始输入订阅（Input/Raw 为组播，未订阅时中转器会逐帧报「订阅者不存在」）
         {
+            //中转站身份密钥（订阅管理事件须定向投递）
+            const std::optional<std::uint64_t> broker_key = 事件终端.broker();
+            if (!broker_key.has_value())
+            {
+                SilverEngine::logger.error("游戏输入：中转站身份密钥缺失");
+                return false;
+            }
+
             nlohmann::json identifiers = nlohmann::json::array();
             nlohmann::json identifier = nlohmann::json::object();
             for (const char* tag : { "Raw", "Forward", "AxisState" })
@@ -119,16 +128,21 @@ namespace SilverEra
                 identifiers.push_back(item);
             }
 
-            auto subscribe_evt = 事件终端.build("", "",
-                SilverEngine::event_protocol::subscribed_events, SilverEngine::event_protocol::add);
+            //订阅事件路径（接收者为中转站）
+            SilverEngine::Event_Path path{};
+            path.receiver = broker_key;
+            auto subscribe_evt = 事件终端.build(path,
+                SilverEngine::Event_Identity(SilverEngine::event_protocol::subscribed_events,
+                    SilverEngine::event_protocol::add));
             if (subscribe_evt == nullptr)
             {
                 SilverEngine::logger.error("游戏输入：原始输入订阅事件构造失败");
                 return false;
             }
-            subscribe_evt->config[SilverEngine::event_protocol::field_object] = "游戏输入";
-            subscribe_evt->config[SilverEngine::event_protocol::field_acl_key] =
-                static_cast<std::uint64_t>(事件密钥);
+            /*
+            写入订阅清单
+            用户身份密钥与终端身份密钥由终端发送时自动补入，此处无需填写。
+            */
             subscribe_evt->config[SilverEngine::event_protocol::field_subscribed_events] = identifiers;
             if (!事件终端.send(subscribe_evt, 事件密钥))
             {
@@ -225,8 +239,8 @@ namespace SilverEra
 
         //构造重载事件
         const nlohmann::json json = 映射配置转JSON(映射配置);
-        auto evt = 事件终端.build("游戏输入", "Input_Manager",
-            SilverEngine::input_event::category, SilverEngine::input_event::reload);
+        auto evt = 事件终端.build(SilverEngine::Event_Identity(
+            SilverEngine::input_event::category, SilverEngine::input_event::reload));
         if (!evt)
         {
             SilverEngine::logger.error("游戏输入：重载事件构造失败");
@@ -251,8 +265,8 @@ namespace SilverEra
             return false;
 
         //构造重载事件，仅更新能力位
-        auto evt = 事件终端.build("游戏输入", "Input_Manager",
-            SilverEngine::input_event::category, SilverEngine::input_event::reload);
+        auto evt = 事件终端.build(SilverEngine::Event_Identity(
+            SilverEngine::input_event::category, SilverEngine::input_event::reload));
         if (!evt)
         {
             SilverEngine::logger.error("游戏输入：启用事件构造失败");
@@ -312,8 +326,8 @@ namespace SilverEra
         config["name"] = 玩家输入对象;
 
         //构造创建事件并发送
-        auto evt = 事件终端.build("游戏输入", "Input_Manager",
-            SilverEngine::input_event::category, SilverEngine::input_event::create);
+        auto evt = 事件终端.build(SilverEngine::Event_Identity(
+            SilverEngine::input_event::category, SilverEngine::input_event::create));
         if (!evt)
         {
             SilverEngine::logger.error("游戏输入：创建事件构造失败");
@@ -325,9 +339,9 @@ namespace SilverEra
 
     bool 游戏输入::焦点转移(void)
     {
-        //构造鼠标焦点事件（目标为玩家对象）
-        auto evt = 事件终端.build("游戏输入", "Focus_System",
-            SilverEngine::input_event::category, SilverEngine::input_event::mouse_focus);
+        //构造鼠标焦点事件（目标为玩家对象，接收方按载荷对象名过滤）
+        auto evt = 事件终端.build(SilverEngine::Event_Identity(
+            SilverEngine::input_event::category, SilverEngine::input_event::mouse_focus));
         if (!evt)
         {
             SilverEngine::logger.error("游戏输入：焦点事件构造失败");

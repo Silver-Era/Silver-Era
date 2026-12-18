@@ -3,7 +3,7 @@
 // -----------------------------------------------------------------------------
 // 哈希覆盖：对外头集合（相对路径 + 内容）、构建类型、运行库口径。
 // 上层由导入目标强制包含本头；头与静态库不同版次时链接期报 LNK2019。
-//   哈希：e08cb3c6010b18f0ed4aedad07c5bbbdbbb24e8f09340eb6dd188fab02ca3419
+//   哈希：4fe51a5de29ea3949cdd24a0672b6846df361f1d00c4f3e905c7a91748eb3caa
 //   构建：Debug / MDd
 // =============================================================================
 #pragma once
@@ -19,7 +19,7 @@ C / C++ 双兼容
 extern "C"
 {
 #endif
-void byjy_stamp_renderer_e08cb3c6010b(void);
+void byjy_stamp_renderer_4fe51a5de29e(void);
 #ifdef __cplusplus
 }
 
@@ -28,10 +28,10 @@ namespace byjy_anchor
 #if defined(__GNUC__) || defined(__clang__)
     __attribute__((used))
 #endif
-    inline void (*const renderer)(void) = &byjy_stamp_renderer_e08cb3c6010b;
+    inline void (*const renderer)(void) = &byjy_stamp_renderer_4fe51a5de29e;
 }
 #endif
 
 #if defined(_MSC_VER) && defined(_M_X64)
-#pragma comment(linker, "/include:byjy_stamp_renderer_e08cb3c6010b")
+#pragma comment(linker, "/include:byjy_stamp_renderer_4fe51a5de29e")
 #endif
