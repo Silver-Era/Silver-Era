@@ -95,11 +95,50 @@ namespace SilverEra
         camera.视场角设置(3.14159265f);
         ok = 检查(近似(camera.状态获取().fov, 参数.相机视场角最大, 1e-5f), "视场角上限钳制") && ok;
 
-        // 模式切换往返
-        camera.模式切换();
-        ok = 检查(camera.模式获取() == 相机模式::第一人称, "切换回第一人称") && ok;
+        // 新增视角：越肩 / 正面 / 俯瞰
+        player.position[0] = 1.0f;
+        player.position[1] = 1.0f;
+        player.position[2] = 2.0f;
+        player.yaw = 0.0f;
+        player.pitch = 0.0f;
+        camera.距离设置(4.0f);
+        camera.模式设置(相机模式::越肩视角);
+        camera.状态获取().position[0] = 0.0f;
+        camera.状态获取().position[1] = 0.0f;
+        camera.状态获取().position[2] = 0.0f;
+        camera.更新(player, 10.0f);
+        ok = 检查(state.position[0] > player.position[0] + 0.3f, "越肩视角眼点偏右") && ok;
+        ok = 检查(state.position[2] > player.position[2], "越肩视角眼点在身后") && ok;
+        ok = 检查(state.target[0] > player.position[0] + 0.1f, "越肩视角注视点右偏") && ok;
+
+        camera.模式设置(相机模式::正面视角);
+        camera.状态获取().position[0] = 0.0f;
+        camera.状态获取().position[1] = 0.0f;
+        camera.状态获取().position[2] = 0.0f;
+        camera.更新(player, 10.0f);
+        ok = 检查(state.position[2] < player.position[2] - 1.0f, "正面视角眼点在身前") && ok;
+        ok = 检查(近似(state.target[1], focus_y), "正面视角注视胸口") && ok;
+
+        camera.模式设置(相机模式::俯瞰视角);
+        camera.状态获取().position[0] = 0.0f;
+        camera.状态获取().position[1] = 0.0f;
+        camera.状态获取().position[2] = 0.0f;
+        camera.更新(player, 10.0f);
+        ok = 检查(state.position[1] > focus_y + 3.0f, "俯瞰视角眼点抬高") && ok;
+        ok = 检查(state.position[2] > player.position[2], "俯瞰视角眼点在后方") && ok;
+
+        // 模式切换循环：第一人称 → 第三人称 → 越肩 → 正面 → 俯瞰 → 第一人称
+        camera.模式设置(相机模式::第一人称);
         camera.模式切换();
         ok = 检查(camera.模式获取() == 相机模式::第三人称, "切换到第三人称") && ok;
+        camera.模式切换();
+        ok = 检查(camera.模式获取() == 相机模式::越肩视角, "切换到越肩视角") && ok;
+        camera.模式切换();
+        ok = 检查(camera.模式获取() == 相机模式::正面视角, "切换到正面视角") && ok;
+        camera.模式切换();
+        ok = 检查(camera.模式获取() == 相机模式::俯瞰视角, "切换到俯瞰视角") && ok;
+        camera.模式切换();
+        ok = 检查(camera.模式获取() == 相机模式::第一人称, "循环回第一人称") && ok;
 
         日志信息("相机自检：{}", ok ? "通过" : "失败");
         return ok;

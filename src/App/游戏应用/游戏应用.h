@@ -221,6 +221,10 @@ namespace SilverEra
         bool c_held = false;
         //F5 上一帧按住状态（切换用）
         bool f5_held = false;
+        //空格上一帧按住状态（跳跃按下沿判定，避免长按自动连跳）
+        bool space_held = false;
+        //跳跃动作进行中（仅主动起跳时置位，落地清除，不再因离地自动播放跳跃）
+        bool jump_active = false;
         //ESC 上一帧按住状态（菜单切换用）
         bool esc_held = false;
         //F3 上一帧按住状态（调试面板切换用）

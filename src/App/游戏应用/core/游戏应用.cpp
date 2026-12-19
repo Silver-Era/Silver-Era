@@ -1567,7 +1567,8 @@ namespace SilverEra
         }
         /*
         动作状态机
-        离地播跳跃；地面按水平速度选待机 / 行走 / 奔跑（Shift 奔跑）；目标动作缺失时回落待机。
+        仅主动起跳（空格按下沿触发）时播放跳跃并持续到落地；其余时间按水平速度选待机 / 行走 / 奔跑
+        （Shift 奔跑），离地（走下坡 / 坠落）不再自动播放跳跃；目标动作缺失时回落待机。
         切换动作时重置播放时间，避免跳帧。
         */
         {
@@ -1575,11 +1576,14 @@ namespace SilverEra
             if (玩家 != nullptr)
             {
                 const 玩家状态& 动画状态 = 玩家->状态获取();
+                //着地且竖直速度不再向上即视为跳跃结束
+                if (jump_active && 动画状态.on_ground && 动画状态.velocity[1] <= 0.1f)
+                    jump_active = false;
                 const float 水平速度 = std::sqrt(动画状态.velocity[0] * 动画状态.velocity[0]
                     + 动画状态.velocity[2] * 动画状态.velocity[2]);
                 const bool 奔跑 = 输入.键按住(SilverEngine::INPUT_KEY_LSHIFT)
                     || 输入.键按住(SilverEngine::INPUT_KEY_RSHIFT);
-                if (!动画状态.on_ground)
+                if (jump_active)
                     下一动作 = 3;
                 else if (水平速度 > 0.5f)
                     下一动作 = 奔跑 ? 2 : 1;
@@ -1602,10 +1606,13 @@ namespace SilverEra
         //掉落物推进与拾取
         if (玩家 != nullptr)
             掉落物.更新(dt, 玩家->状态获取().position, 背包);
-        //F5 按下沿切换相机模式
+        //F5 按下沿循环切换相机视角（第一人称 → 第三人称 → 越肩 → 正面 → 俯瞰）
         const bool f5 = 输入.键按住(SilverEngine::INPUT_KEY_F5);
         if (f5 && !f5_held)
+        {
             相机.模式切换();
+            SilverEngine::logger.info("相机：视角切换为 {}", 相机模式名称(相机.模式获取()));
+        }
         f5_held = f5;
         //F6 按下沿循环切换天气（晴 → 阴 → 雨）
         const bool f6 = 输入.键按住(SilverEngine::INPUT_KEY_F6);
@@ -1738,8 +1745,7 @@ namespace SilverEra
         if (玩家 != nullptr)
         {
             const 玩家状态& player_state = 玩家->状态获取();
-            const char* mode_name = 相机.模式获取() == 相机模式::第一人称
-                ? "第一人称" : "第三人称";
+            const char* mode_name = 相机模式名称(相机.模式获取());
             界面.信息刷新(player_state.position[0], player_state.position[1],
                 player_state.position[2], mode_name, frame_rate);
         }
@@ -2131,9 +2137,17 @@ namespace SilverEra
             玩家->速度设置(velocity_x, state.velocity[1], velocity_z);
         }
 
-        //着地时跳跃
-        if (输入.键按住(SilverEngine::INPUT_KEY_SPACE) && state.on_ground)
+        /*
+        着地时跳跃（空格按下沿触发）
+        长按空格不会在落地后自动连跳；起跳同时置跳跃动作标记，由动作状态机维持到落地。
+        */
+        const bool space = 输入.键按住(SilverEngine::INPUT_KEY_SPACE);
+        if (space && !space_held && state.on_ground)
+        {
             玩家->速度设置(state.velocity[0], 玩法参数获取().玩家跳跃速度, state.velocity[2]);
+            jump_active = true;
+        }
+        space_held = space;
     }
 
     void 游戏应用::overlay_process(void)
@@ -2412,8 +2426,8 @@ namespace SilverEra
             }
         }
 
-        //玩家角色：仅第三人称可见（第一人称不绘制自身）
-        if (玩家 != nullptr && 相机.模式获取() == 相机模式::第三人称)
+        //玩家角色：除第一人称外均绘制自身（第三人称 / 越肩 / 正面 / 俯瞰）
+        if (玩家 != nullptr && 相机.模式获取() != 相机模式::第一人称)
         {
             //首次启用时加载角色模型（失败回落方块占位）
             if (!player_model_tried)
@@ -2595,10 +2609,26 @@ namespace SilverEra
             std::shared_ptr<const SilverEngine::Animation_Clip> 片段{};
             if (SilverEngine::fbx_animation_load(动画路径, 0, 片段) && 片段 != nullptr)
             {
-                player_clips[动作] = 片段;
+                /*
+                去掉动作自带位移
+                源动作在 mixamorig:Hips 上带有水平位移轨道（walk 约 +0.022、run 约 +0.049、
+                jump 约 +0.023 局部单位），循环播放时会让角色相对玩家位置漂移；
+                统一移除全部平移轨道，骨骼局部平移回落绑定姿态，角色位移完全由玩家物理驱动。
+                */
+                auto 去位移片段 = std::make_shared<SilverEngine::Animation_Clip>(*片段);
+                const std::size_t 原始轨道数 = 去位移片段->tracks.size();
+                去位移片段->tracks.erase(
+                    std::remove_if(去位移片段->tracks.begin(), 去位移片段->tracks.end(),
+                        [](const SilverEngine::Animation_Track& 轨道)
+                        {
+                            return 轨道.channel == SilverEngine::Animation_Channel::Translation;
+                        }),
+                    去位移片段->tracks.end());
+                const std::size_t 移除轨道数 = 原始轨道数 - 去位移片段->tracks.size();
+                player_clips[动作] = 去位移片段;
                 SilverEngine::logger.info(
-                    "玩家模型：动作 {} 已加载（名 {}，时长 {:.2f} s，轨道 {}）",
-                    动作名[动作], 片段->name, 片段->duration, 片段->tracks.size());
+                    "玩家模型：动作 {} 已加载（名 {}，时长 {:.2f} s，轨道 {}，移除位移轨道 {}）",
+                    动作名[动作], 片段->name, 片段->duration, 去位移片段->tracks.size(), 移除轨道数);
             }
             else
                 SilverEngine::logger.warn("玩家模型：动作 {} 加载失败 {}", 动作名[动作], 动画路径);
