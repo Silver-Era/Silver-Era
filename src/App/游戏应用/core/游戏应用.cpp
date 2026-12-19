@@ -1,5 +1,6 @@
 ﻿#include "App/游戏应用/游戏应用.h"
 
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <chrono>
@@ -21,6 +22,7 @@
 
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 #include "Engine/EngineFoundation/src/time/Timer/计时器.h"
+#include "Engine/EngineFoundation/src/loader/assets/Fbx_Loader/fbx加载器.h"
 #include "Engine/EngineSystem/common/runtime/逻辑帧.h"
 #include "Engine/EngineRenderer/src/render/Asset/渲染fbx加载.h"
 //演员调色板容量与骨骼上限契约
@@ -45,6 +47,122 @@ namespace SilverEra
 {
     namespace
     {
+        /*
+        蒙皮网格清洗构建
+        从 FBX 资产合并全部蒙皮图元，剔除横跨两脚中线且低于脚踝的连桥三角面
+        （模型原始网格自带 25 个跨脚面，表现为两鞋之间一条黑杠），再创建蒙皮网格资源。
+        骨骼数 > 0 时成功返回真并写出是否蒙皮 / 骨骼数；资产无蒙皮数据时返回假由调用方回落原生加载。
+        */
+        bool 蒙皮网格清洗构建(SilverEngine::Renderer& renderer, const std::string& 路径,
+            SilverEngine::Mesh_Handle& 网格输出, bool* 蒙皮输出, std::uint32_t* 骨骼数输出)
+        {
+            SilverEngine::Fbx_Asset 资产{};
+            SilverEngine::Fbx_Load_Options 选项{};
+            if (!SilverEngine::Fbx_Loader::load_file(路径, 资产, 选项))
+                return false;
+
+            //合并全部蒙皮图元
+            SilverEngine::Skinned_Mesh_Data 数据{};
+            std::vector<std::uint32_t> 原索引;
+            for (const SilverEngine::Fbx_Mesh& 网格项 : 资产.meshes)
+            {
+                for (const SilverEngine::Fbx_Primitive& 图元 : 网格项.primitives)
+                {
+                    //跳过非蒙皮图元
+                    if (图元.skinned_vertices.empty())
+                        continue;
+                    const std::uint32_t 基址 = static_cast<std::uint32_t>(数据.vertices.size());
+                    数据.vertices.insert(数据.vertices.end(),
+                        图元.skinned_vertices.begin(), 图元.skinned_vertices.end());
+                    for (std::uint32_t 索引 : 图元.data.indices)
+                        原索引.push_back(索引 + 基址);
+                }
+            }
+            //无蒙皮顶点直接失败
+            if (数据.vertices.empty())
+                return false;
+
+            //脚部骨骼在网格空间的位置：逆绑定矩阵求逆后的平移列
+            bool 有脚 = false;
+            float 左脚x = 0.0f, 左脚y = 0.0f, 右脚x = 0.0f, 右脚y = 0.0f;
+            for (const SilverEngine::Fbx_Bone& 骨 : 资产.bones)
+            {
+                //只取左右脚骨骼
+                if (骨.name != "mixamorig:LeftFoot" && 骨.name != "mixamorig:RightFoot")
+                    continue;
+                float 逆矩阵[16] = {};
+                if (!SilverEngine::detail::bone_matrix_inverse(骨.inverse_bind, 逆矩阵))
+                    continue;
+                if (骨.name == "mixamorig:LeftFoot")
+                {
+                    左脚x = 逆矩阵[12];
+                    左脚y = 逆矩阵[13];
+                }
+                else
+                {
+                    右脚x = 逆矩阵[12];
+                    右脚y = 逆矩阵[13];
+                }
+                有脚 = true;
+            }
+
+            //过滤跨两脚中线且低于脚踝的连桥三角面（与 Unity 侧清洗口径一致）
+            std::vector<std::uint32_t> 保留索引;
+            保留索引.reserve(原索引.size());
+            std::size_t 剔除数 = 0;
+            if (有脚)
+            {
+                const float 中线x = (左脚x + 右脚x) * 0.5f;
+                const float 半间距 = std::abs(左脚x - 右脚x) * 0.5f;
+                const float 脚踝y = std::min(左脚y, 右脚y);
+                const float 边距 = 半间距 * 0.2f;
+                for (std::size_t 起 = 0; 起 + 2 < 原索引.size(); 起 += 3)
+                {
+                    const SilverEngine::Skinned_Vertex& a = 数据.vertices[原索引[起]];
+                    const SilverEngine::Skinned_Vertex& b = 数据.vertices[原索引[起 + 1]];
+                    const SilverEngine::Skinned_Vertex& c = 数据.vertices[原索引[起 + 2]];
+                    //三顶点都在脚踝以下才可能是连桥
+                    const bool 踝下 = a.position[1] <= 脚踝y + 0.02f
+                        && b.position[1] <= 脚踝y + 0.02f
+                        && c.position[1] <= 脚踝y + 0.02f;
+                    if (踝下)
+                    {
+                        const float 最小x = std::min(std::min(a.position[0], b.position[0]), c.position[0]);
+                        const float 最大x = std::max(std::max(a.position[0], b.position[0]), c.position[0]);
+                        //横跨中线两侧的判为连桥，剔除
+                        if (最小x < 中线x - 边距 && 最大x > 中线x + 边距)
+                        {
+                            ++剔除数;
+                            continue;
+                        }
+                    }
+                    保留索引.push_back(原索引[起]);
+                    保留索引.push_back(原索引[起 + 1]);
+                    保留索引.push_back(原索引[起 + 2]);
+                }
+            }
+            else
+                保留索引 = 原索引;
+            数据.indices = std::move(保留索引);
+
+            //创建蒙皮网格（整段单分段，材质由绘制侧单材质覆盖）
+            const std::uint32_t 骨骼数 = static_cast<std::uint32_t>(资产.bones.size());
+            SilverEngine::Mesh_Section 分段{};
+            分段.first_index = 0;
+            分段.index_count = static_cast<std::uint32_t>(数据.indices.size());
+            分段.material = 0;
+            if (!renderer.resource().mesh_load_skinned_sections(网格输出, 数据, &分段, 1, 骨骼数))
+                return false;
+
+            SilverEngine::logger.info("玩家模型：网格清洗剔除连桥三角面 {} 个，保留 {} 个",
+                剔除数, 数据.indices.size() / 3u);
+            if (蒙皮输出 != nullptr)
+                *蒙皮输出 = true;
+            if (骨骼数输出 != nullptr)
+                *骨骼数输出 = 骨骼数;
+            return true;
+        }
+
         //按地形类型取区块主色（雪线以上向雪色过渡）
         void 地形颜色获取(地形类型 type, std::int32_t surface_height, float out[4])
         {
@@ -2022,9 +2140,9 @@ namespace SilverEra
             //玩家前进方向（偏航 0 时为 -Z）
             const float 前向x = -std::sin(取证玩家.yaw);
             const float 前向z = -std::cos(取证玩家.yaw);
-            取证相机.position[0] = 取证玩家.position[0] - 前向x * 3.1f + 0.3f;
+            取证相机.position[0] = 取证玩家.position[0] + 前向x * 3.1f + 0.3f;
             取证相机.position[1] = 取证玩家.position[1] + 1.35f;
-            取证相机.position[2] = 取证玩家.position[2] - 前向z * 3.1f;
+            取证相机.position[2] = 取证玩家.position[2] + 前向z * 3.1f;
             取证相机.target[0] = 取证玩家.position[0];
             取证相机.target[1] = 取证玩家.position[1] + 0.95f;
             取证相机.target[2] = 取证玩家.position[2];
@@ -2166,11 +2284,19 @@ namespace SilverEra
         bool 蒙皮 = false;
         std::uint32_t 骨骼数 = 0;
         const 计时时钟::time_point 网格开始 = 计时时钟::now();
-        if (!SilverEngine::fbx_mesh_load(renderer, 模型路径, player_mesh, &蒙皮, &骨骼数))
+        /*
+        优先走网格清洗构建（合并蒙皮图元并剔除两鞋连桥三角面）；
+        解析或创建失败时回落到引擎原生 FBX 网格加载，保证模型仍可显示。
+        */
+        if (!蒙皮网格清洗构建(renderer, 模型路径, player_mesh, &蒙皮, &骨骼数))
         {
-            SilverEngine::logger.warn("玩家模型：加载失败 {}", 模型路径);
-            player_mesh = 0;
-            return false;
+            SilverEngine::logger.warn("玩家模型：清洗网格构建失败，回落引擎原生加载");
+            if (!SilverEngine::fbx_mesh_load(renderer, 模型路径, player_mesh, &蒙皮, &骨骼数))
+            {
+                SilverEngine::logger.warn("玩家模型：加载失败 {}", 模型路径);
+                player_mesh = 0;
+                return false;
+            }
         }
         player_skinned = 蒙皮;
         player_bone_count = 骨骼数;
@@ -2226,8 +2352,14 @@ namespace SilverEra
                         auto it = 偏移表.find(骨骼名归一化(节点->name));
                         if (it != 偏移表.end())
                         {
-                            for (std::size_t 分量 = 0; 分量 < 4; ++分量)
-                                偏移[分量] = it->second[分量];
+                            /*
+                            偏移表由 Unity 侧烘焙（左手系），本引擎保留 FBX 右手系原始旋转，
+                            两者四元数相差绕 X 轴 180° 共轭（y、z 分量取反），读表时换算到本引擎坐标系。
+                            */
+                            偏移[0] = it->second[0];
+                            偏移[1] = -it->second[1];
+                            偏移[2] = -it->second[2];
+                            偏移[3] = it->second[3];
                             ++命中;
                         }
                     }
@@ -2448,8 +2580,8 @@ namespace SilverEra
             const float 取景位置[3] = { 眼点.position[0] + 前向[0] * 取景距离,
                 眼点.position[1] + 前向[1] * 取景距离 - 0.85f,
                 眼点.position[2] + 前向[2] * 取景距离 };
-            //模型背面朝 +Z（正面为 -Z），故加 180° 使正面朝向相机
-            const float 取景偏航 = std::atan2(-前向[0], -前向[2]) + 3.14159265f;
+            //模型正面朝 +Z：令模型 +Z 指向相机（-前向）即可正对镜头
+            const float 取景偏航 = std::atan2(-前向[0], -前向[2]);
             transform_build(变换, 取景位置, 取景偏航, 缩放);
         }
 
