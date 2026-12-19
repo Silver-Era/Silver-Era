@@ -312,3 +312,59 @@ add_custom_command(TARGET sliver_era POST_BUILD
     COMMENT "部署渲染层着色器 → $<TARGET_FILE_DIR:sliver_era>/shaders"
     VERBATIM
 )
+
+# =============================================================================
+# 7. GTest 测试可执行文件（SilverTester 协议）
+# =============================================================================
+set(GTEST_ROOT "${PROJECT_ROOT_DIR}/external/googletest/googletest")
+add_library(silver_era_gtest STATIC
+    "${GTEST_ROOT}/src/gtest-all.cc"
+)
+target_include_directories(silver_era_gtest PUBLIC
+    "${GTEST_ROOT}/include"
+    "${GTEST_ROOT}"
+)
+if(MSVC)
+    target_compile_options(silver_era_gtest PRIVATE /MP /utf-8)
+    target_compile_definitions(silver_era_gtest PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX WIN32_LEAN_AND_MEAN)
+endif()
+
+# 测试可执行文件复用 src 下除 App 外的模块源码（自检函数所在），用例位于 tests/src
+file(GLOB_RECURSE SLIVER_ERA_TEST_LIB_SOURCES CONFIGURE_DEPENDS
+    "${PROJECT_ROOT_DIR}/src/*.cpp"
+)
+list(FILTER SLIVER_ERA_TEST_LIB_SOURCES EXCLUDE REGEX "/src/App/")
+file(GLOB_RECURSE SLIVER_ERA_TEST_SOURCES CONFIGURE_DEPENDS
+    "${PROJECT_ROOT_DIR}/tests/src/*.cpp"
+)
+if(NOT SLIVER_ERA_TEST_SOURCES)
+    message(FATAL_ERROR "tests/src 下没有测试源文件")
+endif()
+
+add_executable(SilverEraTests ${SLIVER_ERA_TEST_LIB_SOURCES} ${SLIVER_ERA_TEST_SOURCES})
+target_include_directories(SilverEraTests PRIVATE
+    ${BYJY_APP_INC}
+    "${PROJECT_ROOT_DIR}/src"
+    "${BYJY_PROJECT_ROOT}/Engine/EngineSystem/external/SDL3/include"
+)
+target_link_libraries(SilverEraTests PRIVATE
+    silver_era_gtest
+    EngineFoundation EngineSystem EngineRenderer
+    ${BYJY_ENGINE_THIRD_LIB}
+)
+if(MSVC)
+    target_compile_options(SilverEraTests PRIVATE /MP /utf-8)
+    target_compile_definitions(SilverEraTests PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX WIN32_LEAN_AND_MEAN)
+endif()
+set_target_properties(SilverEraTests PROPERTIES
+    OUTPUT_NAME "SilverEraTests"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>"
+)
+# 测试运行需要配置资产（游戏配置 / 光照 / 外观等），与游戏同目录部署
+add_custom_command(TARGET SilverEraTests POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${PROJECT_ROOT_DIR}/assets"
+            "$<TARGET_FILE_DIR:SilverEraTests>/assets"
+    COMMENT "部署测试资产 → $<TARGET_FILE_DIR:SilverEraTests>/assets"
+    VERBATIM
+)

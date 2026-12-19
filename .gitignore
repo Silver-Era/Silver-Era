@@ -25,3 +25,6 @@
 # 引擎预编译静态库（单文件超过 GitHub 100MB 限制，不入库，仅保留本地）
 /external/Engine/x64-Debug/lib/
 /external/Engine/x64-Release/lib/
+
+# SilverTester runtime
+.SilverTest/
