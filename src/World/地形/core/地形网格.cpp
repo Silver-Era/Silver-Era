@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdlib>
 #include <fstream>
 
 #include "Engine/EngineFoundation/src/detail/methods/路径字符串转换.h"
@@ -103,22 +104,30 @@ namespace SilverEra
         const std::int32_t origin_x = key.x * 区块边长;
         const std::int32_t origin_z = key.z * 区块边长;
 
-        //格点高度缓存
-        float heights[格点数][格点数] = {};
-        for (std::int32_t j = 0; j < 格点数; ++j)
-            for (std::int32_t i = 0; i < 格点数; ++i)
-                heights[i][j] = 格点高度(seed, origin_x + i, origin_z + j);
+        /*
+        格点高度缓存（向外扩一圈）
+        多算区块外一圈格点，使边界顶点的法线也能取到真实邻域高差，
+        相邻区块共享同一世界坐标邻域，接缝处光照不再出现明暗断层。
+        */
+        constexpr std::int32_t 扩展格点数 = 格点数 + 2;
+        float heights[扩展格点数][扩展格点数] = {};
+        for (std::int32_t j = 0; j < 扩展格点数; ++j)
+            for (std::int32_t i = 0; i < 扩展格点数; ++i)
+                heights[i][j] = 格点高度(seed, origin_x + i - 1, origin_z + j - 1);
 
-        //逐格点生成顶点（位置取区块局部坐标，法线由相邻格点高差求得）
+        //逐格点生成顶点（位置取区块局部坐标，法线由扩展邻域高差求得）
         data.vertices.reserve(格点数 * 格点数);
         for (std::int32_t j = 0; j < 格点数; ++j)
             for (std::int32_t i = 0; i < 格点数; ++i)
             {
-                //相邻格点高度（越界取自身）
-                const float left = heights[i > 0 ? i - 1 : i][j];
-                const float right = heights[i + 1 < 格点数 ? i + 1 : i][j];
-                const float back = heights[i][j > 0 ? j - 1 : j];
-                const float front = heights[i][j + 1 < 格点数 ? j + 1 : j];
+                //扩展数组下标（区块格点 i,j 对应扩展下标 i+1,j+1）
+                const std::int32_t ei = i + 1;
+                const std::int32_t ej = j + 1;
+                //相邻格点高度（含区块外一圈，保证接缝法线连续）
+                const float left = heights[ei - 1][ej];
+                const float right = heights[ei + 1][ej];
+                const float back = heights[ei][ej - 1];
+                const float front = heights[ei][ej + 1];
 
                 //法线（Y 向上，按高差倾斜后归一）
                 float normal[3] = { (left - right) * 0.5f, 1.0f, (back - front) * 0.5f };
@@ -134,7 +143,7 @@ namespace SilverEra
                 //顶点
                 SilverEngine::Vertex vertex;
                 vertex.position[0] = static_cast<float>(i);
-                vertex.position[1] = heights[i][j];
+                vertex.position[1] = heights[ei][ej];
                 vertex.position[2] = static_cast<float>(j);
                 vertex.uv[0] = static_cast<float>(i) / static_cast<float>(区块边长);
                 vertex.uv[1] = static_cast<float>(j) / static_cast<float>(区块边长);
@@ -225,13 +234,21 @@ namespace SilverEra
         std::int32_t highest = 地形高度最小;
         std::int32_t mountain_columns = 0;
         std::int32_t valley_columns = 0;
-        std::int32_t type_counts[12] = {};
+        std::int32_t type_counts[16] = {};
         std::int32_t plain_low = 地形高度最大;
         std::int32_t plain_high = 地形高度最小;
         std::int32_t peak_x = 0;
         std::int32_t peak_z = 0;
         std::int32_t pit_x = 0;
         std::int32_t pit_z = 0;
+        //相邻采样列（步长 4）的高度差统计：衡量地形渐变是否平顺
+        double adjacent_sum = 0.0;
+        std::int32_t adjacent_count = 0;
+        std::int32_t adjacent_max = 0;
+        float temp_min = 1.0f;
+        float temp_max = 0.0f;
+        float moist_min = 1.0f;
+        float moist_max = 0.0f;
         for (std::int32_t z = -256; z < 256; z += 4)
             for (std::int32_t x = -256; x < 256; x += 4)
             {
@@ -256,11 +273,27 @@ namespace SilverEra
                 if (sample <= 6)
                     ++valley_columns;
                 ++type_counts[static_cast<std::size_t>(column.类型)];
+                temp_min = std::min(temp_min, column.温度);
+                temp_max = std::max(temp_max, column.温度);
+                moist_min = std::min(moist_min, column.湿度);
+                moist_max = std::max(moist_max, column.湿度);
                 //平原必须足够平坦（避免全局噪声把平地也做凹凸）
                 if (column.类型 == 地形类型::平原)
                 {
                     plain_low = std::min(plain_low, sample);
                     plain_high = std::max(plain_high, sample);
+                }
+                //与左 / 后邻列的高度差（4 格步长）
+                const std::int32_t left_sample = static_cast<std::int32_t>(
+                    std::lround(地形列生成(seed, x - 4, z).高度));
+                const std::int32_t back_sample = static_cast<std::int32_t>(
+                    std::lround(地形列生成(seed, x, z - 4).高度));
+                for (const std::int32_t diff : { std::abs(sample - left_sample),
+                    std::abs(sample - back_sample) })
+                {
+                    adjacent_sum += static_cast<double>(diff);
+                    ++adjacent_count;
+                    adjacent_max = std::max(adjacent_max, diff);
                 }
             }
         //类型覆盖统计
@@ -270,17 +303,25 @@ namespace SilverEra
             if (count > 0)
                 ++covered;
         }
-        日志信息("地形网格自检：高度 {}..{}（最高列 {}，{}；最低列 {}，{}），类型覆盖 {}/12，平原高度 {}..{}",
-            lowest, highest, peak_x, peak_z, pit_x, pit_z, covered, plain_low, plain_high);
-        日志信息("地形网格自检：海洋 {} 浅海 {} 沙滩 {} 平原 {} 丘陵 {} 山地 {} 高山 {} 雪峰 {} 盆地 {} 深谷 {} 河谷 {} 高原 {}",
+        const double adjacent_avg = adjacent_count > 0 ? adjacent_sum / adjacent_count : 0.0;
+        日志信息("地形网格自检：高度 {}..{}（最高列 {}，{}；最低列 {}，{}），类型覆盖 {}/16，平原高度 {}..{}，相邻高差均值 {:.2f} 最大 {}",
+            lowest, highest, peak_x, peak_z, pit_x, pit_z, covered, plain_low, plain_high,
+            adjacent_avg, adjacent_max);
+        日志信息("地形网格自检：温度 {:.2f}..{:.2f} 湿度 {:.2f}..{:.2f}",
+            temp_min, temp_max, moist_min, moist_max);
+        日志信息("地形网格自检：海洋 {} 浅海 {} 沙滩 {} 平原 {} 丘陵 {} 山地 {} 高山 {} 雪峰 {} 盆地 {} 深谷 {} 河谷 {} 高原 {} 荒漠 {} 湿地 {} 苔原 {} 冰原 {}",
             type_counts[0], type_counts[1], type_counts[2], type_counts[3], type_counts[4],
             type_counts[5], type_counts[6], type_counts[7], type_counts[8], type_counts[9],
-            type_counts[10], type_counts[11]);
+            type_counts[10], type_counts[11], type_counts[12], type_counts[13], type_counts[14],
+            type_counts[15]);
         ok = 检查(highest - lowest >= 60, "地形存在明显起伏") && ok;
-        ok = 检查(covered >= 10, "覆盖至少 10 种地形") && ok;
+        ok = 检查(covered >= 14, "覆盖至少 14 种地形") && ok;
         ok = 检查(type_counts[0] > 0 && type_counts[1] > 0, "存在海洋与浅海") && ok;
+        ok = 检查(type_counts[12] > 0 && type_counts[13] > 0 && type_counts[14] > 0
+            && type_counts[15] > 0, "存在荒漠/湿地/苔原/冰原") && ok;
         ok = 检查(plain_high - plain_low <= 5, "平原足够平坦") && ok;
         ok = 检查(mountain_columns >= 64 && valley_columns >= 64, "存在高山与谷地") && ok;
+        ok = 检查(adjacent_avg <= 2.5, "相邻列高度渐变平顺") && ok;
 
         //网格规模与法线
         const 区块坐标 key{ 0, 0, 0 };
@@ -304,10 +345,25 @@ namespace SilverEra
         }
         ok = 检查(normal_ok, "法线归一且朝上") && ok;
 
-        //相邻区块接缝高度一致
-        const float left_edge = 格点高度(seed, 区块边长, 0);
-        const float next_edge = 格点高度(seed, 区块边长, 0);
-        ok = 检查(近似(left_edge, next_edge, 1e-6f), "接缝高度一致") && ok;
+        //相邻区块接缝高度一致（实际网格顶点比对）
+        const 区块坐标 右邻{ 1, 0, 0 };
+        SilverEngine::Mesh_Data 右数据;
+        地形网格生成(seed, 右邻, 右数据);
+        bool 接缝一致 = !data.vertices.empty() && 右数据.vertices.size() == data.vertices.size();
+        if (接缝一致)
+        {
+            for (std::int32_t j = 0; j < 格点数; ++j)
+            {
+                const float left_height = data.vertices[static_cast<std::size_t>(j * 格点数 + (格点数 - 1))].position[1];
+                const float right_height = 右数据.vertices[static_cast<std::size_t>(j * 格点数)].position[1];
+                if (!近似(left_height, right_height, 1e-6f))
+                {
+                    接缝一致 = false;
+                    break;
+                }
+            }
+        }
+        ok = 检查(接缝一致, "接缝高度一致") && ok;
 
         //碰撞网格落盘
         const std::string path = 碰撞网格落盘(key, data);

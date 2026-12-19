@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "World/地形/地形网格.h"
+#include "World/地形/生物群系.h"
 #include "World/区块/地形流式.h"
 #include "World/时间/世界时间.h"
 #include "World/光照/光照.h"
@@ -13,6 +14,12 @@
 TEST(SilverEra_World, 地形网格)
 {
     EXPECT_TRUE(SilverEra::地形网格自检运行());
+}
+
+//生物群系自检（温湿度平滑场与四类群系覆盖）
+TEST(SilverEra_World, 生物群系)
+{
+    EXPECT_TRUE(SilverEra::生物群系自检运行());
 }
 
 //地形流式加载自检

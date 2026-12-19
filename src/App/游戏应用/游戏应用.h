@@ -1,8 +1,10 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "Engine/EngineRenderer/src/render/Renderer/渲染器.h"
@@ -261,6 +263,8 @@ namespace SilverEra
         配置监视 外观监视{};
         //用户设置监视（分辨率热重载）
         配置监视 设置监视{};
+        //区块平滑配色缓存（区块坐标 → 4×4 采样平均色）
+        std::unordered_map<区块坐标, std::array<float, 4>, 区块坐标哈希> 区块颜色缓存{};
         //界面基准宽高（绘制区尺寸变化时重建）
         float 界面宽 = 0.0f;
         float 界面高 = 0.0f;

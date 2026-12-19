@@ -285,6 +285,30 @@ namespace SilverEra
                 out[0] = c.r; out[1] = c.g; out[2] = c.b; out[3] = 1.0f;
                 break;
             }
+            case 地形类型::荒漠:
+            {
+                const SilverEngine::Ui_Color c = 外观颜色("地形.色.荒漠", 0.78f, 0.66f, 0.42f, 1.0f);
+                out[0] = c.r; out[1] = c.g; out[2] = c.b; out[3] = 1.0f;
+                break;
+            }
+            case 地形类型::湿地:
+            {
+                const SilverEngine::Ui_Color c = 外观颜色("地形.色.湿地", 0.26f, 0.44f, 0.32f, 1.0f);
+                out[0] = c.r; out[1] = c.g; out[2] = c.b; out[3] = 1.0f;
+                break;
+            }
+            case 地形类型::苔原:
+            {
+                const SilverEngine::Ui_Color c = 外观颜色("地形.色.苔原", 0.46f, 0.52f, 0.42f, 1.0f);
+                out[0] = c.r; out[1] = c.g; out[2] = c.b; out[3] = 1.0f;
+                break;
+            }
+            case 地形类型::冰原:
+            {
+                const SilverEngine::Ui_Color c = 外观颜色("地形.色.冰原", 0.78f, 0.88f, 0.94f, 1.0f);
+                out[0] = c.r; out[1] = c.g; out[2] = c.b; out[3] = 1.0f;
+                break;
+            }
             }
             //雪线：高于阈值的区块向雪色过渡（外观可配）
             const float 雪线 = 外观数值("地形.雪线高度", 44.0f);
@@ -299,6 +323,43 @@ namespace SilverEra
             out[0] += (雪色.r - out[0]) * k;
             out[1] += (雪色.g - out[1]) * k;
             out[2] += (雪色.b - out[2]) * k;
+        }
+
+        /*
+        区块平滑配色
+        在区块内均匀采样 4×4 个地形列并对其颜色求平均，使相邻区块颜色渐变而非按中心点硬切；
+        同时把雪线过渡、气候带与地貌过渡自然混入区块主色。
+        */
+        void 区块颜色计算(std::uint64_t seed, const 区块坐标& key, float out[4])
+        {
+            out[0] = 0.0f;
+            out[1] = 0.0f;
+            out[2] = 0.0f;
+            out[3] = 1.0f;
+            const std::int32_t origin_x = key.x * 区块边长;
+            const std::int32_t origin_z = key.z * 区块边长;
+            //4×4 采样点（区块内均匀分布）
+            const std::int32_t 偏移[4] = { 2, 6, 10, 14 };
+            float 累计[3] = { 0.0f, 0.0f, 0.0f };
+            std::int32_t 数量 = 0;
+            for (std::int32_t j = 0; j < 4; ++j)
+                for (std::int32_t i = 0; i < 4; ++i)
+                {
+                    const 地形列 column = 地形列生成(seed, origin_x + 偏移[i], origin_z + 偏移[j]);
+                    float 样本色[4] = {};
+                    地形颜色获取(column.类型,
+                        static_cast<std::int32_t>(std::lround(column.高度)), 样本色);
+                    累计[0] += 样本色[0];
+                    累计[1] += 样本色[1];
+                    累计[2] += 样本色[2];
+                    ++数量;
+                }
+            if (数量 > 0)
+            {
+                out[0] = 累计[0] / static_cast<float>(数量);
+                out[1] = 累计[1] / static_cast<float>(数量);
+                out[2] = 累计[2] / static_cast<float>(数量);
+            }
         }
 
         //世界重建耗时计时时钟（引擎时钟别名）
@@ -1709,9 +1770,12 @@ namespace SilverEra
                 世界网格.网格重建(key, 存档.种子);
                 世界重建采样.采样(毫秒差(start, 计时时钟::now()));
             }
-            //移出范围的区块释放网格
+            //移出范围的区块释放网格并清掉配色缓存
             for (const 区块坐标& key : removed)
+            {
                 世界网格.网格释放(key);
+                区块颜色缓存.erase(key);
+            }
         }
 
         //资源交互（瞄准与采集）
@@ -1997,6 +2061,8 @@ namespace SilverEra
             return false;
         }
 
+        //清空旧配色缓存，随世界重建重新计算
+        区块颜色缓存.clear();
         //逐区块生成地形网格（资产优先，否则高度场生成）
         for (const 区块坐标& key : 流式.区块集获取())
         {
@@ -2347,12 +2413,19 @@ namespace SilverEra
                 static_cast<float>(key.x * 区块边长), 0.0f,
                 static_cast<float>(key.z * 区块边长) };
             transform_build(chunk_transform, chunk_position, 0.0f, unit_scale);
-            //按区块中心列的地形类型着色（平原/丘陵/山地/高山/雪峰/盆地/深谷/河谷/高原/海洋…）
-            const 地形列 chunk_column = 地形列生成(存档.种子,
-                key.x * 区块边长 + 区块边长 / 2, key.z * 区块边长 + 区块边长 / 2);
+            //区块平滑配色：缓存 4×4 采样平均色，避免按中心点硬切导致区块边界色差
             float chunk_color[4] = {};
-            地形颜色获取(chunk_column.类型,
-                static_cast<std::int32_t>(chunk_column.高度), chunk_color);
+            auto 色迭代 = 区块颜色缓存.find(key);
+            if (色迭代 == 区块颜色缓存.end())
+            {
+                std::array<float, 4> 新色{};
+                区块颜色计算(存档.种子, key, 新色.data());
+                色迭代 = 区块颜色缓存.emplace(key, 新色).first;
+            }
+            chunk_color[0] = 色迭代->second[0];
+            chunk_color[1] = 色迭代->second[1];
+            chunk_color[2] = 色迭代->second[2];
+            chunk_color[3] = 色迭代->second[3];
             renderer.resource().mesh_draw(handle, chunk_transform, chunk_color);
         }
 

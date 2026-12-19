@@ -1,5 +1,7 @@
 #include "World/地形/生物群系.h"
 
+#include <cmath>
+
 #include "Foundation/玩法参数/玩法参数.h"
 
 namespace SilverEra
@@ -33,18 +35,54 @@ namespace SilverEra
         {
             return static_cast<float>(value >> 40) / 16777216.0f;
         }
+
+        //坐标哈希归一化（0..1）
+        float 格点值(std::uint64_t seed, std::int32_t x, std::int32_t z)
+        {
+            return 归一(混合(seed ^ (static_cast<std::uint64_t>(static_cast<std::uint32_t>(x)) * 坐标盐_x)
+                ^ (static_cast<std::uint64_t>(static_cast<std::uint32_t>(z)) * 坐标盐_z)));
+        }
+
+        //平滑值噪声（连续过渡，避免群系逐格跳变）
+        float 平滑噪声(std::uint64_t seed, float x, float z, float cell)
+        {
+            const float fx = x / cell;
+            const float fz = z / cell;
+            const std::int32_t x0 = static_cast<std::int32_t>(std::floor(fx));
+            const std::int32_t z0 = static_cast<std::int32_t>(std::floor(fz));
+            const float tx = fx - static_cast<float>(x0);
+            const float tz = fz - static_cast<float>(z0);
+            const float sx = tx * tx * (3.0f - 2.0f * tx);
+            const float sz = tz * tz * (3.0f - 2.0f * tz);
+            const float v00 = 格点值(seed, x0, z0);
+            const float v10 = 格点值(seed, x0 + 1, z0);
+            const float v01 = 格点值(seed, x0, z0 + 1);
+            const float v11 = 格点值(seed, x0 + 1, z0 + 1);
+            const float a = v00 + (v10 - v00) * sx;
+            const float b = v01 + (v11 - v01) * sx;
+            return a + (b - a) * sz;
+        }
+
+        //双倍频平滑场（对比拉伸到 0..1，覆盖完整温湿度区间）
+        float 气候场(std::uint64_t seed, float x, float z, float cell)
+        {
+            const float n = 平滑噪声(seed, x, z, cell) * 0.7f
+                + 平滑噪声(seed + 0x9E3779B97F4A7C15ULL, x, z, cell * 0.5f) * 0.3f;
+            const float stretched = (n - 0.5f) * 1.7f + 0.5f;
+            return stretched < 0.0f ? 0.0f : (stretched > 1.0f ? 1.0f : stretched);
+        }
     }
 
     群系采样 生物群系采样(std::uint64_t seed, std::int32_t world_x, std::int32_t world_z)
     {
-        //坐标编码
-        const std::uint64_t x = static_cast<std::uint64_t>(static_cast<std::uint32_t>(world_x));
-        const std::uint64_t z = static_cast<std::uint64_t>(static_cast<std::uint32_t>(world_z));
-        const std::uint64_t base = seed ^ (x * 坐标盐_x) ^ (z * 坐标盐_z);
-
+        //域扭曲让气候带边界弯曲自然
+        const float fx = static_cast<float>(world_x);
+        const float fz = static_cast<float>(world_z);
+        const float warp_x = (平滑噪声(seed ^ 0x243f6a88ULL, fx, fz, 96.0f) - 0.5f) * 30.0f;
+        const float warp_z = (平滑噪声(seed ^ 0x85a308d3ULL, fx, fz, 96.0f) - 0.5f) * 30.0f;
         群系采样 sample{};
-        sample.温度 = 归一(混合(base ^ 温度盐));
-        sample.湿度 = 归一(混合(base ^ 湿度盐));
+        sample.温度 = 气候场(seed ^ 温度盐, fx + warp_x, fz + warp_z, 46.0f);
+        sample.湿度 = 气候场(seed ^ 湿度盐, fx + warp_x, fz + warp_z, 38.0f);
         return sample;
     }
 
