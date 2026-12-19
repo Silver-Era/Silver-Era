@@ -54,7 +54,8 @@ namespace SilverEra
         骨骼数 > 0 时成功返回真并写出是否蒙皮 / 骨骼数；资产无蒙皮数据时返回假由调用方回落原生加载。
         */
         bool 蒙皮网格清洗构建(SilverEngine::Renderer& renderer, const std::string& 路径,
-            SilverEngine::Mesh_Handle& 网格输出, bool* 蒙皮输出, std::uint32_t* 骨骼数输出)
+            SilverEngine::Mesh_Handle& 网格输出, bool* 蒙皮输出, std::uint32_t* 骨骼数输出,
+            float 渲染最小[3], float 渲染最大[3])
         {
             SilverEngine::Fbx_Asset 资产{};
             SilverEngine::Fbx_Load_Options 选项{};
@@ -144,6 +145,48 @@ namespace SilverEra
             else
                 保留索引 = 原索引;
             数据.indices = std::move(保留索引);
+
+            //绑定姿态渲染包围盒：蒙皮矩阵 = 骨骼绑定世界矩阵 × 逆绑定矩阵（与引擎蒙皮求值一致）
+            if (!资产.bones.empty() && 渲染最小 != nullptr && 渲染最大 != nullptr)
+            {
+                float 骨骼世界[16] = {};
+                float 网格矩阵[16] = {};
+                SilverEngine::detail::bone_matrix_from_transform(资产.bones[0].bind_translation,
+                    资产.bones[0].bind_rotation, 资产.bones[0].bind_scale, 骨骼世界);
+                SilverEngine::detail::bone_matrix_multiply(骨骼世界, 资产.bones[0].inverse_bind, 网格矩阵);
+                //去掉骨骼绑定缩放（100 倍单位换算），只保留旋转与平移得到实际渲染口径
+                for (std::size_t 列 = 0; 列 < 3; ++列)
+                {
+                    const float 长度 = std::sqrt(网格矩阵[列 * 4 + 0] * 网格矩阵[列 * 4 + 0]
+                        + 网格矩阵[列 * 4 + 1] * 网格矩阵[列 * 4 + 1]
+                        + 网格矩阵[列 * 4 + 2] * 网格矩阵[列 * 4 + 2]);
+                    if (长度 > 1e-6f)
+                    {
+                        for (std::size_t 行 = 0; 行 < 3; ++行)
+                            网格矩阵[列 * 4 + 行] /= 长度;
+                    }
+                }
+                for (std::size_t 轴 = 0; 轴 < 3; ++轴)
+                {
+                    渲染最小[轴] = 1e30f;
+                    渲染最大[轴] = -1e30f;
+                }
+                for (const SilverEngine::Skinned_Vertex& 顶点 : 数据.vertices)
+                {
+                    const float x = 顶点.position[0];
+                    const float y = 顶点.position[1];
+                    const float z = 顶点.position[2];
+                    const float 坐标[3] = {
+                        网格矩阵[0] * x + 网格矩阵[4] * y + 网格矩阵[8] * z + 网格矩阵[12],
+                        网格矩阵[1] * x + 网格矩阵[5] * y + 网格矩阵[9] * z + 网格矩阵[13],
+                        网格矩阵[2] * x + 网格矩阵[6] * y + 网格矩阵[10] * z + 网格矩阵[14] };
+                    for (std::size_t 轴 = 0; 轴 < 3; ++轴)
+                    {
+                        渲染最小[轴] = std::min(渲染最小[轴], 坐标[轴]);
+                        渲染最大[轴] = std::max(渲染最大[轴], 坐标[轴]);
+                    }
+                }
+            }
 
             //创建蒙皮网格（整段单分段，材质由绘制侧单材质覆盖）
             const std::uint32_t 骨骼数 = static_cast<std::uint32_t>(资产.bones.size());
@@ -2284,11 +2327,17 @@ namespace SilverEra
         bool 蒙皮 = false;
         std::uint32_t 骨骼数 = 0;
         const 计时时钟::time_point 网格开始 = 计时时钟::now();
+        //清洗网格产出的绑定姿态渲染包围盒（用于身高归一与脚底对齐）
+        float 清洗最小[3] = { 0.0f, 0.0f, 0.0f };
+        float 清洗最大[3] = { 0.0f, 0.0f, 0.0f };
+        bool 清洗成功 = false;
         /*
         优先走网格清洗构建（合并蒙皮图元并剔除两鞋连桥三角面）；
         解析或创建失败时回落到引擎原生 FBX 网格加载，保证模型仍可显示。
         */
-        if (!蒙皮网格清洗构建(renderer, 模型路径, player_mesh, &蒙皮, &骨骼数))
+        清洗成功 = 蒙皮网格清洗构建(renderer, 模型路径, player_mesh, &蒙皮, &骨骼数,
+            清洗最小, 清洗最大);
+        if (!清洗成功)
         {
             SilverEngine::logger.warn("玩家模型：清洗网格构建失败，回落引擎原生加载");
             if (!SilverEngine::fbx_mesh_load(renderer, 模型路径, player_mesh, &蒙皮, &骨骼数))
@@ -2465,13 +2514,29 @@ namespace SilverEra
         float 最小[3] = { 0.0f, 0.0f, 0.0f };
         float 最大[3] = { 0.0f, 0.0f, 0.0f };
         const float 目标身高 = 外观数值("玩家.模型身高", 1.7f);
-        if (renderer.resource().mesh_bounds(player_mesh, 最小, 最大))
+        /*
+        蒙皮网格按绑定姿态渲染包围盒对齐脚底：FBX 网格节点自带约 +1m 偏移，
+        直接用网格局部包围盒会把角色整体抬高约 1m；清洗网格未产出包围盒时才回落局部包围盒。
+        */
+        bool 包围盒有效 = false;
+        if (清洗成功 && 清洗最大[1] - 清洗最小[1] > 0.01f)
+        {
+            for (std::size_t 轴 = 0; 轴 < 3; ++轴)
+            {
+                最小[轴] = 清洗最小[轴];
+                最大[轴] = 清洗最大[轴];
+            }
+            包围盒有效 = true;
+        }
+        else
+            包围盒有效 = renderer.resource().mesh_bounds(player_mesh, 最小, 最大);
+        if (包围盒有效)
         {
             const float 高度 = 最大[1] - 最小[1];
             player_model_scale = 高度 > 0.01f ? 目标身高 / 高度 : 1.0f;
             player_model_foot_offset = -最小[1] * player_model_scale;
-            SilverEngine::logger.info("玩家模型：包围盒 y {:.2f}..{:.2f}，缩放 {:.3f}",
-                最小[1], 最大[1], player_model_scale);
+            SilverEngine::logger.info("玩家模型：包围盒 y {:.2f}..{:.2f}，缩放 {:.3f}，脚底偏移 {:.3f}",
+                最小[1], 最大[1], player_model_scale, player_model_foot_offset);
         }
 
         //贴图（基础色 / 法线 / 粗糙度 / 环境光遮蔽）
