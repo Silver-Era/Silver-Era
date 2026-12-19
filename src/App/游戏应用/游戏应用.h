@@ -117,6 +117,9 @@ namespace SilverEra
             const float scale[3]) const;
 
     private:
+        //玩家模型调色板偏移无效标记（演员区间未分配）
+        static constexpr std::uint32_t 调色板偏移无效 = 0xFFFFFFFFu;
+
         //启动配置
         应用配置 config{};
         //渲染器实例
@@ -135,12 +138,26 @@ namespace SilverEra
         std::uint64_t player_normal_texture = 0;
         //玩家模型粗糙度贴图句柄
         std::uint64_t player_roughness_texture = 0;
+        //玩家模型环境光遮蔽贴图句柄
+        std::uint64_t player_ao_texture = 0;
         //玩家模型是否已尝试加载（避免每帧重复失败）
         bool player_model_tried = false;
         //玩家模型缩放（按目标身高归一）
         float player_model_scale = 1.0f;
         //玩家模型脚底到包围盒底部的偏移
         float player_model_foot_offset = 0.0f;
+        //玩家模型是否蒙皮（蒙皮才走蒙皮绘制）
+        bool player_skinned = false;
+        //玩家模型骨骼数（蒙皮骨骼上限校验用）
+        std::uint32_t player_bone_count = 0;
+        //玩家角色骨架资产（空 = 未加载或退回静态绘制）
+        std::shared_ptr<const SilverEngine::Animation_Skeleton> player_skeleton{};
+        //玩家角色 idle 动画片段（空 = 无动画，退回静态绘制）
+        std::shared_ptr<const SilverEngine::Animation_Clip> player_clip{};
+        //玩家角色演员调色板起始条目（调色板无效标记 = 未分配）
+        std::uint32_t player_palette_offset = 调色板偏移无效;
+        //玩家 idle 动画已播放时间（秒，循环播放）
+        float player_animation_time = 0.0f;
         //已推进帧数
         std::uint64_t frame_index = 0;
         //固定更新次数

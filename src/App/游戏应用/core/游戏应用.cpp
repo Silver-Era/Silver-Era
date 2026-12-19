@@ -18,6 +18,8 @@
 #include "Engine/EngineFoundation/src/time/Timer/计时器.h"
 #include "Engine/EngineSystem/common/runtime/逻辑帧.h"
 #include "Engine/EngineRenderer/src/render/Asset/渲染fbx加载.h"
+//演员调色板容量与骨骼上限契约
+#include "Engine/EngineRenderer/src/render/Animation/动画数据.h"
 #include "Engine/EngineRenderer/src/render/Pipeline/材质数据.h"
 #include "Gameplay/资源/资源交互.h"
 #include "Gameplay/资源/资源点.h"
@@ -1177,6 +1179,8 @@ namespace SilverEra
     {
         //累计模拟时间
         simulated_seconds += static_cast<double>(dt);
+        //推进玩家 idle 动画时间（循环回绕由动画门面按 loop 处理）
+        player_animation_time += dt;
         ++update_count;
         //推进世界时间并同步光照与天空色
         世界钟.推进(dt);
@@ -1515,6 +1519,13 @@ namespace SilverEra
         }
         //关闭缓存（兜底卸载剩余条目）
         缓存.关闭();
+
+        //回收玩家动画调色板区间（须在渲染器关闭前，避免区间泄漏到相邻演员）
+        if (player_palette_offset != 调色板偏移无效)
+        {
+            renderer.animation().actor_destroy(player_palette_offset);
+            player_palette_offset = 调色板偏移无效;
+        }
 
         //退出系统输入
         输入.关闭();
@@ -1943,24 +1954,119 @@ namespace SilverEra
             return player_mesh != 0;
         player_model_tried = true;
 
+        //总耗时计时（47 MB FBX 解析耗时定位用）
+        const 计时时钟::time_point 加载开始 = 计时时钟::now();
+
         //模型路径（exe/assets 下，纯 ASCII 以避开窄路径编码问题）
         const std::string 模型路径 =
-            路径文本(资产路径(std::filesystem::path(u8"models/player/jk_girl_01.fbx")));
+            路径文本(资产路径(std::filesystem::path(u8"models/player/jk_girl_01_rigged.fbx")));
         bool 蒙皮 = false;
         std::uint32_t 骨骼数 = 0;
+        const 计时时钟::time_point 网格开始 = 计时时钟::now();
         if (!SilverEngine::fbx_mesh_load(renderer, 模型路径, player_mesh, &蒙皮, &骨骼数))
         {
             SilverEngine::logger.warn("玩家模型：加载失败 {}", 模型路径);
             player_mesh = 0;
             return false;
         }
-        SilverEngine::logger.info("玩家模型：网格已创建（句柄 {}，蒙皮 {}，骨骼 {}）",
-            player_mesh, 蒙皮 ? "是" : "否", 骨骼数);
+        player_skinned = 蒙皮;
+        player_bone_count = 骨骼数;
+        SilverEngine::logger.info("玩家模型：网格已创建（句柄 {}，蒙皮 {}，骨骼 {}，耗时 {:.1f} ms）",
+            player_mesh, 蒙皮 ? "是" : "否", 骨骼数, 毫秒差(网格开始, 计时时钟::now()));
+
+        //骨架：仅蒙皮且在单演员骨骼上限内才启用动画链路
+        if (蒙皮 && 骨骼数 > 0 && 骨骼数 <= SilverEngine::ANIMATION_ACTOR_BONES_MAX)
+        {
+            const 计时时钟::time_point 骨架开始 = 计时时钟::now();
+            SilverEngine::Skeleton_Asset 骨架{};
+            if (SilverEngine::fbx_skeleton_load(模型路径, 骨架) && 骨架.valid())
+            {
+                //骨架资产按共享只读保存（动画门面按共享指针消费）
+                player_skeleton =
+                    std::make_shared<const SilverEngine::Animation_Skeleton>(std::move(骨架));
+                SilverEngine::logger.info("玩家模型：骨架已加载（骨骼 {}，耗时 {:.1f} ms）",
+                    player_skeleton->bone_count(), 毫秒差(骨架开始, 计时时钟::now()));
+            }
+            else
+                SilverEngine::logger.warn("玩家模型：骨架加载失败 {}", 模型路径);
+        }
+
+        //idle 动画片段（先打印名称清单确认片段下标）
+        const std::string 动画路径 =
+            路径文本(资产路径(std::filesystem::path(u8"models/player/motions/idle.fbx")));
+        std::vector<std::string> 动画名{};
+        if (SilverEngine::fbx_animation_names_load(动画路径, 动画名))
+        {
+            for (std::size_t index = 0; index < 动画名.size(); ++index)
+                SilverEngine::logger.info("玩家模型：动画片段 {} = {}", index, 动画名[index]);
+        }
+        else
+            SilverEngine::logger.warn("玩家模型：动画名清单读取失败 {}", 动画路径);
+
+        const 计时时钟::time_point 动画开始 = 计时时钟::now();
+        std::shared_ptr<const SilverEngine::Animation_Clip> 片段{};
+        if (SilverEngine::fbx_animation_load(动画路径, 0, 片段) && 片段 != nullptr)
+        {
+            player_clip = 片段;
+            SilverEngine::logger.info(
+                "玩家模型：动画片段已加载（名 {}，时长 {:.2f} s，轨道 {}，耗时 {:.1f} ms）",
+                片段->name, 片段->duration, 片段->tracks.size(),
+                毫秒差(动画开始, 计时时钟::now()));
+        }
+        else
+            SilverEngine::logger.warn("玩家模型：动画加载失败 {}", 动画路径);
+
+        //【临时诊断】打印轨道与骨骼绑定数据，排查姿态塌缩
+        if (片段 != nullptr)
+        {
+            for (std::size_t index = 0; index < 片段->tracks.size() && index < 9; ++index)
+            {
+                const SilverEngine::Animation_Track& 轨道 = 片段->tracks[index];
+                SilverEngine::logger.info("诊断：轨道 {} 骨骼 {} 通道 {} 键 {} 首值 ({:.3f},{:.3f},{:.3f},{:.3f})",
+                    index, 轨道.bone, static_cast<int>(轨道.channel), 轨道.keys.size(),
+                    轨道.keys.empty() ? 0.0f : 轨道.keys[0].value[0],
+                    轨道.keys.empty() ? 0.0f : 轨道.keys[0].value[1],
+                    轨道.keys.empty() ? 0.0f : 轨道.keys[0].value[2],
+                    轨道.keys.empty() ? 0.0f : 轨道.keys[0].value[3]);
+            }
+        }
+        if (player_skeleton != nullptr)
+        {
+            for (std::uint32_t index = 0; index < player_skeleton->bone_count(); ++index)
+            {
+                const SilverEngine::Animation_Bone* 骨 = player_skeleton->bone_get(index);
+                if (骨 == nullptr)
+                    continue;
+                SilverEngine::logger.info("诊断：骨骼 {} 名 {} 父 {} 平移 ({:.3f},{:.3f},{:.3f}) 缩放 ({:.3f},{:.3f},{:.3f})",
+                    index, 骨->name, 骨->parent,
+                    骨->bind_translation[0], 骨->bind_translation[1], 骨->bind_translation[2],
+                    骨->bind_scale[0], 骨->bind_scale[1], 骨->bind_scale[2]);
+            }
+        }
+
+        //演员调色板区间：骨架与片段齐备才分配，否则退回静态绘制
+        if (player_skeleton != nullptr && player_clip != nullptr)
+        {
+            std::uint32_t 偏移 = 0;
+            if (renderer.animation().actor_create(player_skeleton->bone_count(), 偏移))
+            {
+                player_palette_offset = 偏移;
+                SilverEngine::logger.info("玩家模型：调色板区间已分配（偏移 {}，骨骼 {}）",
+                    偏移, player_skeleton->bone_count());
+            }
+            else
+            {
+                //分配失败即放弃动画链路，避免每帧无效写入
+                player_clip.reset();
+                SilverEngine::logger.warn("玩家模型：调色板区间分配失败（骨骼 {}），退回静态绘制",
+                    player_skeleton->bone_count());
+            }
+        }
 
         //包围盒归一：按目标身高缩放，并记录脚底偏移
         float 最小[3] = { 0.0f, 0.0f, 0.0f };
         float 最大[3] = { 0.0f, 0.0f, 0.0f };
-        const float 目标身高 = 外观数值("玩家.身体高度", 1.8f);
+        const float 目标身高 = 外观数值("玩家.模型身高", 1.7f);
         if (renderer.resource().mesh_bounds(player_mesh, 最小, 最大))
         {
             const float 高度 = 最大[1] - 最小[1];
@@ -1970,13 +2076,15 @@ namespace SilverEra
                 最小[1], 最大[1], player_model_scale);
         }
 
-        //贴图（基础色 / 法线 / 粗糙度）
+        //贴图（基础色 / 法线 / 粗糙度 / 环境光遮蔽）
         const std::string 基础色路径 =
             路径文本(资产路径(std::filesystem::path(u8"models/player/player_base.png")));
         const std::string 法线路径 =
             路径文本(资产路径(std::filesystem::path(u8"models/player/player_normal.png")));
         const std::string 粗糙度路径 =
             路径文本(资产路径(std::filesystem::path(u8"models/player/player_roughness.png")));
+        const std::string 遮蔽路径 =
+            路径文本(资产路径(std::filesystem::path(u8"models/player/player_ao.png")));
         if (!renderer.resource().texture_load_file(player_base_texture, 基础色路径))
         {
             SilverEngine::logger.warn("玩家模型：基础色贴图加载失败 {}", 基础色路径);
@@ -1986,8 +2094,10 @@ namespace SilverEra
             player_normal_texture = 0;
         if (!renderer.resource().texture_load_file(player_roughness_texture, 粗糙度路径))
             player_roughness_texture = 0;
-        SilverEngine::logger.info("玩家模型：贴图 基础色 {} 法线 {} 粗糙度 {}", player_base_texture,
-            player_normal_texture, player_roughness_texture);
+        if (!renderer.resource().texture_load_file(player_ao_texture, 遮蔽路径))
+            player_ao_texture = 0;
+        SilverEngine::logger.info("玩家模型：贴图 基础色 {} 法线 {} 粗糙度 {} 遮蔽 {}",
+            player_base_texture, player_normal_texture, player_roughness_texture, player_ao_texture);
 
         //材质：默认场景管线 + PBR 粗糙度，贴图按句柄挂接
         SilverEngine::Material_Data 材质{};
@@ -1996,8 +2106,10 @@ namespace SilverEra
         材质.normal_texture = player_normal_texture;
         材质.normal_strength = player_normal_texture != 0 ? 1.0f : 0.0f;
         材质.roughness_texture = player_roughness_texture;
+        材质.ao_texture = player_ao_texture;
         材质.pbr_override = true;
-        材质.pbr_roughness = 0.9f;
+        //参考方案光滑度 0.22 → 粗糙度 0.78
+        材质.pbr_roughness = 0.78f;
         材质.pbr_metallic = 0.0f;
         if (!renderer.resource().material_load(player_material, 材质))
         {
@@ -2005,8 +2117,10 @@ namespace SilverEra
             player_material = 0;
         }
 
-        SilverEngine::logger.info("玩家模型：已加载（缩放 {:.2f}，脚底偏移 {:.2f}，蒙皮 {}，骨骼 {}）",
-            player_model_scale, player_model_foot_offset, 蒙皮 ? "是" : "否", 骨骼数);
+        SilverEngine::logger.info(
+            "玩家模型：已加载（缩放 {:.2f}，脚底偏移 {:.2f}，蒙皮 {}，骨骼 {}，动画 {}，耗时 {:.1f} ms）",
+            player_model_scale, player_model_foot_offset, 蒙皮 ? "是" : "否", 骨骼数,
+            player_clip != nullptr ? "启用" : "未启用", 毫秒差(加载开始, 计时时钟::now()));
         return true;
     }
 
@@ -2024,7 +2138,28 @@ namespace SilverEra
         const float 缩放[3] = { player_model_scale, player_model_scale, player_model_scale };
         transform_build(变换, 位置, player_state.yaw + 3.14159265f, 缩放);
 
-        //有材质走分段绘制（FBX 多材质段统一回落本材质）
+        //蒙皮路径：骨架 / 片段 / 调色板区间齐备时按 idle 姿态绘制
+        if (player_skinned && player_palette_offset != 调色板偏移无效
+            && player_skeleton != nullptr && player_clip != nullptr)
+        {
+            //按当前播放时间写调色板（loop 回绕）
+            if (renderer.animation().actor_clip_write(player_palette_offset, *player_clip,
+                player_skeleton, player_animation_time, true))
+            {
+                //蒙皮绘制：调色板区间作为 set0 binding5 起点；材质走分段重载
+                if (player_material != 0)
+                {
+                    const SilverEngine::Material_Handle 材质[1] = { player_material };
+                    renderer.resource().mesh_draw_skinned_sections(player_mesh, 变换,
+                        player_palette_offset, 材质, 1, nullptr);
+                }
+                else
+                    renderer.resource().mesh_draw_skinned(player_mesh, 变换, player_palette_offset);
+                return;
+            }
+        }
+
+        //静态回落：有材质走分段绘制（FBX 多材质段统一回落本材质）
         if (player_material != 0)
         {
             const SilverEngine::Material_Handle 材质[1] = { player_material };
