@@ -869,6 +869,14 @@ namespace SilverEra
                 config.抓图帧 = value;
             }
             /*
+            抓图前置模型
+            把角色摆到相机正前方近距离取景，便于核对贴图与材质（默认相机落在玩家正面斜上方）。
+            */
+            else if (argument == "--capture-front")
+            {
+                config.抓图前置模型 = true;
+            }
+            /*
             自检模式
             隐藏窗口跑固定更新次数后退出，用于构建后的可用性验证。
             */

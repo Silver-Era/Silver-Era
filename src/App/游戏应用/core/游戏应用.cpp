@@ -1,5 +1,7 @@
 ﻿#include "App/游戏应用/游戏应用.h"
 
+#include <array>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -9,6 +11,7 @@
 #include <string>
 #include <system_error>
 #include <thread>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -22,6 +25,10 @@
 #include "Engine/EngineRenderer/src/render/Asset/渲染fbx加载.h"
 //演员调色板容量与骨骼上限契约
 #include "Engine/EngineRenderer/src/render/Animation/动画数据.h"
+//动作采样与姿态构建（用于重定向后再写调色板）
+#include "Engine/EngineRenderer/src/render/Animation/动画应用.h"
+//骨骼四元数运算（重定向偏移组合）
+#include "Engine/EngineSystem/src/world/skeleton/Common/骨骼数学.h"
 #include "Engine/EngineRenderer/src/render/Pipeline/材质数据.h"
 #include "Gameplay/资源/资源交互.h"
 #include "Gameplay/资源/资源点.h"
@@ -202,6 +209,84 @@ namespace SilverEra
             file.write(reinterpret_cast<const char*>(buffer.data()),
                 static_cast<std::streamsize>(buffer.size()));
             return file.good();
+        }
+
+        //骨骼名归一化（取路径末级、去命名空间式前缀、转小写）
+        std::string 骨骼名归一化(const std::string& name)
+        {
+            std::string 文本 = name;
+            //去掉路径前缀
+            const std::size_t 斜杠 = 文本.find_last_of("/\\");
+            if (斜杠 != std::string::npos)
+                文本 = 文本.substr(斜杠 + 1);
+            //去掉命名空间式前缀（如 mixamorig:）
+            const std::size_t 冒号 = 文本.find_last_of(':');
+            if (冒号 != std::string::npos)
+                文本 = 文本.substr(冒号 + 1);
+            //统一小写
+            for (char& ch : 文本)
+                ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+            return 文本;
+        }
+
+        /*
+        动作重定向偏移表读取
+        文件每行「骨骼名|x|y|z|w」；写入归一化骨骼名 → 四元数。返回读到的条目数。
+        */
+        std::size_t 重定向偏移读取(const std::filesystem::path& path,
+            std::unordered_map<std::string, std::array<float, 4>>& table)
+        {
+            table.clear();
+            std::ifstream file(path);
+            //文件不可读直接返回
+            if (!file.is_open())
+                return 0;
+            std::string 行;
+            while (std::getline(file, 行))
+            {
+                //去掉行尾回车
+                if (!行.empty() && 行.back() == '\r')
+                    行.pop_back();
+                //空行跳过
+                if (行.empty())
+                    continue;
+                //按竖线切成五段
+                std::vector<std::string> 字段;
+                std::size_t 起点 = 0;
+                for (;;)
+                {
+                    const std::size_t 分隔 = 行.find('|', 起点);
+                    if (分隔 == std::string::npos)
+                    {
+                        字段.push_back(行.substr(起点));
+                        break;
+                    }
+                    字段.push_back(行.substr(起点, 分隔 - 起点));
+                    起点 = 分隔 + 1;
+                }
+                //字段不足视为非法行
+                if (字段.size() < 5)
+                    continue;
+                std::array<float, 4> 四元数{ 0.0f, 0.0f, 0.0f, 1.0f };
+                bool 合法 = true;
+                for (std::size_t 分量 = 0; 分量 < 4; ++分量)
+                {
+                    try
+                    {
+                        四元数[分量] = std::stof(字段[分量 + 1]);
+                    }
+                    catch (...)
+                    {
+                        合法 = false;
+                        break;
+                    }
+                }
+                //数值非法跳过该行
+                if (!合法)
+                    continue;
+                table[骨骼名归一化(字段[0])] = 四元数;
+            }
+            return table.size();
         }
 
         //状态名称（日志用）
@@ -1925,6 +2010,26 @@ namespace SilverEra
 
         //鼠标状态：窗口定位与前台判定（增量取自引擎，无捕获控制）
 
+        /*
+        取证取景（仅 --capture 生效）
+        把相机固定放在玩家正面斜上方近景：既能看到正脸，又不会被第三人称相机埋进山体，
+        同时玩家暖光仍在角色身上，取到的光照与实机一致。
+        */
+        if (!config.抓图路径.empty() && 玩家 != nullptr)
+        {
+            const 玩家状态& 取证玩家 = 玩家->状态获取();
+            相机状态& 取证相机 = 相机.状态获取();
+            //玩家前进方向（偏航 0 时为 -Z）
+            const float 前向x = -std::sin(取证玩家.yaw);
+            const float 前向z = -std::cos(取证玩家.yaw);
+            取证相机.position[0] = 取证玩家.position[0] - 前向x * 3.1f + 0.3f;
+            取证相机.position[1] = 取证玩家.position[1] + 1.35f;
+            取证相机.position[2] = 取证玩家.position[2] - 前向z * 3.1f;
+            取证相机.target[0] = 取证玩家.position[0];
+            取证相机.target[1] = 取证玩家.position[1] + 0.95f;
+            取证相机.target[2] = 取证玩家.position[2];
+        }
+
         //相机状态写入渲染器
         const 相机状态& camera_state = 相机.状态获取();
         renderer.scene().camera_position_set(
@@ -2087,6 +2192,69 @@ namespace SilverEra
             }
             else
                 SilverEngine::logger.warn("玩家模型：骨架加载失败 {}", 模型路径);
+        }
+
+        /*
+        动作重定向偏移
+        动作源来自旧骨架（highpoly 的 idle/walk），与 ultra 骨架的静置骨轴存在扭转差，
+        直接用会头歪、胸腔扭曲、膝盖反折；偏移表为每骨骼静置扭转差（Unity 侧烘焙的同口径数据），
+        应用方式：局部旋转 = 父偏移⁻¹ × 采样旋转 × 本骨偏移。
+        */
+        if (player_skeleton != nullptr)
+        {
+            //路径保持 std::filesystem::path（经 路径文本 转窄字符串会丢失中文编码，导致打不开）
+            const std::filesystem::path 偏移路径 =
+                资产路径(std::filesystem::path(u8"models/player/retarget_offsets.txt"));
+            std::unordered_map<std::string, std::array<float, 4>> 偏移表;
+            const std::size_t 条目数 = 重定向偏移读取(偏移路径, 偏移表);
+            //表为空时保持未就绪（绘制退回不重定向）
+            if (条目数 == 0)
+                SilverEngine::logger.warn("玩家模型：动作重定向偏移表不可用 {}", 路径文本(偏移路径));
+            else
+            {
+                const std::uint32_t 骨架骨骼数 = player_skeleton->bone_count();
+                player_retarget_offset.assign(static_cast<std::size_t>(骨架骨骼数) * 4u, 0.0f);
+                player_retarget_parent_inverse.assign(static_cast<std::size_t>(骨架骨骼数) * 4u, 0.0f);
+                std::uint32_t 命中 = 0;
+                //第一遍：逐骨骼取偏移（未登记骨骼按单位旋转）
+                for (std::uint32_t 骨 = 0; 骨 < 骨架骨骼数; ++骨)
+                {
+                    float 偏移[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+                    const SilverEngine::Animation_Bone* 节点 = player_skeleton->bone_get(骨);
+                    if (节点 != nullptr)
+                    {
+                        auto it = 偏移表.find(骨骼名归一化(节点->name));
+                        if (it != 偏移表.end())
+                        {
+                            for (std::size_t 分量 = 0; 分量 < 4; ++分量)
+                                偏移[分量] = it->second[分量];
+                            ++命中;
+                        }
+                    }
+                    for (std::size_t 分量 = 0; 分量 < 4; ++分量)
+                        player_retarget_offset[static_cast<std::size_t>(骨) * 4u + 分量] = 偏移[分量];
+                }
+                //第二遍：逐骨骼取父偏移的逆
+                for (std::uint32_t 骨 = 0; 骨 < 骨架骨骼数; ++骨)
+                {
+                    float 父偏移[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+                    const SilverEngine::Animation_Bone* 节点 = player_skeleton->bone_get(骨);
+                    if (节点 != nullptr && 节点->parent < 骨架骨骼数)
+                    {
+                        for (std::size_t 分量 = 0; 分量 < 4; ++分量)
+                            父偏移[分量] = player_retarget_offset[
+                                static_cast<std::size_t>(节点->parent) * 4u + 分量];
+                    }
+                    float 父反[4] = {};
+                    SilverEngine::detail::bone_quaternion_conjugate(父偏移, 父反);
+                    for (std::size_t 分量 = 0; 分量 < 4; ++分量)
+                        player_retarget_parent_inverse[static_cast<std::size_t>(骨) * 4u + 分量] =
+                            父反[分量];
+                }
+                player_retarget_ready = 命中 > 0;
+                SilverEngine::logger.info("玩家模型：动作重定向偏移 {} 条（命中骨骼 {} / {}）",
+                    条目数, 命中, 骨架骨骼数);
+            }
         }
 
         //idle 动画片段（先打印名称清单确认片段下标）
@@ -2255,7 +2423,7 @@ namespace SilverEra
         把模型摆到相机正前方固定距离并正面朝向相机，避免第三人称相机被地形遮挡，
         便于逐像素核对贴图与材质；正常游玩路径不受影响。
         */
-        if (!config.抓图路径.empty())
+        if (config.抓图前置模型)
         {
             const 相机状态& 眼点 = 相机.状态获取();
             //相机前向（注视点 - 眼点，未归一化）
@@ -2280,18 +2448,54 @@ namespace SilverEra
             const float 取景位置[3] = { 眼点.position[0] + 前向[0] * 取景距离,
                 眼点.position[1] + 前向[1] * 取景距离 - 0.85f,
                 眼点.position[2] + 前向[2] * 取景距离 };
-            //模型正面朝 +Z，故朝相机方向（-前向）旋转
-            const float 取景偏航 = std::atan2(-前向[0], -前向[2]);
+            //模型背面朝 +Z（正面为 -Z），故加 180° 使正面朝向相机
+            const float 取景偏航 = std::atan2(-前向[0], -前向[2]) + 3.14159265f;
             transform_build(变换, 取景位置, 取景偏航, 缩放);
         }
 
-        //蒙皮路径：骨架 / 片段 / 调色板区间齐备时按 idle 姿态绘制
+        /*
+        蒙皮路径：采样动作 → 应用重定向偏移 → 写调色板 → 分段绘制
+        动作源来自旧骨架，必须按每骨骼静置扭转差修正，否则头歪、胸腔扭曲、膝盖反折；
+        重定向不可用时退回引擎原生采样（老路径）。
+        */
         if (player_skinned && player_palette_offset != 调色板偏移无效
             && player_skeleton != nullptr && player_clip != nullptr)
         {
-            //按当前播放时间写调色板（loop 回绕）
-            if (renderer.animation().actor_clip_write(player_palette_offset, *player_clip,
-                player_skeleton, player_animation_time, true))
+            bool 已写入 = false;
+            //重定向路径：局部旋转 = 父偏移⁻¹ × 采样旋转 × 本骨偏移
+            if (player_retarget_ready
+                && player_retarget_offset.size() == static_cast<std::size_t>(player_bone_count) * 4u)
+            {
+                SilverEngine::Animation_Pose 姿态;
+                if (SilverEngine::animation_clip_pose_build(*player_clip, player_skeleton,
+                    player_animation_time, true, 姿态))
+                {
+                    for (std::uint32_t 骨 = 0; 骨 < player_bone_count; ++骨)
+                    {
+                        const std::size_t 基址 = static_cast<std::size_t>(骨) * 4u;
+                        //采样得到的局部旋转
+                        float 采样旋转[4] = {};
+                        for (std::size_t 分量 = 0; 分量 < 4; ++分量)
+                            采样旋转[分量] = 姿态.local_rotation[基址 + 分量];
+                        //父偏移的逆 × 采样旋转
+                        float 中间[4] = {};
+                        SilverEngine::detail::bone_quaternion_multiply(
+                            &player_retarget_parent_inverse[基址], 采样旋转, 中间);
+                        //再乘本骨偏移
+                        float 结果[4] = {};
+                        SilverEngine::detail::bone_quaternion_multiply(
+                            中间, &player_retarget_offset[基址], 结果);
+                        姿态.rotation_set(骨, 结果);
+                    }
+                    已写入 = renderer.animation().actor_palette_write(player_palette_offset,
+                        player_skeleton, 姿态);
+                }
+            }
+            //重定向不可用：沿用引擎原生采样
+            if (!已写入)
+                已写入 = renderer.animation().actor_clip_write(player_palette_offset, *player_clip,
+                    player_skeleton, player_animation_time, true);
+            if (已写入)
             {
                 //蒙皮绘制：调色板区间作为 set0 binding5 起点；材质走分段重载
                 if (player_material != 0)

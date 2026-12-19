@@ -2,6 +2,8 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "Engine/EngineRenderer/src/render/Renderer/渲染器.h"
 #include "World/区块/地形流式.h"
@@ -158,6 +160,12 @@ namespace SilverEra
         std::uint32_t player_palette_offset = 调色板偏移无效;
         //玩家 idle 动画已播放时间（秒，循环播放）
         float player_animation_time = 0.0f;
+        //动作重定向：每骨骼静置扭转偏移四元数（每骨骼 4 项；空 = 未加载）
+        std::vector<float> player_retarget_offset{};
+        //动作重定向：每骨骼父偏移的逆四元数（每骨骼 4 项）
+        std::vector<float> player_retarget_parent_inverse{};
+        //动作重定向是否可用（偏移表与骨架匹配成功）
+        bool player_retarget_ready = false;
         //已推进帧数
         std::uint64_t frame_index = 0;
         //固定更新次数
