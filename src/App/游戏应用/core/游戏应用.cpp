@@ -2,7 +2,9 @@
 
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <new>
 #include <string>
 #include <system_error>
@@ -136,6 +138,70 @@ namespace SilverEra
         double 毫秒差(SilverEngine::TimePoint from, SilverEngine::TimePoint to)
         {
             return SilverEngine::Timer::Milli_units(to - from);
+        }
+
+        //小端写入 16 位
+        void 小端写入16(std::vector<std::uint8_t>& buffer, std::size_t offset, std::uint16_t value)
+        {
+            buffer[offset] = static_cast<std::uint8_t>(value & 0xFFu);
+            buffer[offset + 1] = static_cast<std::uint8_t>((value >> 8) & 0xFFu);
+        }
+
+        //小端写入 32 位
+        void 小端写入32(std::vector<std::uint8_t>& buffer, std::size_t offset, std::uint32_t value)
+        {
+            buffer[offset] = static_cast<std::uint8_t>(value & 0xFFu);
+            buffer[offset + 1] = static_cast<std::uint8_t>((value >> 8) & 0xFFu);
+            buffer[offset + 2] = static_cast<std::uint8_t>((value >> 16) & 0xFFu);
+            buffer[offset + 3] = static_cast<std::uint8_t>((value >> 24) & 0xFFu);
+        }
+
+        /*
+        整帧像素写 BMP（离屏抓图出口）
+        pixels 为 RGBA8 紧排且自上而下；输出 24 位 BMP（自下而上、每行 4 字节对齐）。
+        */
+        bool 像素存BMP(const std::filesystem::path& path, const std::uint8_t* pixels,
+            std::uint32_t width, std::uint32_t height)
+        {
+            //参数不合法直接失败
+            if (pixels == nullptr || width == 0 || height == 0)
+                return false;
+            //每行字节数（24 位像素、按 4 字节对齐）
+            const std::uint32_t 行字节 = ((width * 3u + 3u) / 4u) * 4u;
+            const std::uint32_t 图像字节 = 行字节 * height;
+            std::vector<std::uint8_t> buffer(static_cast<std::size_t>(54u + 图像字节), 0);
+            //位图文件头
+            buffer[0] = 'B';
+            buffer[1] = 'M';
+            小端写入32(buffer, 2, 54u + 图像字节);
+            小端写入32(buffer, 10, 54u);
+            //位图信息头（40 字节，高度为正表示自下而上）
+            小端写入32(buffer, 14, 40u);
+            小端写入32(buffer, 18, width);
+            小端写入32(buffer, 22, height);
+            小端写入16(buffer, 26, 1u);
+            小端写入16(buffer, 28, 24u);
+            小端写入32(buffer, 34, 图像字节);
+            //逐行倒序写入并把 RGBA 转成 BGR
+            for (std::uint32_t row = 0; row < height; ++row)
+            {
+                const std::uint8_t* source = pixels
+                    + static_cast<std::size_t>(height - 1u - row) * width * 4u;
+                std::uint8_t* target = buffer.data() + 54u + static_cast<std::size_t>(row) * 行字节;
+                for (std::uint32_t column = 0; column < width; ++column)
+                {
+                    target[column * 3u] = source[column * 4u + 2u];
+                    target[column * 3u + 1u] = source[column * 4u + 1u];
+                    target[column * 3u + 2u] = source[column * 4u];
+                }
+            }
+            //落盘
+            std::ofstream file(path, std::ios::binary);
+            if (!file.is_open())
+                return false;
+            file.write(reinterpret_cast<const char*>(buffer.data()),
+                static_cast<std::streamsize>(buffer.size()));
+            return file.good();
         }
 
         //状态名称（日志用）
@@ -808,6 +874,18 @@ namespace SilverEra
         std::uint64_t paused_updates = 0;
         bool state_test_ok = false;
 
+        //离屏抓图缓冲（诊断用；容量按当前窗口尺寸的 RGBA8 紧排）
+        std::vector<std::uint8_t> 抓图像素;
+        //离屏抓图起始时刻（保证模型与地形加载完成后再取图）
+        const clock::time_point 抓图起始 = clock::now();
+        if (!config.抓图路径.empty())
+        {
+            抓图像素.resize(static_cast<std::size_t>(config.窗口宽度) * config.窗口高度 * 4u);
+            //取证模式：隐藏主菜单并切第三人称，否则玩家模型不参与绘制
+            界面.菜单显隐设置(false);
+            相机.模式设置(相机模式::第三人称);
+        }
+
         //主循环：事件泵与呈现由渲染器统一推进
         while (state_get() != 应用状态::退出)
         {
@@ -899,14 +977,34 @@ namespace SilverEra
             if (state_get() == 应用状态::退出)
                 break;
 
+            //本帧是否需要离屏抓图（帧数达标且距启动已满 6 秒，确保资产加载完成）
+            const bool 本帧抓图 = !抓图像素.empty() && frame_index + 1u >= config.抓图帧
+                && std::chrono::duration<double>(frame_start - 抓图起始).count() >= 6.0;
+            std::uint32_t 抓图宽 = 0;
+            std::uint32_t 抓图高 = 0;
+
             //推进一帧（事件泵 → 录制 → 提交 → 呈现）
-            if (!renderer.frame_render())
+            if (!renderer.frame_render(本帧抓图 ? 抓图像素.data() : nullptr,
+                本帧抓图 ? static_cast<std::uint32_t>(抓图像素.size()) : 0u,
+                本帧抓图 ? &抓图宽 : nullptr, 本帧抓图 ? &抓图高 : nullptr))
             {
                 SilverEngine::logger.error("框架：第 {} 帧渲染失败", frame_index);
                 return 1;
             }
 
             ++frame_index;
+
+            //离屏抓图落盘后退出
+            if (本帧抓图)
+            {
+                if (像素存BMP(config.抓图路径, 抓图像素.data(), 抓图宽, 抓图高))
+                    SilverEngine::logger.info("框架：离屏抓图已写出 {}（{}×{}）",
+                        路径文本(config.抓图路径), 抓图宽, 抓图高);
+                else
+                    SilverEngine::logger.warn("框架：离屏抓图写出失败 {}", 路径文本(config.抓图路径));
+                state_set(应用状态::退出);
+                break;
+            }
 
             //自检时降低空转占用
             if (config.状态自检 || config.最大帧数 != 0)
@@ -2103,8 +2201,23 @@ namespace SilverEra
         SilverEngine::Material_Data 材质{};
         材质.pipeline = 0;
         材质.texture = player_base_texture;
-        材质.normal_texture = player_normal_texture;
-        材质.normal_strength = player_normal_texture != 0 ? 1.0f : 0.0f;
+        /*
+        材质贴图 UV：V 轴翻转一次
+        FBX 的 UV 竖直原点在左下，而采样端的贴图原点在左上，
+        故 uv' = (u, 1 - v) 才能与图集对齐；不翻转会把每个 UV 岛采到图集黑底上（全身斑驳）。
+        该变换对基础色 / 法线 / 粗糙度 / 遮蔽贴图一律适用（材质层共用同一 UV 变换）。
+        */
+        材质.uv_scale[0] = 1.0f;
+        材质.uv_scale[1] = -1.0f;
+        材质.uv_offset[0] = 0.0f;
+        材质.uv_offset[1] = 1.0f;
+        /*
+        法线贴图暂不挂接
+        FBX 载入不含切线，且 V 轴翻转后法线贴图的切向 Y 与实际几何不一致，
+        实测整只角色出现大面积明暗噪斑；粗糙度与遮蔽贴图共用同一 UV，表现正常。
+        */
+        材质.normal_texture = 0;
+        材质.normal_strength = 0.0f;
         材质.roughness_texture = player_roughness_texture;
         材质.ao_texture = player_ao_texture;
         材质.pbr_override = true;
@@ -2137,6 +2250,40 @@ namespace SilverEra
             player_state.position[1] + player_model_foot_offset, player_state.position[2] };
         const float 缩放[3] = { player_model_scale, player_model_scale, player_model_scale };
         transform_build(变换, 位置, player_state.yaw + 3.14159265f, 缩放);
+        /*
+        离屏取证取景（仅 --capture 生效）
+        把模型摆到相机正前方固定距离并正面朝向相机，避免第三人称相机被地形遮挡，
+        便于逐像素核对贴图与材质；正常游玩路径不受影响。
+        */
+        if (!config.抓图路径.empty())
+        {
+            const 相机状态& 眼点 = 相机.状态获取();
+            //相机前向（注视点 - 眼点，未归一化）
+            float 前向[3] = { 眼点.target[0] - 眼点.position[0],
+               眼点.target[1] - 眼点.position[1], 眼点.target[2] - 眼点.position[2] };
+            const float 长度 = std::sqrt(前向[0] * 前向[0] + 前向[1] * 前向[1] + 前向[2] * 前向[2]);
+            //前向为零时退回 -Z
+            if (长度 < 0.0001f)
+            {
+                前向[0] = 0.0f;
+                前向[1] = 0.0f;
+                前向[2] = -1.0f;
+            }
+            else
+            {
+                前向[0] /= 长度;
+                前向[1] /= 长度;
+                前向[2] /= 长度;
+            }
+            //取景距离（米）：模型身高 1.7 m，2.6 m 处约占画面竖向六成
+            const float 取景距离 = 2.6f;
+            const float 取景位置[3] = { 眼点.position[0] + 前向[0] * 取景距离,
+                眼点.position[1] + 前向[1] * 取景距离 - 0.85f,
+                眼点.position[2] + 前向[2] * 取景距离 };
+            //模型正面朝 +Z，故朝相机方向（-前向）旋转
+            const float 取景偏航 = std::atan2(-前向[0], -前向[2]);
+            transform_build(变换, 取景位置, 取景偏航, 缩放);
+        }
 
         //蒙皮路径：骨架 / 片段 / 调色板区间齐备时按 idle 姿态绘制
         if (player_skinned && player_palette_offset != 调色板偏移无效

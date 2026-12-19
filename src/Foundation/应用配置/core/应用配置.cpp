@@ -847,6 +847,28 @@ namespace SilverEra
                 config.垂直同步 = false;
             }
             /*
+            离屏抓图
+            隐藏窗口渲染到指定帧后把整帧像素读回写成 BMP 并退出；不弹出窗口、不抢占桌面。
+            */
+            else if (argument == "--capture")
+            {
+                std::string value;
+                if (!参数读取文本(argc, argv, index, value) || value.empty())
+                    return false;
+                config.抓图路径 = value;
+                config.隐藏窗口 = true;
+                config.垂直同步 = false;
+                config.多重采样 = 1;
+            }
+            //离屏抓图帧序号（从 1 计）
+            else if (argument == "--capture-frame")
+            {
+                std::uint64_t value = 0;
+                if (!参数读取无符号(argc, argv, index, value) || value == 0)
+                    return false;
+                config.抓图帧 = value;
+            }
+            /*
             自检模式
             隐藏窗口跑固定更新次数后退出，用于构建后的可用性验证。
             */
