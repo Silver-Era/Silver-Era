@@ -7,6 +7,7 @@
 #include "Foundation/配置加载/配置加载.h"
 #include "Foundation/资产路径/资产路径.h"
 #include "Foundation/游戏设置/游戏设置.h"
+#include "Foundation/运行日志/运行日志.h"
 #include "Presentation/外观/外观配置.h"
 
 //配置加载与归一自检
@@ -45,4 +46,10 @@ TEST(SilverEra_Foundation, 资产路径)
 TEST(SilverEra_Foundation, 设置)
 {
     EXPECT_TRUE(SilverEra::设置自检运行());
+}
+
+//运行日志分级与落盘自检
+TEST(SilverEra_Foundation, 运行日志)
+{
+    EXPECT_TRUE(SilverEra::运行日志自检运行());
 }

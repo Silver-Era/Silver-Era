@@ -368,3 +368,49 @@ add_custom_command(TARGET SilverEraTests POST_BUILD
     COMMENT "部署测试资产 → $<TARGET_FILE_DIR:SilverEraTests>/assets"
     VERBATIM
 )
+
+# 运行时 GTest 可执行文件：链接全部模块与 App（除主程序入口），覆盖渲染 / UI / 主循环自检
+file(GLOB_RECURSE SLIVER_ERA_RUNTIME_SOURCES CONFIGURE_DEPENDS
+    "${PROJECT_ROOT_DIR}/src/*.cpp"
+)
+list(FILTER SLIVER_ERA_RUNTIME_SOURCES EXCLUDE REGEX "/src/App/主程序\\.cpp$")
+file(GLOB_RECURSE SLIVER_ERA_RUNTIME_TEST_SOURCES CONFIGURE_DEPENDS
+    "${PROJECT_ROOT_DIR}/tests/runtime/*.cpp"
+)
+if(NOT SLIVER_ERA_RUNTIME_TEST_SOURCES)
+    message(FATAL_ERROR "tests/runtime 下没有测试源文件")
+endif()
+
+add_executable(SilverEraRuntimeTests ${SLIVER_ERA_RUNTIME_SOURCES} ${SLIVER_ERA_RUNTIME_TEST_SOURCES})
+target_include_directories(SilverEraRuntimeTests PRIVATE
+    ${BYJY_APP_INC}
+    "${PROJECT_ROOT_DIR}/src"
+    "${BYJY_PROJECT_ROOT}/Engine/EngineSystem/external/SDL3/include"
+)
+target_link_libraries(SilverEraRuntimeTests PRIVATE
+    silver_era_gtest
+    EngineFoundation EngineSystem EngineRenderer
+    ${BYJY_ENGINE_THIRD_LIB}
+)
+if(MSVC)
+    target_compile_options(SilverEraRuntimeTests PRIVATE /MP /utf-8)
+    target_compile_definitions(SilverEraRuntimeTests PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX WIN32_LEAN_AND_MEAN)
+endif()
+set_target_properties(SilverEraRuntimeTests PROPERTIES
+    OUTPUT_NAME "SilverEraRuntimeTests"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>"
+)
+add_custom_command(TARGET SilverEraRuntimeTests POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${PROJECT_ROOT_DIR}/assets"
+            "$<TARGET_FILE_DIR:SilverEraRuntimeTests>/assets"
+    COMMENT "部署运行时测试资产 → $<TARGET_FILE_DIR:SilverEraRuntimeTests>/assets"
+    VERBATIM
+)
+add_custom_command(TARGET SilverEraRuntimeTests POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${BYJY_RENDERER_SHADERS}"
+            "$<TARGET_FILE_DIR:SilverEraRuntimeTests>/shaders"
+    COMMENT "部署运行时测试着色器 → $<TARGET_FILE_DIR:SilverEraRuntimeTests>/shaders"
+    VERBATIM
+)
