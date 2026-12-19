@@ -155,7 +155,10 @@ namespace SilverEra
         if (ambient_out != nullptr)
             *ambient_out = config.夜间环境光 + (config.白天环境光 - config.夜间环境光) * 高度;
 
-        //颜色与天空色：夜 → 日出 → 正午 → 黄昏 → 夜
+        /*
+        颜色与天空色：夜 → 日出 → 正午 →（11..16 保持白天高调蓝天）→ 黄昏 → 夜
+        白天段保持纯白天色与近白正午光，避免午后过早泛黄、天空发灰。
+        */
         if (时刻 < 5.0f || 时刻 >= 19.0f)
         {
             颜色插值(config.夜间光色, config.夜间光色, 0.0f, color_out);
@@ -169,23 +172,22 @@ namespace SilverEra
             颜色插值(config.夜空色, config.日出天色, t, sky_out);
             return;
         }
-        if (时刻 < 12.0f)
+        if (时刻 < 11.0f)
         {
-            const float t = 插值系数(时刻, 7.0f, 12.0f);
+            const float t = 插值系数(时刻, 7.0f, 11.0f);
             颜色插值(config.日出色, config.正午色, t, color_out);
             颜色插值(config.日出天色, config.白天天色, t, sky_out);
             return;
         }
-        if (时刻 < 17.0f)
+        if (时刻 < 16.0f)
         {
-            const float t = 插值系数(时刻, 12.0f, 17.0f);
-            颜色插值(config.正午色, config.黄昏色, t, color_out);
-            颜色插值(config.白天天色, config.黄昏天色, t, sky_out);
+            颜色插值(config.正午色, config.正午色, 0.0f, color_out);
+            颜色插值(config.白天天色, config.白天天色, 0.0f, sky_out);
             return;
         }
-        const float t = 插值系数(时刻, 17.0f, 19.0f);
-        颜色插值(config.黄昏色, config.夜间光色, t, color_out);
-        颜色插值(config.黄昏天色, config.夜空色, t, sky_out);
+        const float t = 插值系数(时刻, 16.0f, 19.0f);
+        颜色插值(config.正午色, config.黄昏色, t, color_out);
+        颜色插值(config.白天天色, config.黄昏天色, t, sky_out);
     }
 
     bool 光照配置加载(const std::filesystem::path& path, 光照配置& out)
@@ -354,7 +356,8 @@ namespace SilverEra
     }
 
     void 光照系统::应用(SilverEngine::Renderer& renderer, const 世界时间& clock,
-        const float player_position[3], const 点光源输入* lights, std::uint32_t count)
+        const float player_position[3], const 点光源输入* lights, std::uint32_t count,
+        const float fill_direction[3])
     {
         const float 时刻 = clock.时刻获取();
         const float 亮度系数 = 天气亮度系数(clock.天气获取());
@@ -378,6 +381,17 @@ namespace SilverEra
         const 光照参数 基础 = clock.光照获取();
         renderer.scene().lights_clear();
         renderer.scene().light_set(基础.方向, 光色, 强度, 环境光);
+        /*
+        二次元补光（fill）
+        头灯式柔和补光：方向取相机前向（由调用方传入），始终照亮镜头可见面，
+        抬亮背光侧暗部，配合 toon 色阶形成通透的明暗层次；未提供方向时回落内置固定方向。
+        强度随太阳高度缩放，夜间减弱但不熄灭。
+        */
+        const float 默认补光方向[3] = { 0.18f, -0.42f, 0.89f };
+        const float* 补光方向 = fill_direction != nullptr ? fill_direction : 默认补光方向;
+        const float 补光色[3] = { 1.00f, 0.96f, 0.90f };
+        renderer.scene().light_fill_set(补光方向, 补光色,
+            0.18f * (0.20f + 0.80f * 高度) * 亮度倍率, 0.35f);
 
         //天空色充作清屏色（亮度倍率一起作用于天空）
         const float 天空压暗 = (0.45f + 0.55f * 亮度系数) * 亮度倍率;
@@ -388,7 +402,7 @@ namespace SilverEra
 
         //半球环境光：白昼增强，夜间只保留地面反照
         renderer.scene().ambient_ground_set(config.半球地面色,
-            config.半球强度 * (0.40f + 0.60f * 高度) * 亮度倍率);
+            config.半球强度 * (0.25f + 0.75f * 高度) * 亮度倍率);
 
         //距离雾：雨雪天加浓
         if (config.雾启用)
@@ -414,8 +428,9 @@ namespace SilverEra
                 player_position[2] };
             const float 颜色[3] = { config.玩家光色[0] * 夜间增益, config.玩家光色[1] * 夜间增益,
                 config.玩家光色[2] * 夜间增益 };
+            //关闭点光高光，避免二次元风格下在雪地 / 地面出现大片镜面光斑
             if (renderer.scene().light_add_point(位置, 颜色, config.玩家光半径,
-                config.玩家光强度 * 夜间增益, config.玩家光环境光, 1))
+                config.玩家光强度 * 夜间增益, config.玩家光环境光, 1, 0.0f))
                 ++登记数量;
         }
         if (config.掉落物光启用 && lights != nullptr && config.掉落物光上限 > 0)
@@ -428,7 +443,7 @@ namespace SilverEra
                 const float 位置[3] = { lights[index].位置[0],
                     lights[index].位置[1] + config.掉落物光高度偏移, lights[index].位置[2] };
                 if (renderer.scene().light_add_point(位置, 颜色, config.掉落物光半径,
-                    config.掉落物光强度 * 夜间增益, config.掉落物光环境光, 1))
+                    config.掉落物光强度 * 夜间增益, config.掉落物光环境光, 1, 0.0f))
                     ++登记数量;
             }
         }

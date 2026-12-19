@@ -8,6 +8,9 @@
 
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 #include "Engine/EngineFoundation/src/event/Common/事件协议.h"
+//平台窗口与输入聚合器（原始键盘 / 指针帧发布者）
+#include "Engine/EngineSystem/src/platform/平台窗口.h"
+#include "Engine/EngineSystem/src/input/aggregator/输入聚合.h"
 
 namespace SilverEra
 {
@@ -52,6 +55,15 @@ namespace SilverEra
         端口绑定(事件终端, broker);
         端口绑定(焦点.event_terminal, broker);
         端口绑定(输入管理器.event_terminal, broker);
+        /*
+        平台输入聚合器终端（原始键盘 / 指针帧发布者）
+        未绑定端口时聚合器无法接入中转站，Input/Raw 永不发布，键鼠将全部无响应。
+        */
+        if (SilverEngine::Platform_Window* window = renderer->platform_window())
+        {
+            if (SilverEngine::Input_Aggregator* aggregator = window->input_aggregator())
+                端口绑定(aggregator->event_terminal, broker);
+        }
     }
 
     bool 游戏输入::初始化(SilverEngine::Renderer* renderer)
@@ -106,6 +118,18 @@ namespace SilverEra
         {
             SilverEngine::logger.error("游戏输入：输入管理器接入失败");
             return false;
+        }
+
+        //平台输入聚合器接入（原始帧经中转站组播，键鼠输入链路起点）
+        if (SilverEngine::Platform_Window* window = renderer->platform_window())
+        {
+            if (SilverEngine::Input_Aggregator* aggregator = window->input_aggregator())
+            {
+                if (aggregator->attach())
+                    SilverEngine::logger.info("游戏输入：平台输入聚合器已接入");
+                else
+                    SilverEngine::logger.warn("游戏输入：平台输入聚合器接入失败（键鼠可能无响应）");
+            }
         }
 
         //原始输入订阅（Input/Raw 为组播，未订阅时中转器会逐帧报「订阅者不存在」）

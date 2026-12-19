@@ -154,12 +154,14 @@ namespace SilverEra
         std::uint32_t player_bone_count = 0;
         //玩家角色骨架资产（空 = 未加载或退回静态绘制）
         std::shared_ptr<const SilverEngine::Animation_Skeleton> player_skeleton{};
-        //玩家角色 idle 动画片段（空 = 无动画，退回静态绘制）
-        std::shared_ptr<const SilverEngine::Animation_Clip> player_clip{};
+        //玩家角色动作片段：0 待机 / 1 行走 / 2 奔跑 / 3 跳跃（空 = 无该动作）
+        std::shared_ptr<const SilverEngine::Animation_Clip> player_clips[4]{};
+        //玩家角色当前动作下标（0 待机 / 1 行走 / 2 奔跑 / 3 跳跃）
+        std::uint32_t player_clip_index = 0;
         //玩家角色演员调色板起始条目（调色板无效标记 = 未分配）
         std::uint32_t player_palette_offset = 调色板偏移无效;
-        //玩家 idle 动画已播放时间（秒，循环播放）
-        float player_animation_time = 0.0f;
+        //玩家当前动作已播放时间（秒，循环播放）
+        float player_clip_time = 0.0f;
         //动作重定向：每骨骼静置扭转偏移四元数（每骨骼 4 项；空 = 未加载）
         std::vector<float> player_retarget_offset{};
         //动作重定向：每骨骼父偏移的逆四元数（每骨骼 4 项）
@@ -264,6 +266,8 @@ namespace SilverEra
         //上一帧指针回中造成的位移（从增量中扣除）
         float 回中补偿X = 0.0f;
         float 回中补偿Y = 0.0f;
+        //相对鼠标模式当前是否启用（视角可用时锁定指针）
+        bool 鼠标相对状态 = false;
         //当前工具
         工具类型 当前工具 = 工具类型::徒手;
         //存档数据

@@ -27,30 +27,30 @@ namespace SilverEra
     struct 光照配置
     {
         //方向光四段颜色（夜 / 日出 / 正午 / 黄昏）
-        float 夜间光色[3] = { 0.52f, 0.60f, 0.86f };
-        float 日出色[3] = { 1.00f, 0.66f, 0.42f };
-        float 正午色[3] = { 1.00f, 0.97f, 0.90f };
-        float 黄昏色[3] = { 1.00f, 0.56f, 0.30f };
-        //夜间 / 白天方向光强度
-        float 夜间强度 = 0.20f;
-        float 白天强度 = 1.15f;
+        float 夜间光色[3] = { 0.56f, 0.66f, 0.96f };
+        float 日出色[3] = { 1.00f, 0.72f, 0.50f };
+        float 正午色[3] = { 1.00f, 0.98f, 0.94f };
+        float 黄昏色[3] = { 1.00f, 0.62f, 0.40f };
+        //夜间 / 白天方向光强度（二次元高调：方向光低、环境光高，暗部明亮通透不脏）
+        float 夜间强度 = 0.10f;
+        float 白天强度 = 0.32f;
         //夜间 / 白天环境光
-        float 夜间环境光 = 0.10f;
-        float 白天环境光 = 0.30f;
+        float 夜间环境光 = 0.18f;
+        float 白天环境光 = 0.72f;
         //半球环境光（地面色与强度）
-        float 半球地面色[3] = { 0.16f, 0.14f, 0.12f };
-        float 半球强度 = 0.35f;
+        float 半球地面色[3] = { 0.48f, 0.46f, 0.50f };
+        float 半球强度 = 0.55f;
 
         //天空/清屏色四段
-        float 夜空色[3] = { 0.03f, 0.05f, 0.10f };
-        float 日出天色[3] = { 0.72f, 0.52f, 0.42f };
-        float 白天天色[3] = { 0.53f, 0.72f, 0.92f };
-        float 黄昏天色[3] = { 0.78f, 0.46f, 0.30f };
+        float 夜空色[3] = { 0.05f, 0.08f, 0.18f };
+        float 日出天色[3] = { 0.95f, 0.66f, 0.55f };
+        float 白天天色[3] = { 0.42f, 0.68f, 0.98f };
+        float 黄昏天色[3] = { 0.95f, 0.55f, 0.38f };
 
-        //雾（线性距离雾 + 高度衰减）
+        //雾（线性距离雾 + 高度衰减；二次元风格用淡雾保持画面明快）
         bool 雾启用 = true;
-        float 雾色[3] = { 0.55f, 0.66f, 0.78f };
-        float 雾密度 = 0.0040f;
+        float 雾色[3] = { 0.72f, 0.82f, 0.95f };
+        float 雾密度 = 0.0018f;
         float 雾起始 = 12.0f;
         float 雾结束 = 220.0f;
         float 雾高度衰减 = 0.02f;
@@ -78,9 +78,9 @@ namespace SilverEra
         std::uint32_t 阴影级联数 = 2;
         float 阴影级联远缩放 = 2.0f;
         float 阴影级联分界 = 40.0f;
-        float 阴影软度 = 0.55f;
-        float 阴影强度 = 0.70f;
-        float 阴影偏置 = 0.0012f;
+        float 阴影软度 = 0.80f;
+        float 阴影强度 = 0.35f;
+        float 阴影偏置 = 0.0035f;
         float 阴影半范围 = 60.0f;
         float 阴影近平面 = 0.1f;
         float 阴影远平面 = 200.0f;
@@ -119,9 +119,13 @@ namespace SilverEra
         float 亮度倍率获取(void) const;
         // 静态参数应用（阴影与雾参数；初始化与配置变更后调用一次）
         void 静态设置应用(SilverEngine::Renderer& renderer);
-        // 逐帧应用（方向光、环境光、天空色、雾与点光源）
+        /*
+        逐帧应用（方向光、环境光、天空色、雾与点光源）
+        fill_direction：二次元补光的光行进方向（相机前向，头灯式补光）；为空时用内置固定方向。
+        */
         void 应用(SilverEngine::Renderer& renderer, const 世界时间& clock,
-            const float player_position[3], const 点光源输入* lights, std::uint32_t count);
+            const float player_position[3], const 点光源输入* lights, std::uint32_t count,
+            const float fill_direction[3] = nullptr);
 
         //最近一次方向光强度（自检/调试用）
         float 最近强度获取(void) const;

@@ -275,6 +275,8 @@ add_executable(sliver_era ${SLIVER_ERA_SOURCES})
 target_include_directories(sliver_era PRIVATE
     ${BYJY_APP_INC}
     "${PROJECT_ROOT_DIR}/src"
+    # SDL3 头（鼠标相对模式与输入聚合器完整定义所需；随引擎源码仓提供）
+    "${BYJY_PROJECT_ROOT}/Engine/EngineSystem/external/SDL3/include"
 )
 target_link_libraries(sliver_era PRIVATE
     EngineFoundation EngineSystem EngineRenderer

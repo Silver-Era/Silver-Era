@@ -23,6 +23,8 @@
 #include "Engine/EngineFoundation/src/log/日志系统运行包.h"
 #include "Engine/EngineFoundation/src/time/Timer/计时器.h"
 #include "Engine/EngineFoundation/src/loader/assets/Fbx_Loader/fbx加载器.h"
+//平台窗口（原生窗口句柄供鼠标相对模式使用）
+#include "Engine/EngineSystem/src/platform/平台窗口.h"
 #include "Engine/EngineSystem/common/runtime/逻辑帧.h"
 #include "Engine/EngineRenderer/src/render/Asset/渲染fbx加载.h"
 //演员调色板容量与骨骼上限契约
@@ -326,10 +328,11 @@ namespace SilverEra
 
         /*
         整帧像素写 BMP（离屏抓图出口）
-        pixels 为 RGBA8 紧排且自上而下；输出 24 位 BMP（自下而上、每行 4 字节对齐）。
+        pixels 为交换链回读的原始字节、自上而下；交换链格式为 B8G8R8A8 时字节序为 BGRA，
+        为 R8G8B8A8 时字节序为 RGBA，由源为BGRA 指定；输出 24 位 BMP（自下而上、每行 4 字节对齐）。
         */
         bool 像素存BMP(const std::filesystem::path& path, const std::uint8_t* pixels,
-            std::uint32_t width, std::uint32_t height)
+            std::uint32_t width, std::uint32_t height, bool 源为BGRA)
         {
             //参数不合法直接失败
             if (pixels == nullptr || width == 0 || height == 0)
@@ -350,7 +353,7 @@ namespace SilverEra
             小端写入16(buffer, 26, 1u);
             小端写入16(buffer, 28, 24u);
             小端写入32(buffer, 34, 图像字节);
-            //逐行倒序写入并把 RGBA 转成 BGR
+            //逐行倒序写入并转为 BMP 的 BGR 字节序（按源字节序取红 / 蓝分量）
             for (std::uint32_t row = 0; row < height; ++row)
             {
                 const std::uint8_t* source = pixels
@@ -358,9 +361,12 @@ namespace SilverEra
                 std::uint8_t* target = buffer.data() + 54u + static_cast<std::size_t>(row) * 行字节;
                 for (std::uint32_t column = 0; column < width; ++column)
                 {
-                    target[column * 3u] = source[column * 4u + 2u];
+                    //源为 BGRA 时红在偏移 2、蓝在偏移 0；源为 RGBA 时相反
+                    const std::uint8_t 红 = 源为BGRA ? source[column * 4u + 2u] : source[column * 4u];
+                    const std::uint8_t 蓝 = 源为BGRA ? source[column * 4u] : source[column * 4u + 2u];
+                    target[column * 3u] = 蓝;
                     target[column * 3u + 1u] = source[column * 4u + 1u];
-                    target[column * 3u + 2u] = source[column * 4u];
+                    target[column * 3u + 2u] = 红;
                 }
             }
             //落盘
@@ -689,6 +695,18 @@ namespace SilverEra
             SilverEngine::logger.warn("框架：鼠标捕获初始化失败，视角将使用引擎指针增量");
         else
             SilverEngine::logger.info("框架：鼠标捕获已就绪");
+        //传入原生窗口句柄，供相对鼠标模式锁定指针
+        if (renderer.platform_window() != nullptr)
+            鼠标.原生窗口设置(renderer.platform_window()->native_window());
+
+        /*
+        二次元风格化（引擎内置 toon）
+        全局色阶量化 + 边缘光 + 硬边高光 + 偏冷暗部色调，作用于地形 / 水面 / 占位体；
+        角色材质在加载时另有逐物体覆盖（见 玩家模型加载）。
+        */
+        renderer.scene().toon_set(3, 0.30f);
+        renderer.scene().toon_shadow_tint_set(0.88f, 0.87f, 0.96f);
+        renderer.scene().toon_specular_set(0.20f);
 
         //建立界面（准星、信息标签与主菜单）
         if (!界面.初始化(renderer.ui().ui_context(),
@@ -1243,7 +1261,13 @@ namespace SilverEra
             //离屏抓图落盘后退出
             if (本帧抓图)
             {
-                if (像素存BMP(config.抓图路径, 抓图像素.data(), 抓图宽, 抓图高))
+                /*
+                判定回读字节序：交换链颜色格式 B8G8R8A8_UNORM(44) / B8G8R8A8_SRGB(50)
+                回读字节为 BGRA，R8G8B8A8_UNORM(37) / R8G8B8A8_SRGB(43) 回读字节为 RGBA。
+                */
+                const std::uint32_t 交换链格式 = renderer.device().swapchain_format();
+                const bool 源为BGRA = 交换链格式 == 44u || 交换链格式 == 50u;
+                if (像素存BMP(config.抓图路径, 抓图像素.data(), 抓图宽, 抓图高, 源为BGRA))
                     SilverEngine::logger.info("框架：离屏抓图已写出 {}（{}×{}）",
                         路径文本(config.抓图路径), 抓图宽, 抓图高);
                 else
@@ -1523,8 +1547,6 @@ namespace SilverEra
     {
         //累计模拟时间
         simulated_seconds += static_cast<double>(dt);
-        //推进玩家 idle 动画时间（循环回绕由动画门面按 loop 处理）
-        player_animation_time += dt;
         ++update_count;
         //推进世界时间并同步光照与天空色
         世界钟.推进(dt);
@@ -1542,6 +1564,40 @@ namespace SilverEra
         {
             玩家->更新(dt);
             碰撞.推进(dt, 玩家->状态获取(), 存档.种子);
+        }
+        /*
+        动作状态机
+        离地播跳跃；地面按水平速度选待机 / 行走 / 奔跑（Shift 奔跑）；目标动作缺失时回落待机。
+        切换动作时重置播放时间，避免跳帧。
+        */
+        {
+            std::uint32_t 下一动作 = 0;
+            if (玩家 != nullptr)
+            {
+                const 玩家状态& 动画状态 = 玩家->状态获取();
+                const float 水平速度 = std::sqrt(动画状态.velocity[0] * 动画状态.velocity[0]
+                    + 动画状态.velocity[2] * 动画状态.velocity[2]);
+                const bool 奔跑 = 输入.键按住(SilverEngine::INPUT_KEY_LSHIFT)
+                    || 输入.键按住(SilverEngine::INPUT_KEY_RSHIFT);
+                if (!动画状态.on_ground)
+                    下一动作 = 3;
+                else if (水平速度 > 0.5f)
+                    下一动作 = 奔跑 ? 2 : 1;
+                else
+                    下一动作 = 0;
+            }
+            //目标动作缺失时回落待机
+            if (player_clips[下一动作] == nullptr)
+                下一动作 = 0;
+            if (下一动作 != player_clip_index)
+            {
+                player_clip_index = 下一动作;
+                player_clip_time = 0.0f;
+                //动作切换日志（便于核对状态机切换时机）
+                const char* 动作名称[4] = { "idle", "walk", "run", "jump" };
+                SilverEngine::logger.info("玩家动作：切换为 {}", 动作名称[player_clip_index]);
+            }
+            player_clip_time += dt;
         }
         //掉落物推进与拾取
         if (玩家 != nullptr)
@@ -1965,6 +2021,27 @@ namespace SilverEra
         float dx = 0.0f;
         float dy = 0.0f;
         const bool 有增量 = 输入.指针增量(dx, dy);
+
+        /*
+        相对鼠标模式切换
+        视角可用（窗口前台、无覆盖界面）时锁定指针持续输出位移；打开菜单 / 设置 / 暂停层时
+        恢复自由光标以便点击界面。切换帧丢弃指针增量，避免锁定 / 解锁瞬间产生视角跳变。
+        */
+        const bool 相对目标 = 视角可用();
+        if (相对目标 != 鼠标相对状态)
+        {
+            if (鼠标.相对模式设置(相对目标))
+            {
+                鼠标相对状态 = 相对目标;
+                SilverEngine::logger.info("视角：相对鼠标模式{}", 相对目标 ? "已启用" : "已关闭");
+            }
+            视角累计X = 0.0f;
+            视角累计Y = 0.0f;
+            回中补偿X = 0.0f;
+            回中补偿Y = 0.0f;
+            return;
+        }
+
         //扣除上一帧回中造成的位移，避免视角跳变
         dx -= 回中补偿X;
         dy -= 回中补偿Y;
@@ -1984,13 +2061,16 @@ namespace SilverEra
             视角累计Y += dy;
         }
 
-        //指针贴边即回中，保证屏幕边缘仍能持续转动
-        float 位移x = 0.0f;
-        float 位移y = 0.0f;
-        if (鼠标.指针回中(位移x, 位移y))
+        //相对模式不可用时的兜底：指针贴边即回中，保证屏幕边缘仍能持续转动
+        if (!鼠标.相对模式启用())
         {
-            回中补偿X = 位移x;
-            回中补偿Y = 位移y;
+            float 位移x = 0.0f;
+            float 位移y = 0.0f;
+            if (鼠标.指针回中(位移x, 位移y))
+            {
+                回中补偿X = 位移x;
+                回中补偿Y = 位移y;
+            }
         }
     }
 
@@ -2042,7 +2122,10 @@ namespace SilverEra
             const float sin_yaw = std::sin(state.yaw);
             const float cos_yaw = std::cos(state.yaw);
             //前 = (-sin, 0, -cos)，右 = (cos, 0, -sin)
-            const float speed = 玩法参数获取().玩家移动速度;
+            //Shift 奔跑：移动速度提升 1.6 倍（对应 run 动作）
+            const bool 奔跑 = 输入.键按住(SilverEngine::INPUT_KEY_LSHIFT)
+                || 输入.键按住(SilverEngine::INPUT_KEY_RSHIFT);
+            const float speed = 玩法参数获取().玩家移动速度 * (奔跑 ? 1.6f : 1.0f);
             const float velocity_x = (-sin_yaw * norm_forward + cos_yaw * norm_right) * speed;
             const float velocity_z = (-cos_yaw * norm_forward - sin_yaw * norm_right) * speed;
             玩家->速度设置(velocity_x, state.velocity[1], velocity_z);
@@ -2199,6 +2282,40 @@ namespace SilverEra
             camera_state.target[0], camera_state.target[1], camera_state.target[2]);
         renderer.scene().camera_fov_set(camera_state.fov);
 
+        /*
+        区块级粗剔除（视距 8 时共 289 区块，叠加水面后超过引擎每帧实例容量 256）
+        按相机前向剔除背后区块，并按可视半径剔除方阵四角，控制单帧登记项数。
+        */
+        float 相机前向x = camera_state.target[0] - camera_state.position[0];
+        float 相机前向z = camera_state.target[2] - camera_state.position[2];
+        const float 相机前向长度 = std::sqrt(相机前向x * 相机前向x + 相机前向z * 相机前向z);
+        if (相机前向长度 > 0.0001f)
+        {
+            相机前向x /= 相机前向长度;
+            相机前向z /= 相机前向长度;
+        }
+        else
+        {
+            相机前向x = 0.0f;
+            相机前向z = -1.0f;
+        }
+        const float 区块可视距离 = static_cast<float>(流式.视距获取() * 区块边长) + 24.0f;
+        const auto 区块可见 = [&](const 区块坐标& key) -> bool
+        {
+            const float 中心x = static_cast<float>(key.x * 区块边长) + static_cast<float>(区块边长) * 0.5f;
+            const float 中心z = static_cast<float>(key.z * 区块边长) + static_cast<float>(区块边长) * 0.5f;
+            const float dx = 中心x - camera_state.position[0];
+            const float dz = 中心z - camera_state.position[2];
+            //超出可视半径
+            if (dx * dx + dz * dz > 区块可视距离 * 区块可视距离)
+                return false;
+            //位于相机背后且超出余量
+            const float 前向投影 = dx * 相机前向x + dz * 相机前向z;
+            if (前向投影 < -(static_cast<float>(区块边长) * 0.75f + 8.0f))
+                return false;
+            return true;
+        };
+
         //地形网格：按区块原点平移绘制
         const float unit_scale[3] = { 1.0f, 1.0f, 1.0f };
         for (const 区块坐标& key : 流式.区块集获取())
@@ -2206,6 +2323,9 @@ namespace SilverEra
             const SilverEngine::Mesh_Handle handle = 世界网格.网格获取(key);
             //跳过无几何体的区块
             if (handle == 0)
+                continue;
+            //跳过被粗剔除的区块
+            if (!区块可见(key))
                 continue;
 
             float chunk_transform[16] = {};
@@ -2233,6 +2353,31 @@ namespace SilverEra
             const float 水rgba[4] = { 水色.r, 水色.g, 水色.b, 水色.a };
             for (const 区块坐标& key : 流式.区块集获取())
             {
+                //被粗剔除的区块不铺水面
+                if (!区块可见(key))
+                    continue;
+                /*
+                仅低洼区块铺水面
+                水面片为整区块大小，地形高于海平面的区块完全遮挡它，铺了只会白占实例名额；
+                取区块中心与四角高度，任一点低于海平面才需要水面。
+                */
+                const std::int32_t 列起点x = key.x * 区块边长;
+                const std::int32_t 列起点z = key.z * 区块边长;
+                const std::int32_t 列终点 = 区块边长 - 1;
+                const 地形列 中心列 = 地形列生成(存档.种子,
+                    列起点x + 区块边长 / 2, 列起点z + 区块边长 / 2);
+                bool 需要水面 = 中心列.高度 < 海平面 + 12.0f;
+                if (需要水面)
+                {
+                    需要水面 = 中心列.高度 < 海平面
+                        || 地形列生成(存档.种子, 列起点x, 列起点z).高度 < 海平面
+                        || 地形列生成(存档.种子, 列起点x + 列终点, 列起点z).高度 < 海平面
+                        || 地形列生成(存档.种子, 列起点x, 列起点z + 列终点).高度 < 海平面
+                        || 地形列生成(存档.种子, 列起点x + 列终点, 列起点z + 列终点).高度 < 海平面;
+                }
+                //无需水面的区块跳过
+                if (!需要水面)
+                    continue;
                 float water_transform[16] = {};
                 const float water_position[3] = {
                     static_cast<float>(key.x * 区块边长) + static_cast<float>(区块边长) * 0.5f,
@@ -2438,61 +2583,32 @@ namespace SilverEra
             }
         }
 
-        //idle 动画片段（先打印名称清单确认片段下标）
-        const std::string 动画路径 =
-            路径文本(资产路径(std::filesystem::path(u8"models/player/motions/idle.fbx")));
-        std::vector<std::string> 动画名{};
-        if (SilverEngine::fbx_animation_names_load(动画路径, 动画名))
-        {
-            for (std::size_t index = 0; index < 动画名.size(); ++index)
-                SilverEngine::logger.info("玩家模型：动画片段 {} = {}", index, 动画名[index]);
-        }
-        else
-            SilverEngine::logger.warn("玩家模型：动画名清单读取失败 {}", 动画路径);
-
+        //全部动作片段：待机 / 行走 / 奔跑 / 跳跃（源动作同为旧骨架，共用重定向偏移）
+        const char* 动作名[4] = { "idle", "walk", "run", "jump" };
         const 计时时钟::time_point 动画开始 = 计时时钟::now();
-        std::shared_ptr<const SilverEngine::Animation_Clip> 片段{};
-        if (SilverEngine::fbx_animation_load(动画路径, 0, 片段) && 片段 != nullptr)
+        for (std::size_t 动作 = 0; 动作 < 4; ++动作)
         {
-            player_clip = 片段;
-            SilverEngine::logger.info(
-                "玩家模型：动画片段已加载（名 {}，时长 {:.2f} s，轨道 {}，耗时 {:.1f} ms）",
-                片段->name, 片段->duration, 片段->tracks.size(),
-                毫秒差(动画开始, 计时时钟::now()));
-        }
-        else
-            SilverEngine::logger.warn("玩家模型：动画加载失败 {}", 动画路径);
-
-        //【临时诊断】打印轨道与骨骼绑定数据，排查姿态塌缩
-        if (片段 != nullptr)
-        {
-            for (std::size_t index = 0; index < 片段->tracks.size() && index < 9; ++index)
+            const std::filesystem::path 动作路径 =
+                std::filesystem::path(u8"models/player/motions/")
+                / (std::string(动作名[动作]) + ".fbx");
+            const std::string 动画路径 = 路径文本(资产路径(动作路径));
+            std::shared_ptr<const SilverEngine::Animation_Clip> 片段{};
+            if (SilverEngine::fbx_animation_load(动画路径, 0, 片段) && 片段 != nullptr)
             {
-                const SilverEngine::Animation_Track& 轨道 = 片段->tracks[index];
-                SilverEngine::logger.info("诊断：轨道 {} 骨骼 {} 通道 {} 键 {} 首值 ({:.3f},{:.3f},{:.3f},{:.3f})",
-                    index, 轨道.bone, static_cast<int>(轨道.channel), 轨道.keys.size(),
-                    轨道.keys.empty() ? 0.0f : 轨道.keys[0].value[0],
-                    轨道.keys.empty() ? 0.0f : 轨道.keys[0].value[1],
-                    轨道.keys.empty() ? 0.0f : 轨道.keys[0].value[2],
-                    轨道.keys.empty() ? 0.0f : 轨道.keys[0].value[3]);
+                player_clips[动作] = 片段;
+                SilverEngine::logger.info(
+                    "玩家模型：动作 {} 已加载（名 {}，时长 {:.2f} s，轨道 {}）",
+                    动作名[动作], 片段->name, 片段->duration, 片段->tracks.size());
             }
+            else
+                SilverEngine::logger.warn("玩家模型：动作 {} 加载失败 {}", 动作名[动作], 动画路径);
         }
-        if (player_skeleton != nullptr)
-        {
-            for (std::uint32_t index = 0; index < player_skeleton->bone_count(); ++index)
-            {
-                const SilverEngine::Animation_Bone* 骨 = player_skeleton->bone_get(index);
-                if (骨 == nullptr)
-                    continue;
-                SilverEngine::logger.info("诊断：骨骼 {} 名 {} 父 {} 平移 ({:.3f},{:.3f},{:.3f}) 缩放 ({:.3f},{:.3f},{:.3f})",
-                    index, 骨->name, 骨->parent,
-                    骨->bind_translation[0], 骨->bind_translation[1], 骨->bind_translation[2],
-                    骨->bind_scale[0], 骨->bind_scale[1], 骨->bind_scale[2]);
-            }
-        }
+        SilverEngine::logger.info("玩家模型：动作加载耗时 {:.1f} ms", 毫秒差(动画开始, 计时时钟::now()));
 
-        //演员调色板区间：骨架与片段齐备才分配，否则退回静态绘制
-        if (player_skeleton != nullptr && player_clip != nullptr)
+        //演员调色板区间：骨架与至少一个动作齐备才分配，否则退回静态绘制
+        const bool 有动作 = player_clips[0] != nullptr || player_clips[1] != nullptr
+            || player_clips[2] != nullptr || player_clips[3] != nullptr;
+        if (player_skeleton != nullptr && 有动作)
         {
             std::uint32_t 偏移 = 0;
             if (renderer.animation().actor_create(player_skeleton->bone_count(), 偏移))
@@ -2504,7 +2620,8 @@ namespace SilverEra
             else
             {
                 //分配失败即放弃动画链路，避免每帧无效写入
-                player_clip.reset();
+                for (std::size_t 动作 = 0; 动作 < 4; ++动作)
+                    player_clips[动作].reset();
                 SilverEngine::logger.warn("玩家模型：调色板区间分配失败（骨骼 {}），退回静态绘制",
                     player_skeleton->bone_count());
             }
@@ -2584,21 +2701,39 @@ namespace SilverEra
         材质.normal_texture = 0;
         材质.normal_strength = 0.0f;
         材质.roughness_texture = player_roughness_texture;
-        材质.ao_texture = player_ao_texture;
+        /*
+        AO 贴图不挂接（二次元画风）
+        原 AO 贴图带有写实布料褶皱暗纹，乘进环境光后会在白衬衫 / 皮肤上留下脏污斑块，
+        与卡通平涂风格冲突；置 0 后引擎绑定白纹理（遮蔽恒为 1），明暗完全交给 toon 色阶。
+        */
+        材质.ao_texture = 0;
         材质.pbr_override = true;
         //参考方案光滑度 0.22 → 粗糙度 0.78
         材质.pbr_roughness = 0.78f;
         材质.pbr_metallic = 0.0f;
+        /*
+        二次元卡通着色（引擎内置 toon）：色阶量化 + 边缘光 + 硬边高光 + 偏冷暗部色调；
+        角色材质逐物体覆盖，避免受场景全局参数变化影响。
+        */
+        材质.toon_override = true;
+        材质.toon_steps = 3.0f;
+        材质.toon_rim = 0.40f;
+        材质.toon_specular = 0.25f;
+        材质.toon_shadow_tint[0] = 0.90f;
+        材质.toon_shadow_tint[1] = 0.88f;
+        材质.toon_shadow_tint[2] = 0.97f;
         if (!renderer.resource().material_load(player_material, 材质))
         {
             SilverEngine::logger.warn("玩家模型：材质创建失败，改用纯色绘制");
             player_material = 0;
         }
 
+        const bool 动画启用 = player_clips[0] != nullptr || player_clips[1] != nullptr
+            || player_clips[2] != nullptr || player_clips[3] != nullptr;
         SilverEngine::logger.info(
             "玩家模型：已加载（缩放 {:.2f}，脚底偏移 {:.2f}，蒙皮 {}，骨骼 {}，动画 {}，耗时 {:.1f} ms）",
             player_model_scale, player_model_foot_offset, 蒙皮 ? "是" : "否", 骨骼数,
-            player_clip != nullptr ? "启用" : "未启用", 毫秒差(加载开始, 计时时钟::now()));
+            动画启用 ? "启用" : "未启用", 毫秒差(加载开始, 计时时钟::now()));
         return true;
     }
 
@@ -2655,8 +2790,11 @@ namespace SilverEra
         动作源来自旧骨架，必须按每骨骼静置扭转差修正，否则头歪、胸腔扭曲、膝盖反折；
         重定向不可用时退回引擎原生采样（老路径）。
         */
+        //当前动作片段（下标由 update 中的动作状态机维护；缺失时退回静态绘制）
+        const std::shared_ptr<const SilverEngine::Animation_Clip>& 当前片段 =
+            player_clips[player_clip_index];
         if (player_skinned && player_palette_offset != 调色板偏移无效
-            && player_skeleton != nullptr && player_clip != nullptr)
+            && player_skeleton != nullptr && 当前片段 != nullptr)
         {
             bool 已写入 = false;
             //重定向路径：局部旋转 = 父偏移⁻¹ × 采样旋转 × 本骨偏移
@@ -2664,8 +2802,8 @@ namespace SilverEra
                 && player_retarget_offset.size() == static_cast<std::size_t>(player_bone_count) * 4u)
             {
                 SilverEngine::Animation_Pose 姿态;
-                if (SilverEngine::animation_clip_pose_build(*player_clip, player_skeleton,
-                    player_animation_time, true, 姿态))
+                if (SilverEngine::animation_clip_pose_build(*当前片段, player_skeleton,
+                    player_clip_time, true, 姿态))
                 {
                     for (std::uint32_t 骨 = 0; 骨 < player_bone_count; ++骨)
                     {
@@ -2690,8 +2828,8 @@ namespace SilverEra
             }
             //重定向不可用：沿用引擎原生采样
             if (!已写入)
-                已写入 = renderer.animation().actor_clip_write(player_palette_offset, *player_clip,
-                    player_skeleton, player_animation_time, true);
+                已写入 = renderer.animation().actor_clip_write(player_palette_offset, *当前片段,
+                    player_skeleton, player_clip_time, true);
             if (已写入)
             {
                 //蒙皮绘制：调色板区间作为 set0 binding5 起点；材质走分段重载
@@ -2746,8 +2884,30 @@ namespace SilverEra
             ++点光数量;
         }
 
-        //交给光照系统统一写入场景（方向光/环境光/天空色/雾/点光源）
-        光照.应用(renderer, 世界钟, 玩家位置, 点光, 点光数量);
+        /*
+        补光方向取相机前向（从相机指向注视点）
+        头灯式补光始终照亮镜头可见面，避免角色正面背光时整片落入暗部色阶。
+        */
+        const 相机状态& 相机当前 = 相机.状态获取();
+        float 补光方向[3] = { 相机当前.target[0] - 相机当前.position[0],
+            相机当前.target[1] - 相机当前.position[1],
+            相机当前.target[2] - 相机当前.position[2] };
+        const float 补光长度 = std::sqrt(补光方向[0] * 补光方向[0]
+            + 补光方向[1] * 补光方向[1] + 补光方向[2] * 补光方向[2]);
+        if (补光长度 > 0.0001f)
+        {
+            补光方向[0] /= 补光长度;
+            补光方向[1] /= 补光长度;
+            补光方向[2] /= 补光长度;
+        }
+        else
+        {
+            补光方向[0] = 0.0f;
+            补光方向[1] = 0.0f;
+            补光方向[2] = -1.0f;
+        }
+        //交给光照系统统一写入场景（方向光/环境光/天空色/雾/点光源/补光）
+        光照.应用(renderer, 世界钟, 玩家位置, 点光, 点光数量, 补光方向);
     }
 
     void 游戏应用::transform_build(float out[16], const float position[3], float yaw,

@@ -6,6 +6,9 @@
 #include <windows.h>
 #endif
 
+//SDL3（相对鼠标模式；窗口句柄由平台窗口提供）
+#include <SDL3/SDL.h>
+
 namespace SilverEra
 {
 #ifdef _WIN32
@@ -44,8 +47,45 @@ namespace SilverEra
 #endif
     }
 
+    void 鼠标捕获::原生窗口设置(void* native_window)
+    {
+        原生窗口 = native_window;
+    }
+
+    bool 鼠标捕获::相对模式设置(bool enabled)
+    {
+        //无原生窗口不可设置
+        if (原生窗口 == nullptr)
+            return false;
+        //状态一致直接成功
+        if (enabled == 相对启用)
+            return true;
+        SDL_Window* window = static_cast<SDL_Window*>(原生窗口);
+        //切换相对鼠标模式（SDL3 内部完成指针锁定与回中）
+        if (!SDL_SetWindowRelativeMouseMode(window, enabled))
+            return false;
+        //相对模式同时抓取鼠标，避免指针离开窗口
+        SDL_SetWindowMouseGrab(window, enabled);
+        相对启用 = enabled;
+        return true;
+    }
+
+    bool 鼠标捕获::相对模式启用(void) const
+    {
+        return 相对启用;
+    }
+
     void 鼠标捕获::关闭(void)
     {
+        //退出相对模式后再清句柄
+        if (相对启用 && 原生窗口 != nullptr)
+        {
+            SDL_Window* window = static_cast<SDL_Window*>(原生窗口);
+            SDL_SetWindowRelativeMouseMode(window, false);
+            SDL_SetWindowMouseGrab(window, false);
+        }
+        相对启用 = false;
+        原生窗口 = nullptr;
         窗口 = nullptr;
     }
 
@@ -70,6 +110,9 @@ namespace SilverEra
         位移x = 0.0f;
         位移y = 0.0f;
 #ifdef _WIN32
+        //相对模式由 SDL 持续输出位移，无需边缘回中
+        if (相对启用)
+            return false;
         HWND hwnd = static_cast<HWND>(窗口);
         if (hwnd == nullptr || GetForegroundWindow() != hwnd)
             return false;
