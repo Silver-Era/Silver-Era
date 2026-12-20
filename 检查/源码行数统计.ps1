@@ -1,5 +1,5 @@
 ﻿# 白银纪元源码行数统计
-# 用法：powershell -ExecutionPolicy Bypass -File "D:\agent\working_station\silver_era\检查\源码行数统计.ps1"
+# 用法：powershell -ExecutionPolicy Bypass -File "D:\agent\working_station\SilverEngine\检查\源码行数统计.ps1"
 # 口径：
 #   总行数   = 文件全部行（含空行与纯空白行）
 #   有效行   = 去掉空行 / 纯空白行后的行数 = 代码行 + 注释行 + 混合行
@@ -11,17 +11,17 @@
 #              Application/Test（主程序）、Application/Test/tests/Foundation、Renderer、System（三套件各自独立，避免与主程序重复计数）
 #              Application/Editor、Application/Game/Sliver-Era、Application/Game/星屑弹幕
 #              （与当前工程树一致，各层按自带的 CMakeLists.txt 划分）
-#   排除目录 = external（第三方副本）、out/build（构建产物）、Debug/Release（产物拷贝）、版本缓存（下层头快照）、.git/.vs/.cyrene/.trae 等工具目录
+#   排除目录 = external / third_party（第三方副本，含测试套件内嵌 googletest）、out/build（构建产物）、Debug/Release（产物拷贝）、版本缓存（下层头快照）、.git/.vs/.cyrene/.trae 等工具目录
 #   源码后缀 = .h .hpp .hxx .c .cpp .cc .cxx .inl .glsl .vert .frag .comp .geom .tesc .tese
 #   明细分组 = 层内以 src / source 为源码根，按模块目录汇总；源码根下最多取两级目录
 
 param(
-    [string]$Root = "d:\代码仓库\白银纪元"
+    [string]$Root = "d:\代码仓库\SilverEngine"
 )
 
 $extensions = @('.h', '.hpp', '.hxx', '.c', '.cpp', '.cc', '.cxx', '.inl',
                 '.glsl', '.vert', '.frag', '.comp', '.geom', '.tesc', '.tese')
-$excludeNames = @('external', 'out', 'build', 'debug', 'release',
+$excludeNames = @('external', 'third_party', 'out', 'build', 'debug', 'release',
                   '.git', '.vs', '.cyrene', '.trae', 'node_modules', '下层依赖', '版本缓存')
 $sourceRootNames = @('src', 'source')
 
@@ -124,6 +124,91 @@ function Get_Group_Name([string]$relative)
     # 源码根下最多取两级目录
     $last = [Math]::Min($root_index + 2, $dir_parts.Length - 1)
     return (@($dir_parts[0..$last]) -join '/')
+}
+
+# 判断文件是否属于测试代码（路径含 tests 目录）
+function Test_Test_File([string]$relative)
+{
+    $parts = $relative -split '[\\/]'
+    foreach ($part in $parts)
+    {
+        if ($part.ToLower() -eq 'tests')
+        {
+            return $true
+        }
+    }
+    return $false
+}
+
+# 模块分组名（相对层路径 → 模块名）
+# 本体：源码根后最多三级目录（去掉末尾 core 内部实现目录），如 src/render/Renderer、src/loader/assets/Texture_Loader；
+# 测试：tests 下源码根后最多一级目录，如 tests/src/工具、tests/src/资产，直接位于 tests/src 的文件归为 tests/src。
+function Get_Module_Name([string]$relative)
+{
+    $parts = $relative -split '[\\/]'
+    $dir_parts = @($parts | Select-Object -First ($parts.Length - 1))
+    if ($dir_parts.Length -eq 0)
+    {
+        return '(根)'
+    }
+    # 测试代码
+    $tests_index = -1
+    for ($i = 0; $i -lt $dir_parts.Length; $i += 1)
+    {
+        if ($dir_parts[$i].ToLower() -eq 'tests')
+        {
+            $tests_index = $i
+            break
+        }
+    }
+    if ($tests_index -ge 0)
+    {
+        $root_index = -1
+        for ($i = $tests_index + 1; $i -lt $dir_parts.Length; $i += 1)
+        {
+            if ($sourceRootNames -contains $dir_parts[$i].ToLower())
+            {
+                $root_index = $i
+                break
+            }
+        }
+        if ($root_index -lt 0)
+        {
+            return (@($dir_parts) -join '/')
+        }
+        $last = [Math]::Min($root_index + 1, $dir_parts.Length - 1)
+        return (@($dir_parts[0..$last]) -join '/')
+    }
+    # 本体代码
+    $root_index = -1
+    for ($i = 0; $i -lt $dir_parts.Length; $i += 1)
+    {
+        if ($sourceRootNames -contains $dir_parts[$i].ToLower())
+        {
+            $root_index = $i
+            break
+        }
+    }
+    if ($root_index -lt 0)
+    {
+        return $dir_parts[0]
+    }
+    $sub = @()
+    if ($dir_parts.Length - 1 -gt $root_index)
+    {
+        $sub = @($dir_parts[($root_index + 1)..($dir_parts.Length - 1)])
+    }
+    if ($sub.Length -eq 0)
+    {
+        return (@($dir_parts[0..$root_index]) -join '/')
+    }
+    # 去掉末尾 core 内部实现目录
+    if ($sub.Length -gt 1 -and $sub[$sub.Length - 1].ToLower() -eq 'core')
+    {
+        $sub = @($sub[0..($sub.Length - 2)])
+    }
+    $take = [Math]::Min(3, $sub.Length)
+    return ((@($dir_parts[0..$root_index]) + @($sub[0..($take - 1)])) -join '/')
 }
 
 # 统计单个文件（区分代码行 / 纯注释行 / 同行混合行）
@@ -280,7 +365,8 @@ $overall_code = 0
 $overall_comment = 0
 $overall_mixed = 0
 $layer_rows = New-Object System.Collections.Generic.List[object]
-$group_rows = New-Object System.Collections.Generic.List[object]
+$category_rows = New-Object System.Collections.Generic.List[object]
+$module_rows = New-Object System.Collections.Generic.List[object]
 
 foreach ($layer_item in $layers)
 {
@@ -294,6 +380,7 @@ foreach ($layer_item in $layers)
     $layer_comment = 0
     $layer_mixed = 0
 
+    $categories = @{}
     $groups = @{}
     foreach ($relative in $relative_files)
     {
@@ -305,17 +392,37 @@ foreach ($layer_item in $layers)
         $layer_comment += $counts.Comment
         $layer_mixed += $counts.Mixed
 
-        $group = Get_Group_Name $relative
-        if (-not $groups.ContainsKey($group))
+        # 本体 / 测试分类
+        $is_test = Test_Test_File $relative
+        $category = '本体'
+        if ($is_test)
         {
-            $groups[$group] = @{ Files = 0; Total = 0; Effective = 0; Code = 0; Comment = 0; Mixed = 0 }
+            $category = '测试'
         }
-        $groups[$group].Files += 1
-        $groups[$group].Total += $counts.Total
-        $groups[$group].Effective += $counts.Effective
-        $groups[$group].Code += $counts.Code
-        $groups[$group].Comment += $counts.Comment
-        $groups[$group].Mixed += $counts.Mixed
+        if (-not $categories.ContainsKey($category))
+        {
+            $categories[$category] = @{ Files = 0; Total = 0; Effective = 0; Code = 0; Comment = 0; Mixed = 0 }
+        }
+        $categories[$category].Files += 1
+        $categories[$category].Total += $counts.Total
+        $categories[$category].Effective += $counts.Effective
+        $categories[$category].Code += $counts.Code
+        $categories[$category].Comment += $counts.Comment
+        $categories[$category].Mixed += $counts.Mixed
+
+        # 模块分组（本体 / 测试分开统计）
+        $module = Get_Module_Name $relative
+        $group_key = $category + '|' + $module
+        if (-not $groups.ContainsKey($group_key))
+        {
+            $groups[$group_key] = @{ Category = $category; Module = $module; Files = 0; Total = 0; Effective = 0; Code = 0; Comment = 0; Mixed = 0 }
+        }
+        $groups[$group_key].Files += 1
+        $groups[$group_key].Total += $counts.Total
+        $groups[$group_key].Effective += $counts.Effective
+        $groups[$group_key].Code += $counts.Code
+        $groups[$group_key].Comment += $counts.Comment
+        $groups[$group_key].Mixed += $counts.Mixed
     }
 
     $overall_files += $layer_files
@@ -335,11 +442,26 @@ foreach ($layer_item in $layers)
         Mixed = $layer_mixed
     })
 
+    foreach ($category_name in ($categories.Keys | Sort-Object))
+    {
+        $category_rows.Add([pscustomobject]@{
+            Layer = $layer
+            Category = $category_name
+            Files = $categories[$category_name].Files
+            Total = $categories[$category_name].Total
+            Effective = $categories[$category_name].Effective
+            Code = $categories[$category_name].Code
+            Comment = $categories[$category_name].Comment
+            Mixed = $categories[$category_name].Mixed
+        })
+    }
+
     foreach ($key in ($groups.Keys | Sort-Object))
     {
-        $group_rows.Add([pscustomobject]@{
+        $module_rows.Add([pscustomobject]@{
             Layer = $layer
-            Group = $key
+            Category = $groups[$key].Category
+            Module = $groups[$key].Module
             Files = $groups[$key].Files
             Total = $groups[$key].Total
             Effective = $groups[$key].Effective
@@ -353,7 +475,7 @@ foreach ($layer_item in $layers)
 Write-Output "===== 白银纪元 · 源码行数统计 ====="
 Write-Output ("项目根：{0}" -f $Root)
 Write-Output "口径：总行数含空行；有效行 = 非空非纯空白行；代码行 = 仅代码；注释行 = 仅注释；混合行 = 同行含代码与注释（计入有效行一次）"
-Write-Output "      字符串 / 字符字面量内的注释符号按代码处理；已排除 external / out / build / Debug / Release / 版本缓存 / 工具目录"
+Write-Output "      字符串 / 字符字面量内的注释符号按代码处理；已排除 external / third_party / out / build / Debug / Release / 版本缓存 / 工具目录"
 Write-Output ""
 
 Write-Output "【总计】"
@@ -365,9 +487,13 @@ Write-Output ("    注释行 : {0}" -f $overall_comment)
 Write-Output ("    混合行 : {0}" -f $overall_mixed)
 Write-Output ""
 
-Write-Output "【各层汇总】"
-$layer_rows | Format-Table -AutoSize Layer, Files, Total, Effective, Code, Comment, Mixed
+Write-Output "【一档 · 各静态库汇总】"
+$layer_rows | Where-Object { $_.Files -gt 0 } | Format-Table -AutoSize Layer, Files, Total, Effective, Code, Comment, Mixed
 Write-Output ""
 
-Write-Output "【各模块明细】"
-$group_rows | Sort-Object Effective -Descending | Format-Table -AutoSize Layer, Group, Files, Total, Effective, Code, Comment, Mixed
+Write-Output "【二档 · 各静态库本体与测试代码】"
+$category_rows | Sort-Object Layer, Category | Format-Table -AutoSize Layer, Category, Files, Total, Effective, Code, Comment, Mixed
+Write-Output ""
+
+Write-Output "【三档 · 各静态库内各模块大小】"
+$module_rows | Sort-Object Layer, Category, @{ Expression = 'Effective'; Descending = $true } | Format-Table -AutoSize Layer, Category, Module, Files, Total, Effective, Code, Comment, Mixed
