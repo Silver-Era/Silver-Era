@@ -6,6 +6,8 @@
 *.pdb
 *.ilk
 *.obj
+# 内部网格资产需要入库
+!assets/meshes/*.obj
 *.exp
 
 # external/ 下的第三方导入库需要入库
