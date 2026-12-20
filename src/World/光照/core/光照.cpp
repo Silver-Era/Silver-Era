@@ -391,7 +391,7 @@ namespace SilverEra
         const float* 补光方向 = fill_direction != nullptr ? fill_direction : 默认补光方向;
         const float 补光色[3] = { 1.00f, 0.96f, 0.90f };
         renderer.scene().light_fill_set(补光方向, 补光色,
-            0.18f * (0.20f + 0.80f * 高度) * 亮度倍率, 0.35f);
+            1.20f * (0.20f + 0.80f * 高度) * 亮度倍率, 0.35f);
 
         //天空色充作清屏色（亮度倍率一起作用于天空）
         const float 天空压暗 = (0.45f + 0.55f * 亮度系数) * 亮度倍率;
