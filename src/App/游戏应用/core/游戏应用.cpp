@@ -85,18 +85,20 @@ namespace SilverEra
             if (数据.vertices.empty())
                 return false;
 
-            //脚部骨骼在网格空间的位置：逆绑定矩阵求逆后的平移列
+            //脚部骨骼在网格空间的位置：逆绑定矩阵求逆后的平移列（兼容 Mixamo 与 VRM 命名）
             bool 有脚 = false;
             float 左脚x = 0.0f, 左脚y = 0.0f, 右脚x = 0.0f, 右脚y = 0.0f;
             for (const SilverEngine::Fbx_Bone& 骨 : 资产.bones)
             {
                 //只取左右脚骨骼
-                if (骨.name != "mixamorig:LeftFoot" && 骨.name != "mixamorig:RightFoot")
+                const bool 左脚 = 骨.name == "mixamorig:LeftFoot" || 骨.name == "J_Bip_L_Foot";
+                const bool 右脚 = 骨.name == "mixamorig:RightFoot" || 骨.name == "J_Bip_R_Foot";
+                if (!左脚 && !右脚)
                     continue;
                 float 逆矩阵[16] = {};
                 if (!SilverEngine::detail::bone_matrix_inverse(骨.inverse_bind, 逆矩阵))
                     continue;
-                if (骨.name == "mixamorig:LeftFoot")
+                if (左脚)
                 {
                     左脚x = 逆矩阵[12];
                     左脚y = 逆矩阵[13];
@@ -148,26 +150,34 @@ namespace SilverEra
                 保留索引 = 原索引;
             数据.indices = std::move(保留索引);
 
-            //绑定姿态渲染包围盒：蒙皮矩阵 = 骨骼绑定世界矩阵 × 逆绑定矩阵（与引擎蒙皮求值一致）
+            /*
+            绑定姿态渲染包围盒：按引擎蒙皮公式求真实渲染范围
+            蒙皮矩阵 = 骨骼绑定世界矩阵 × 逆绑定矩阵，顶点位置按四槽权重混合；
+            兼容单位换算写在 bind_scale（旧模型 100 倍）或写在 inverse_bind（新模型）两种导出方式。
+            */
             if (!资产.bones.empty() && 渲染最小 != nullptr && 渲染最大 != nullptr)
             {
-                float 骨骼世界[16] = {};
-                float 网格矩阵[16] = {};
-                SilverEngine::detail::bone_matrix_from_transform(资产.bones[0].bind_translation,
-                    资产.bones[0].bind_rotation, 资产.bones[0].bind_scale, 骨骼世界);
-                SilverEngine::detail::bone_matrix_multiply(骨骼世界, 资产.bones[0].inverse_bind, 网格矩阵);
-                //去掉骨骼绑定缩放（100 倍单位换算），只保留旋转与平移得到实际渲染口径
-                for (std::size_t 列 = 0; 列 < 3; ++列)
+                const std::size_t 骨数 = 资产.bones.size();
+                std::vector<std::array<float, 16>> 骨世界(骨数);
+                for (std::size_t 骨 = 0; 骨 < 骨数; ++骨)
                 {
-                    const float 长度 = std::sqrt(网格矩阵[列 * 4 + 0] * 网格矩阵[列 * 4 + 0]
-                        + 网格矩阵[列 * 4 + 1] * 网格矩阵[列 * 4 + 1]
-                        + 网格矩阵[列 * 4 + 2] * 网格矩阵[列 * 4 + 2]);
-                    if (长度 > 1e-6f)
+                    SilverEngine::detail::bone_matrix_from_transform(资产.bones[骨].bind_translation,
+                        资产.bones[骨].bind_rotation, 资产.bones[骨].bind_scale, 骨世界[骨].data());
+                    const int32_t 父 = 资产.bones[骨].parent;
+                    //有父骨则合成父世界矩阵
+                    if (父 >= 0 && static_cast<std::size_t>(父) < 骨)
                     {
-                        for (std::size_t 行 = 0; 行 < 3; ++行)
-                            网格矩阵[列 * 4 + 行] /= 长度;
+                        float 合成[16] = {};
+                        SilverEngine::detail::bone_matrix_multiply(
+                            骨世界[static_cast<std::size_t>(父)].data(), 骨世界[骨].data(), 合成);
+                        for (std::size_t 项 = 0; 项 < 16; ++项)
+                            骨世界[骨][项] = 合成[项];
                     }
                 }
+                std::vector<std::array<float, 16>> 蒙皮矩阵(骨数);
+                for (std::size_t 骨 = 0; 骨 < 骨数; ++骨)
+                    SilverEngine::detail::bone_matrix_multiply(骨世界[骨].data(),
+                        资产.bones[骨].inverse_bind, 蒙皮矩阵[骨].data());
                 for (std::size_t 轴 = 0; 轴 < 3; ++轴)
                 {
                     渲染最小[轴] = 1e30f;
@@ -175,13 +185,35 @@ namespace SilverEra
                 }
                 for (const SilverEngine::Skinned_Vertex& 顶点 : 数据.vertices)
                 {
-                    const float x = 顶点.position[0];
-                    const float y = 顶点.position[1];
-                    const float z = 顶点.position[2];
-                    const float 坐标[3] = {
-                        网格矩阵[0] * x + 网格矩阵[4] * y + 网格矩阵[8] * z + 网格矩阵[12],
-                        网格矩阵[1] * x + 网格矩阵[5] * y + 网格矩阵[9] * z + 网格矩阵[13],
-                        网格矩阵[2] * x + 网格矩阵[6] * y + 网格矩阵[10] * z + 网格矩阵[14] };
+                    float 坐标[3] = { 0.0f, 0.0f, 0.0f };
+                    float 权重和 = 0.0f;
+                    for (std::size_t 槽 = 0; 槽 < 4; ++槽)
+                    {
+                        const std::uint16_t 权重 = 顶点.weight[槽];
+                        const std::uint16_t 关节 = 顶点.joint[槽];
+                        //零权重或关节越界跳过
+                        if (权重 == 0 || 关节 >= 骨数)
+                            continue;
+                        const float 权值 = static_cast<float>(权重);
+                        const float* 矩阵 = 蒙皮矩阵[关节].data();
+                        const float x = 顶点.position[0];
+                        const float y = 顶点.position[1];
+                        const float z = 顶点.position[2];
+                        const float 变换后[3] = {
+                            矩阵[0] * x + 矩阵[4] * y + 矩阵[8] * z + 矩阵[12],
+                            矩阵[1] * x + 矩阵[5] * y + 矩阵[9] * z + 矩阵[13],
+                            矩阵[2] * x + 矩阵[6] * y + 矩阵[10] * z + 矩阵[14] };
+                        for (std::size_t 轴 = 0; 轴 < 3; ++轴)
+                            坐标[轴] += 变换后[轴] * 权值;
+                        权重和 += 权值;
+                    }
+                    //无有效权重按顶点原位置兜底
+                    if (权重和 <= 0.0f)
+                        for (std::size_t 轴 = 0; 轴 < 3; ++轴)
+                            坐标[轴] = 顶点.position[轴];
+                    else
+                        for (std::size_t 轴 = 0; 轴 < 3; ++轴)
+                            坐标[轴] /= 权重和;
                     for (std::size_t 轴 = 0; 轴 < 3; ++轴)
                     {
                         渲染最小[轴] = std::min(渲染最小[轴], 坐标[轴]);
@@ -439,82 +471,157 @@ namespace SilverEra
             return file.good();
         }
 
-        //骨骼名归一化（取路径末级、去命名空间式前缀、转小写）
-        std::string 骨骼名归一化(const std::string& name)
+        /*
+        骨架静置世界旋转构建
+        按父下标升序把绑定局部旋转合成为世界旋转（四元数归一化），每骨骼 4 项。
+        */
+        void 静置世界旋转构建(const SilverEngine::Animation_Skeleton& 骨架,
+            std::vector<float>& 输出)
         {
-            std::string 文本 = name;
-            //去掉路径前缀
-            const std::size_t 斜杠 = 文本.find_last_of("/\\");
-            if (斜杠 != std::string::npos)
-                文本 = 文本.substr(斜杠 + 1);
-            //去掉命名空间式前缀（如 mixamorig:）
-            const std::size_t 冒号 = 文本.find_last_of(':');
-            if (冒号 != std::string::npos)
-                文本 = 文本.substr(冒号 + 1);
-            //统一小写
-            for (char& ch : 文本)
-                ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            return 文本;
+            const std::uint32_t 数量 = 骨架.bone_count();
+            输出.assign(static_cast<std::size_t>(数量) * 4u, 0.0f);
+            for (std::uint32_t 骨 = 0; 骨 < 数量; ++骨)
+            {
+                const SilverEngine::Animation_Bone* 节点 = 骨架.bone_get(骨);
+                //节点缺失按单位旋转占位
+                if (节点 == nullptr)
+                {
+                    输出[static_cast<std::size_t>(骨) * 4u + 3u] = 1.0f;
+                    continue;
+                }
+                float 局部[4] = {};
+                SilverEngine::detail::bone_quaternion_normalize(节点->bind_rotation, 局部);
+                float 世界[4] = {};
+                //有父骨则父世界 × 局部
+                if (节点->parent >= 0 && static_cast<std::uint32_t>(节点->parent) < 骨)
+                    SilverEngine::detail::bone_quaternion_multiply(
+                        &输出[static_cast<std::size_t>(节点->parent) * 4u], 局部, 世界);
+                else
+                    for (std::size_t 分量 = 0; 分量 < 4; ++分量)
+                        世界[分量] = 局部[分量];
+                SilverEngine::detail::bone_quaternion_normalize(
+                    世界, &输出[static_cast<std::size_t>(骨) * 4u]);
+            }
         }
 
         /*
-        动作重定向偏移表读取
-        文件每行「骨骼名|x|y|z|w」；写入归一化骨骼名 → 四元数。返回读到的条目数。
+        姿态世界旋转构建
+        按父下标升序把姿态局部旋转合成为世界旋转，每骨骼 4 项。
         */
-        std::size_t 重定向偏移读取(const std::filesystem::path& path,
-            std::unordered_map<std::string, std::array<float, 4>>& table)
+        void 姿态世界旋转构建(const SilverEngine::Animation_Skeleton& 骨架,
+            const std::vector<float>& 局部旋转, std::vector<float>& 输出)
         {
-            table.clear();
-            std::ifstream file(path);
-            //文件不可读直接返回
-            if (!file.is_open())
-                return 0;
-            std::string 行;
-            while (std::getline(file, 行))
+            const std::uint32_t 数量 = 骨架.bone_count();
+            输出.assign(static_cast<std::size_t>(数量) * 4u, 0.0f);
+            for (std::uint32_t 骨 = 0; 骨 < 数量; ++骨)
             {
-                //去掉行尾回车
-                if (!行.empty() && 行.back() == '\r')
-                    行.pop_back();
-                //空行跳过
-                if (行.empty())
-                    continue;
-                //按竖线切成五段
-                std::vector<std::string> 字段;
-                std::size_t 起点 = 0;
-                for (;;)
+                const SilverEngine::Animation_Bone* 节点 = 骨架.bone_get(骨);
+                //节点缺失按单位旋转占位
+                if (节点 == nullptr)
                 {
-                    const std::size_t 分隔 = 行.find('|', 起点);
-                    if (分隔 == std::string::npos)
-                    {
-                        字段.push_back(行.substr(起点));
-                        break;
-                    }
-                    字段.push_back(行.substr(起点, 分隔 - 起点));
-                    起点 = 分隔 + 1;
-                }
-                //字段不足视为非法行
-                if (字段.size() < 5)
+                    输出[static_cast<std::size_t>(骨) * 4u + 3u] = 1.0f;
                     continue;
-                std::array<float, 4> 四元数{ 0.0f, 0.0f, 0.0f, 1.0f };
-                bool 合法 = true;
-                for (std::size_t 分量 = 0; 分量 < 4; ++分量)
-                {
-                    try
-                    {
-                        四元数[分量] = std::stof(字段[分量 + 1]);
-                    }
-                    catch (...)
-                    {
-                        合法 = false;
-                        break;
-                    }
                 }
-                //数值非法跳过该行
-                if (!合法)
-                    continue;
-                table[骨骼名归一化(字段[0])] = 四元数;
+                //局部旋转越界按单位旋转处理
+                float 局部[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+                if (局部旋转.size() >= static_cast<std::size_t>(骨 + 1u) * 4u)
+                    for (std::size_t 分量 = 0; 分量 < 4; ++分量)
+                        局部[分量] = 局部旋转[static_cast<std::size_t>(骨) * 4u + 分量];
+                SilverEngine::detail::bone_quaternion_normalize(局部, 局部);
+                float 世界[4] = {};
+                //有父骨则父世界 × 局部
+                if (节点->parent >= 0 && static_cast<std::uint32_t>(节点->parent) < 骨)
+                    SilverEngine::detail::bone_quaternion_multiply(
+                        &输出[static_cast<std::size_t>(节点->parent) * 4u], 局部, 世界);
+                else
+                    for (std::size_t 分量 = 0; 分量 < 4; ++分量)
+                        世界[分量] = 局部[分量];
+                SilverEngine::detail::bone_quaternion_normalize(
+                    世界, &输出[static_cast<std::size_t>(骨) * 4u]);
             }
-            return table.size();
+        }
+
+        /*
+        动作重定向构建
+        目标骨架（VRM 人形命名）与动作源骨架（Pelvis/Spine/L_* 命名）骨骼体系不同，
+        按人形部位建立「目标骨 → 源骨」映射并预计算两侧静置世界旋转；返回命中骨骼数。
+        */
+        std::uint32_t 动作重定向构建(const SilverEngine::Animation_Skeleton& 目标骨架,
+            const SilverEngine::Animation_Skeleton& 源骨架,
+            std::vector<std::uint32_t>& 映射输出, std::vector<float>& 源静置输出,
+            std::vector<float>& 目标静置输出)
+        {
+            const std::uint32_t 目标骨数 = 目标骨架.bone_count();
+            const std::uint32_t 源骨数 = 源骨架.bone_count();
+            映射输出.assign(目标骨数, 0xFFFFFFFFu);
+            静置世界旋转构建(目标骨架, 目标静置输出);
+            静置世界旋转构建(源骨架, 源静置输出);
+
+            //主干与四肢映射：目标 VRM 骨骼名 → 源动作骨骼名
+            const std::pair<const char*, const char*> 主干映射[] = {
+                { "J_Bip_C_Hips", "Pelvis" },
+                { "J_Bip_C_Spine", "Spine1" },
+                { "J_Bip_C_Chest", "Spine2" },
+                { "J_Bip_C_UpperChest", "Spine3" },
+                { "J_Bip_C_Neck", "Neck" },
+                { "J_Bip_C_Head", "Head" },
+                { "J_Bip_L_Shoulder", "L_Collar" },
+                { "J_Bip_L_UpperArm", "L_Shoulder" },
+                { "J_Bip_L_LowerArm", "L_Elbow" },
+                { "J_Bip_L_Hand", "L_Wrist" },
+                { "J_Bip_R_Shoulder", "R_Collar" },
+                { "J_Bip_R_UpperArm", "R_Shoulder" },
+                { "J_Bip_R_LowerArm", "R_Elbow" },
+                { "J_Bip_R_Hand", "R_Wrist" },
+                { "J_Bip_L_UpperLeg", "L_Hip" },
+                { "J_Bip_L_LowerLeg", "L_Knee" },
+                { "J_Bip_L_Foot", "L_Ankle" },
+                { "J_Bip_L_ToeBase", "L_Foot" },
+                { "J_Bip_R_UpperLeg", "R_Hip" },
+                { "J_Bip_R_LowerLeg", "R_Knee" },
+                { "J_Bip_R_Foot", "R_Ankle" },
+                { "J_Bip_R_ToeBase", "R_Foot" }
+            };
+            std::uint32_t 命中 = 0;
+            for (const auto& 条目 : 主干映射)
+            {
+                const int32_t 目标下标 = 目标骨架.bone_seek(条目.first);
+                const int32_t 源下标 = 源骨架.bone_seek(条目.second);
+                //目标与源骨均存在才建立映射
+                if (目标下标 >= 0 && 源下标 >= 0)
+                {
+                    映射输出[static_cast<std::size_t>(目标下标)] = static_cast<std::uint32_t>(源下标);
+                    ++命中;
+                }
+            }
+            //手指映射：Thumb/Index/Middle/Ring/Little ↔ Thumb/Index/Middle/Ring/Pinky，各三节
+            const std::pair<const char*, const char*> 手指名[] = {
+                { "Thumb", "Thumb" }, { "Index", "Index" }, { "Middle", "Middle" },
+                { "Ring", "Ring" }, { "Little", "Pinky" }
+            };
+            for (const char* 侧 : { "L", "R" })
+            {
+                for (const auto& 指 : 手指名)
+                {
+                    for (int 节 = 1; 节 <= 3; ++节)
+                    {
+                        const std::string 目标名 = std::string("J_Bip_") + 侧 + "_" + 指.first
+                            + std::to_string(节);
+                        const std::string 源名 = std::string(侧) + "_" + 指.second
+                            + std::to_string(节);
+                        const int32_t 目标下标 = 目标骨架.bone_seek(目标名);
+                        const int32_t 源下标 = 源骨架.bone_seek(源名);
+                        //目标与源骨均存在才建立映射
+                        if (目标下标 >= 0 && 源下标 >= 0)
+                        {
+                            映射输出[static_cast<std::size_t>(目标下标)] =
+                                static_cast<std::uint32_t>(源下标);
+                            ++命中;
+                        }
+                    }
+                }
+            }
+            return 命中;
         }
 
         //状态名称（日志用）
@@ -2555,7 +2662,7 @@ namespace SilverEra
 
         //模型路径（exe/assets 下，纯 ASCII 以避开窄路径编码问题）
         const std::string 模型路径 =
-            路径文本(资产路径(std::filesystem::path(u8"models/player/jk_girl_01_rigged.fbx")));
+            路径文本(资产路径(std::filesystem::path(u8"models/player/guanxingcai/model.fbx")));
         bool 蒙皮 = false;
         std::uint32_t 骨骼数 = 0;
         const 计时时钟::time_point 网格开始 = 计时时钟::now();
@@ -2602,90 +2709,40 @@ namespace SilverEra
         }
 
         /*
-        动作重定向偏移
-        动作源来自旧骨架（highpoly 的 idle/walk），与 ultra 骨架的静置骨轴存在扭转差，
-        直接用会头歪、胸腔扭曲、膝盖反折；偏移表为每骨骼静置扭转差（Unity 侧烘焙的同口径数据），
-        应用方式：局部旋转 = 父偏移⁻¹ × 采样旋转 × 本骨偏移。
+        动作重定向
+        动作源骨架（Pelvis/Spine/L_* 命名）与目标 VRM 骨架（J_Bip_* 命名）骨骼体系不同，
+        无法按轨道名直接采样；改为按人形部位映射骨骼，用「源世界旋转增量 × 目标静置世界旋转」
+        重定向到目标骨架（详见 动作重定向构建 与 玩家模型绘制）。
         */
-        if (player_skeleton != nullptr)
-        {
-            //路径保持 std::filesystem::path（经 路径文本 转窄字符串会丢失中文编码，导致打不开）
-            const std::filesystem::path 偏移路径 =
-                资产路径(std::filesystem::path(u8"models/player/retarget_offsets.txt"));
-            std::unordered_map<std::string, std::array<float, 4>> 偏移表;
-            const std::size_t 条目数 = 重定向偏移读取(偏移路径, 偏移表);
-            //表为空时保持未就绪（绘制退回不重定向）
-            if (条目数 == 0)
-                SilverEngine::logger.warn("玩家模型：动作重定向偏移表不可用 {}", 路径文本(偏移路径));
-            else
-            {
-                const std::uint32_t 骨架骨骼数 = player_skeleton->bone_count();
-                player_retarget_offset.assign(static_cast<std::size_t>(骨架骨骼数) * 4u, 0.0f);
-                player_retarget_parent_inverse.assign(static_cast<std::size_t>(骨架骨骼数) * 4u, 0.0f);
-                std::uint32_t 命中 = 0;
-                //第一遍：逐骨骼取偏移（未登记骨骼按单位旋转）
-                for (std::uint32_t 骨 = 0; 骨 < 骨架骨骼数; ++骨)
-                {
-                    float 偏移[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
-                    const SilverEngine::Animation_Bone* 节点 = player_skeleton->bone_get(骨);
-                    if (节点 != nullptr)
-                    {
-                        auto it = 偏移表.find(骨骼名归一化(节点->name));
-                        if (it != 偏移表.end())
-                        {
-                            /*
-                            偏移表由 Unity 侧烘焙（左手系），本引擎保留 FBX 右手系原始旋转，
-                            两者四元数相差绕 X 轴 180° 共轭（y、z 分量取反），读表时换算到本引擎坐标系。
-                            */
-                            偏移[0] = it->second[0];
-                            偏移[1] = -it->second[1];
-                            偏移[2] = -it->second[2];
-                            偏移[3] = it->second[3];
-                            ++命中;
-                        }
-                    }
-                    for (std::size_t 分量 = 0; 分量 < 4; ++分量)
-                        player_retarget_offset[static_cast<std::size_t>(骨) * 4u + 分量] = 偏移[分量];
-                }
-                //第二遍：逐骨骼取父偏移的逆
-                for (std::uint32_t 骨 = 0; 骨 < 骨架骨骼数; ++骨)
-                {
-                    float 父偏移[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
-                    const SilverEngine::Animation_Bone* 节点 = player_skeleton->bone_get(骨);
-                    if (节点 != nullptr && 节点->parent < 骨架骨骼数)
-                    {
-                        for (std::size_t 分量 = 0; 分量 < 4; ++分量)
-                            父偏移[分量] = player_retarget_offset[
-                                static_cast<std::size_t>(节点->parent) * 4u + 分量];
-                    }
-                    float 父反[4] = {};
-                    SilverEngine::detail::bone_quaternion_conjugate(父偏移, 父反);
-                    for (std::size_t 分量 = 0; 分量 < 4; ++分量)
-                        player_retarget_parent_inverse[static_cast<std::size_t>(骨) * 4u + 分量] =
-                            父反[分量];
-                }
-                player_retarget_ready = 命中 > 0;
-                SilverEngine::logger.info("玩家模型：动作重定向偏移 {} 条（命中骨骼 {} / {}）",
-                    条目数, 命中, 骨架骨骼数);
-            }
-        }
-
-        //全部动作片段：待机 / 行走 / 奔跑 / 跳跃（源动作同为旧骨架，共用重定向偏移）
+        //全部动作片段：待机 / 行走 / 奔跑 / 跳跃
         const char* 动作名[4] = { "idle", "walk", "run", "jump" };
         const 计时时钟::time_point 动画开始 = 计时时钟::now();
         for (std::size_t 动作 = 0; 动作 < 4; ++动作)
         {
             const std::filesystem::path 动作路径 =
-                std::filesystem::path(u8"models/player/motions/")
+                std::filesystem::path(u8"models/player/guanxingcai/motions/")
                 / (std::string(动作名[动作]) + ".fbx");
             const std::string 动画路径 = 路径文本(资产路径(动作路径));
             std::shared_ptr<const SilverEngine::Animation_Clip> 片段{};
             if (SilverEngine::fbx_animation_load(动画路径, 0, 片段) && 片段 != nullptr)
             {
+                //首个成功动作的骨架作为动作源骨架（四个动作同源同骨架）
+                if (player_source_skeleton == nullptr)
+                {
+                    SilverEngine::Skeleton_Asset 源骨架{};
+                    if (SilverEngine::fbx_skeleton_load(动画路径, 源骨架) && 源骨架.valid())
+                    {
+                        player_source_skeleton = std::make_shared<const SilverEngine::Animation_Skeleton>(
+                            std::move(源骨架));
+                        SilverEngine::logger.info("玩家模型：动作源骨架已加载（骨骼 {}）",
+                            player_source_skeleton->bone_count());
+                    }
+                    else
+                        SilverEngine::logger.warn("玩家模型：动作源骨架加载失败 {}", 动画路径);
+                }
                 /*
                 去掉动作自带位移
-                源动作在 mixamorig:Hips 上带有水平位移轨道（walk 约 +0.022、run 约 +0.049、
-                jump 约 +0.023 局部单位），循环播放时会让角色相对玩家位置漂移；
+                源动作在根骨骼上带有水平位移轨道，循环播放时会让角色相对玩家位置漂移；
                 统一移除全部平移轨道，骨骼局部平移回落绑定姿态，角色位移完全由玩家物理驱动。
                 */
                 auto 去位移片段 = std::make_shared<SilverEngine::Animation_Clip>(*片段);
@@ -2707,6 +2764,16 @@ namespace SilverEra
                 SilverEngine::logger.warn("玩家模型：动作 {} 加载失败 {}", 动作名[动作], 动画路径);
         }
         SilverEngine::logger.info("玩家模型：动作加载耗时 {:.1f} ms", 毫秒差(动画开始, 计时时钟::now()));
+
+        //构建重定向映射（目标骨架与动作源骨架齐备时）
+        if (player_skeleton != nullptr && player_source_skeleton != nullptr)
+        {
+            const std::uint32_t 命中 = 动作重定向构建(*player_skeleton, *player_source_skeleton,
+                player_retarget_source, player_source_rest_world, player_target_rest_world);
+            player_retarget_ready = 命中 > 0;
+            SilverEngine::logger.info("玩家模型：动作重定向映射 {} / {} 骨骼",
+                命中, player_skeleton->bone_count());
+        }
 
         //演员调色板区间：骨架与至少一个动作齐备才分配，否则退回静态绘制
         const bool 有动作 = player_clips[0] != nullptr || player_clips[1] != nullptr
@@ -2759,28 +2826,22 @@ namespace SilverEra
                 最小[1], 最大[1], player_model_scale, player_model_foot_offset);
         }
 
-        //贴图（基础色 / 法线 / 粗糙度 / 环境光遮蔽）
+        //贴图（基础色 / 粗糙度；法线与 AO 暂不挂接，保持二次元平涂画风）
         const std::string 基础色路径 =
-            路径文本(资产路径(std::filesystem::path(u8"models/player/player_base.png")));
-        const std::string 法线路径 =
-            路径文本(资产路径(std::filesystem::path(u8"models/player/player_normal.png")));
+            路径文本(资产路径(std::filesystem::path(u8"models/player/guanxingcai/textures/basecolor.jpg")));
         const std::string 粗糙度路径 =
-            路径文本(资产路径(std::filesystem::path(u8"models/player/player_roughness.png")));
-        const std::string 遮蔽路径 =
-            路径文本(资产路径(std::filesystem::path(u8"models/player/player_ao.png")));
+            路径文本(资产路径(std::filesystem::path(u8"models/player/guanxingcai/textures/roughness.jpg")));
         if (!renderer.resource().texture_load_file(player_base_texture, 基础色路径))
         {
             SilverEngine::logger.warn("玩家模型：基础色贴图加载失败 {}", 基础色路径);
             player_base_texture = 0;
         }
-        if (!renderer.resource().texture_load_file(player_normal_texture, 法线路径))
-            player_normal_texture = 0;
+        player_normal_texture = 0;
         if (!renderer.resource().texture_load_file(player_roughness_texture, 粗糙度路径))
             player_roughness_texture = 0;
-        if (!renderer.resource().texture_load_file(player_ao_texture, 遮蔽路径))
-            player_ao_texture = 0;
-        SilverEngine::logger.info("玩家模型：贴图 基础色 {} 法线 {} 粗糙度 {} 遮蔽 {}",
-            player_base_texture, player_normal_texture, player_roughness_texture, player_ao_texture);
+        player_ao_texture = 0;
+        SilverEngine::logger.info("玩家模型：贴图 基础色 {} 粗糙度 {}",
+            player_base_texture, player_roughness_texture);
 
         //材质：默认场景管线 + PBR 粗糙度，贴图按句柄挂接
         SilverEngine::Material_Data 材质{};
@@ -2847,12 +2908,12 @@ namespace SilverEra
             return;
 
         //变换：脚底贴玩家位置，按偏航旋转并统一缩放
-        //模型正面朝 +Z，与玩家前进方向（-Y 偏航下的 -Z）相反，故补 180° 朝向偏移
+        //模型正面朝 -Z，与玩家前进方向（-Y 偏航下的 -Z）一致，无需额外朝向偏移
         float 变换[16] = {};
         const float 位置[3] = { player_state.position[0],
             player_state.position[1] + player_model_foot_offset, player_state.position[2] };
         const float 缩放[3] = { player_model_scale, player_model_scale, player_model_scale };
-        transform_build(变换, 位置, player_state.yaw + 3.14159265f, 缩放);
+        transform_build(变换, 位置, player_state.yaw, 缩放);
         /*
         离屏取证取景（仅 --capture 生效）
         把模型摆到相机正前方固定距离并正面朝向相机，避免第三人称相机被地形遮挡，
@@ -2883,14 +2944,14 @@ namespace SilverEra
             const float 取景位置[3] = { 眼点.position[0] + 前向[0] * 取景距离,
                 眼点.position[1] + 前向[1] * 取景距离 - 0.85f,
                 眼点.position[2] + 前向[2] * 取景距离 };
-            //模型正面朝 +Z：令模型 +Z 指向相机（-前向）即可正对镜头
+            //令模型正面指向相机（-前向）即可正对镜头
             const float 取景偏航 = std::atan2(-前向[0], -前向[2]);
             transform_build(变换, 取景位置, 取景偏航, 缩放);
         }
 
         /*
-        蒙皮路径：采样动作 → 应用重定向偏移 → 写调色板 → 分段绘制
-        动作源来自旧骨架，必须按每骨骼静置扭转差修正，否则头歪、胸腔扭曲、膝盖反折；
+        蒙皮路径：源骨架采样动作 → 世界旋转增量重定向到目标骨架 → 写调色板 → 分段绘制
+        源动作骨架与目标 VRM 骨架骨骼命名不同，按人形映射逐骨重定向；
         重定向不可用时退回引擎原生采样（老路径）。
         */
         //当前动作片段（下标由 update 中的动作状态机维护；缺失时退回静态绘制）
@@ -2900,33 +2961,90 @@ namespace SilverEra
             && player_skeleton != nullptr && 当前片段 != nullptr)
         {
             bool 已写入 = false;
-            //重定向路径：局部旋转 = 父偏移⁻¹ × 采样旋转 × 本骨偏移
-            if (player_retarget_ready
-                && player_retarget_offset.size() == static_cast<std::size_t>(player_bone_count) * 4u)
+            //重定向路径：源世界增量 × 目标静置世界 → 目标局部旋转
+            if (player_retarget_ready && player_source_skeleton != nullptr
+                && player_retarget_source.size() == static_cast<std::size_t>(player_bone_count)
+                && player_target_rest_world.size() == static_cast<std::size_t>(player_bone_count) * 4u
+                && player_source_rest_world.size()
+                    == static_cast<std::size_t>(player_source_skeleton->bone_count()) * 4u)
             {
-                SilverEngine::Animation_Pose 姿态;
-                if (SilverEngine::animation_clip_pose_build(*当前片段, player_skeleton,
-                    player_clip_time, true, 姿态))
+                SilverEngine::Animation_Pose 源姿态;
+                if (SilverEngine::animation_clip_pose_build(*当前片段, player_source_skeleton,
+                    player_clip_time, true, 源姿态))
                 {
-                    for (std::uint32_t 骨 = 0; 骨 < player_bone_count; ++骨)
+                    //源骨架当前世界旋转
+                    const std::uint32_t 源骨数 = player_source_skeleton->bone_count();
+                    std::vector<float> 源世界;
+                    姿态世界旋转构建(*player_source_skeleton, 源姿态.local_rotation, 源世界);
+                    //目标姿态复位绑定姿态，再逐骨写入重定向局部旋转
+                    SilverEngine::Animation_Pose 目标姿态;
+                    if (目标姿态.build(player_skeleton))
                     {
-                        const std::size_t 基址 = static_cast<std::size_t>(骨) * 4u;
-                        //采样得到的局部旋转
-                        float 采样旋转[4] = {};
-                        for (std::size_t 分量 = 0; 分量 < 4; ++分量)
-                            采样旋转[分量] = 姿态.local_rotation[基址 + 分量];
-                        //父偏移的逆 × 采样旋转
-                        float 中间[4] = {};
-                        SilverEngine::detail::bone_quaternion_multiply(
-                            &player_retarget_parent_inverse[基址], 采样旋转, 中间);
-                        //再乘本骨偏移
-                        float 结果[4] = {};
-                        SilverEngine::detail::bone_quaternion_multiply(
-                            中间, &player_retarget_offset[基址], 结果);
-                        姿态.rotation_set(骨, 结果);
+                        std::vector<float> 目标世界(
+                            static_cast<std::size_t>(player_bone_count) * 4u, 0.0f);
+                        for (std::uint32_t 骨 = 0; 骨 < player_bone_count; ++骨)
+                        {
+                            const SilverEngine::Animation_Bone* 节点 = player_skeleton->bone_get(骨);
+                            //节点缺失跳过
+                            if (节点 == nullptr)
+                                continue;
+                            const std::size_t 基址 = static_cast<std::size_t>(骨) * 4u;
+                            const std::uint32_t 源骨 = player_retarget_source[骨];
+                            float 局部[4] = {};
+                            //映射骨：世界旋转增量重定向
+                            if (源骨 < 源骨数)
+                            {
+                                //源静置世界旋转的共轭
+                                float 源共轭[4] = {};
+                                SilverEngine::detail::bone_quaternion_conjugate(
+                                    &player_source_rest_world[static_cast<std::size_t>(源骨) * 4u],
+                                    源共轭);
+                                //世界增量 = 源当前世界 × 源静置共轭
+                                float 增量[4] = {};
+                                SilverEngine::detail::bone_quaternion_multiply(
+                                    &源世界[static_cast<std::size_t>(源骨) * 4u], 源共轭, 增量);
+                                //目标当前世界 = 世界增量 × 目标静置世界
+                                float 目标当前世界[4] = {};
+                                SilverEngine::detail::bone_quaternion_multiply(
+                                    增量, &player_target_rest_world[基址], 目标当前世界);
+                                SilverEngine::detail::bone_quaternion_normalize(
+                                    目标当前世界, 目标当前世界);
+                                //目标局部 = 父世界共轭 × 目标当前世界
+                                if (节点->parent >= 0 && static_cast<std::uint32_t>(节点->parent) < 骨)
+                                {
+                                    float 父共轭[4] = {};
+                                    SilverEngine::detail::bone_quaternion_conjugate(
+                                        &目标世界[static_cast<std::size_t>(节点->parent) * 4u], 父共轭);
+                                    SilverEngine::detail::bone_quaternion_multiply(
+                                        父共轭, 目标当前世界, 局部);
+                                }
+                                else
+                                    for (std::size_t 分量 = 0; 分量 < 4; ++分量)
+                                        局部[分量] = 目标当前世界[分量];
+                                SilverEngine::detail::bone_quaternion_normalize(局部, 局部);
+                                for (std::size_t 分量 = 0; 分量 < 4; ++分量)
+                                    目标世界[基址 + 分量] = 目标当前世界[分量];
+                            }
+                            else
+                            {
+                                //未映射骨：保持绑定局部旋转
+                                SilverEngine::detail::bone_quaternion_normalize(
+                                    节点->bind_rotation, 局部);
+                                if (节点->parent >= 0 && static_cast<std::uint32_t>(节点->parent) < 骨)
+                                    SilverEngine::detail::bone_quaternion_multiply(
+                                        &目标世界[static_cast<std::size_t>(节点->parent) * 4u],
+                                        局部, &目标世界[基址]);
+                                else
+                                    for (std::size_t 分量 = 0; 分量 < 4; ++分量)
+                                        目标世界[基址 + 分量] = 局部[分量];
+                                SilverEngine::detail::bone_quaternion_normalize(
+                                    &目标世界[基址], &目标世界[基址]);
+                            }
+                            目标姿态.rotation_set(骨, 局部);
+                        }
+                        已写入 = renderer.animation().actor_palette_write(player_palette_offset,
+                            player_skeleton, 目标姿态);
                     }
-                    已写入 = renderer.animation().actor_palette_write(player_palette_offset,
-                        player_skeleton, 姿态);
                 }
             }
             //重定向不可用：沿用引擎原生采样

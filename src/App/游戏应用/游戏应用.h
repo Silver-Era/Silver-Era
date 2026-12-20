@@ -164,11 +164,15 @@ namespace SilverEra
         std::uint32_t player_palette_offset = 调色板偏移无效;
         //玩家当前动作已播放时间（秒，循环播放）
         float player_clip_time = 0.0f;
-        //动作重定向：每骨骼静置扭转偏移四元数（每骨骼 4 项；空 = 未加载）
-        std::vector<float> player_retarget_offset{};
-        //动作重定向：每骨骼父偏移的逆四元数（每骨骼 4 项）
-        std::vector<float> player_retarget_parent_inverse{};
-        //动作重定向是否可用（偏移表与骨架匹配成功）
+        //动作源骨架（动作 FBX 自带骨架，用于采样动作姿态；空 = 未加载）
+        std::shared_ptr<const SilverEngine::Animation_Skeleton> player_source_skeleton{};
+        //动作重定向：目标骨骼 → 源骨骼下标映射（调色板偏移无效标记 = 未映射，保持绑定姿态）
+        std::vector<std::uint32_t> player_retarget_source{};
+        //动作重定向：源骨架绑定姿态世界旋转（每骨骼 4 项）
+        std::vector<float> player_source_rest_world{};
+        //动作重定向：目标骨架绑定姿态世界旋转（每骨骼 4 项）
+        std::vector<float> player_target_rest_world{};
+        //动作重定向是否可用（源骨架与骨骼映射构建成功）
         bool player_retarget_ready = false;
         //已推进帧数
         std::uint64_t frame_index = 0;
