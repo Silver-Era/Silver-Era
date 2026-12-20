@@ -156,9 +156,9 @@ namespace SilverEra
         std::uint32_t player_bone_count = 0;
         //玩家角色骨架资产（空 = 未加载或退回静态绘制）
         std::shared_ptr<const SilverEngine::Animation_Skeleton> player_skeleton{};
-        //玩家角色动作片段：0 待机 / 1 行走 / 2 奔跑 / 3 跳跃（空 = 无该动作）
-        std::shared_ptr<const SilverEngine::Animation_Clip> player_clips[4]{};
-        //玩家角色当前动作下标（0 待机 / 1 行走 / 2 奔跑 / 3 跳跃）
+        //玩家角色动作片段：0 待机 / 1 行走 / 2 慢跑 / 3 快跑 / 4 跳跃（空 = 无该动作）
+        std::shared_ptr<const SilverEngine::Animation_Clip> player_clips[5]{};
+        //玩家角色当前动作下标（0 待机 / 1 行走 / 2 慢跑 / 3 快跑 / 4 跳跃）
         std::uint32_t player_clip_index = 0;
         //玩家角色演员调色板起始条目（调色板无效标记 = 未分配）
         std::uint32_t player_palette_offset = 调色板偏移无效;
@@ -229,6 +229,12 @@ namespace SilverEra
         bool f5_held = false;
         //空格上一帧按住状态（跳跃按下沿判定，避免长按自动连跳）
         bool space_held = false;
+        //Shift 上一帧按住状态（双击按下沿判定用）
+        bool shift_held = false;
+        //距上次 Shift 按下的时间（秒；用于双击窗口判定）
+        float shift_tap_timer = 1.0f;
+        //快跑进行中（双击 Shift 后按住置位，松开 Shift 清除）
+        bool sprint_active = false;
         //跳跃动作进行中（仅主动起跳时置位，落地清除，不再因离地自动播放跳跃）
         bool jump_active = false;
         //ESC 上一帧按住状态（菜单切换用）

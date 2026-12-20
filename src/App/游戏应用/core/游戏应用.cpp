@@ -1735,8 +1735,8 @@ namespace SilverEra
         }
         /*
         动作状态机
-        仅主动起跳（空格按下沿触发）时播放跳跃并持续到落地；其余时间按水平速度选待机 / 行走 / 奔跑
-        （Shift 奔跑），离地（走下坡 / 坠落）不再自动播放跳跃；目标动作缺失时回落待机。
+        仅主动起跳（空格按下沿触发）时播放跳跃并持续到落地；其余时间按水平速度选待机 / 行走 / 慢跑 / 快跑
+        （Shift 慢跑、双击 Shift 后按住快跑），离地（走下坡 / 坠落）不再自动播放跳跃；目标动作缺失时回落待机。
         切换动作时重置播放时间，避免跳帧。
         */
         {
@@ -1749,12 +1749,12 @@ namespace SilverEra
                     jump_active = false;
                 const float 水平速度 = std::sqrt(动画状态.velocity[0] * 动画状态.velocity[0]
                     + 动画状态.velocity[2] * 动画状态.velocity[2]);
-                const bool 奔跑 = 输入.键按住(SilverEngine::INPUT_KEY_LSHIFT)
+                const bool 奔跑键 = 输入.键按住(SilverEngine::INPUT_KEY_LSHIFT)
                     || 输入.键按住(SilverEngine::INPUT_KEY_RSHIFT);
                 if (jump_active)
-                    下一动作 = 3;
+                    下一动作 = 4;
                 else if (水平速度 > 0.5f)
-                    下一动作 = 奔跑 ? 2 : 1;
+                    下一动作 = sprint_active ? 3 : (奔跑键 ? 2 : 1);
                 else
                     下一动作 = 0;
             }
@@ -1766,7 +1766,7 @@ namespace SilverEra
                 player_clip_index = 下一动作;
                 player_clip_time = 0.0f;
                 //动作切换日志（便于核对状态机切换时机）
-                const char* 动作名称[4] = { "idle", "walk", "run", "jump" };
+                const char* 动作名称[5] = { "idle", "walk", "jog", "sprint", "jump" };
                 SilverEngine::logger.info("玩家动作：切换为 {}", 动作名称[player_clip_index]);
             }
             player_clip_time += dt;
@@ -2253,13 +2253,33 @@ namespace SilverEra
         }
     }
 
-    void 游戏应用::player_control(float)
+    void 游戏应用::player_control(float dt)
     {
         //玩家或输入不可用则不驱动
         if (玩家 == nullptr || !输入.可用())
             return;
 
         玩家状态& state = 玩家->状态获取();
+
+        //Shift 双击检测：快速连按两次后按住进入快跑，松开 Shift 复位
+        const bool 奔跑键 = 输入.键按住(SilverEngine::INPUT_KEY_LSHIFT)
+            || 输入.键按住(SilverEngine::INPUT_KEY_RSHIFT);
+        if (奔跑键 && !shift_held)
+        {
+            //距上次按下在双击窗口内则进入快跑
+            if (shift_tap_timer <= 0.4f)
+                sprint_active = true;
+            shift_tap_timer = 0.0f;
+        }
+        else
+            shift_tap_timer += dt;
+        //松开 Shift 即退出快跑
+        if (!奔跑键)
+            sprint_active = false;
+        //计时封顶，避免长时间未按后累积
+        if (shift_tap_timer > 1.0f)
+            shift_tap_timer = 1.0f;
+        shift_held = 奔跑键;
 
         //鼠标视角：消费按渲染帧累计的指针增量（与渲染帧率解耦）
         const bool look_available = 视角可用();
@@ -2301,10 +2321,9 @@ namespace SilverEra
             const float sin_yaw = std::sin(state.yaw);
             const float cos_yaw = std::cos(state.yaw);
             //前 = (-sin, 0, -cos)，右 = (cos, 0, -sin)
-            //Shift 奔跑：移动速度提升 1.6 倍（对应 run 动作）
-            const bool 奔跑 = 输入.键按住(SilverEngine::INPUT_KEY_LSHIFT)
-                || 输入.键按住(SilverEngine::INPUT_KEY_RSHIFT);
-            const float speed = 玩法参数获取().玩家移动速度 * (奔跑 ? 1.6f : 1.0f);
+            //移动速度倍率：普通 Shift 慢跑 ×1.3，双击 Shift 后按住快跑 ×1.8
+            const float 速度倍率 = sprint_active ? 1.8f : (奔跑键 ? 1.3f : 1.0f);
+            const float speed = 玩法参数获取().玩家移动速度 * 速度倍率;
             const float velocity_x = (-sin_yaw * norm_forward + cos_yaw * norm_right) * speed;
             const float velocity_z = (-cos_yaw * norm_forward - sin_yaw * norm_right) * speed;
             玩家->速度设置(velocity_x, state.velocity[1], velocity_z);
@@ -2714,10 +2733,10 @@ namespace SilverEra
         无法按轨道名直接采样；改为按人形部位映射骨骼，用「源世界旋转增量 × 目标静置世界旋转」
         重定向到目标骨架（详见 动作重定向构建 与 玩家模型绘制）。
         */
-        //全部动作片段：待机 / 行走 / 奔跑 / 跳跃
-        const char* 动作名[4] = { "idle", "walk", "run", "jump" };
+        //全部动作片段：待机 / 行走 / 慢跑 / 快跑 / 跳跃
+        const char* 动作名[5] = { "idle", "walk", "jog", "sprint", "jump" };
         const 计时时钟::time_point 动画开始 = 计时时钟::now();
-        for (std::size_t 动作 = 0; 动作 < 4; ++动作)
+        for (std::size_t 动作 = 0; 动作 < 5; ++动作)
         {
             const std::filesystem::path 动作路径 =
                 std::filesystem::path(u8"models/player/guanxingcai/motions/")
@@ -2726,7 +2745,7 @@ namespace SilverEra
             std::shared_ptr<const SilverEngine::Animation_Clip> 片段{};
             if (SilverEngine::fbx_animation_load(动画路径, 0, 片段) && 片段 != nullptr)
             {
-                //首个成功动作的骨架作为动作源骨架（四个动作同源同骨架）
+                //首个成功动作的骨架作为动作源骨架（全部动作同源同骨架）
                 if (player_source_skeleton == nullptr)
                 {
                     SilverEngine::Skeleton_Asset 源骨架{};
@@ -2777,7 +2796,8 @@ namespace SilverEra
 
         //演员调色板区间：骨架与至少一个动作齐备才分配，否则退回静态绘制
         const bool 有动作 = player_clips[0] != nullptr || player_clips[1] != nullptr
-            || player_clips[2] != nullptr || player_clips[3] != nullptr;
+            || player_clips[2] != nullptr || player_clips[3] != nullptr
+            || player_clips[4] != nullptr;
         if (player_skeleton != nullptr && 有动作)
         {
             std::uint32_t 偏移 = 0;
@@ -2790,7 +2810,7 @@ namespace SilverEra
             else
             {
                 //分配失败即放弃动画链路，避免每帧无效写入
-                for (std::size_t 动作 = 0; 动作 < 4; ++动作)
+                for (std::size_t 动作 = 0; 动作 < 5; ++动作)
                     player_clips[动作].reset();
                 SilverEngine::logger.warn("玩家模型：调色板区间分配失败（骨骼 {}），退回静态绘制",
                     player_skeleton->bone_count());
@@ -2893,7 +2913,8 @@ namespace SilverEra
         }
 
         const bool 动画启用 = player_clips[0] != nullptr || player_clips[1] != nullptr
-            || player_clips[2] != nullptr || player_clips[3] != nullptr;
+            || player_clips[2] != nullptr || player_clips[3] != nullptr
+            || player_clips[4] != nullptr;
         SilverEngine::logger.info(
             "玩家模型：已加载（缩放 {:.2f}，脚底偏移 {:.2f}，蒙皮 {}，骨骼 {}，动画 {}，耗时 {:.1f} ms）",
             player_model_scale, player_model_foot_offset, 蒙皮 ? "是" : "否", 骨骼数,
