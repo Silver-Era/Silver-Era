@@ -57,16 +57,18 @@ namespace SilverEra
         */
         bool 蒙皮网格清洗构建(SilverEngine::Renderer& renderer, const std::string& 路径,
             SilverEngine::Mesh_Handle& 网格输出, bool* 蒙皮输出, std::uint32_t* 骨骼数输出,
-            float 渲染最小[3], float 渲染最大[3])
+            float 渲染最小[3], float 渲染最大[3],
+            std::vector<std::string>* 材质名输出 = nullptr)
         {
             SilverEngine::Fbx_Asset 资产{};
             SilverEngine::Fbx_Load_Options 选项{};
             if (!SilverEngine::Fbx_Loader::load_file(路径, 资产, 选项))
                 return false;
 
-            //合并全部蒙皮图元
+            //合并全部蒙皮图元（记录每三角形材质槽，供分段绘制）
             SilverEngine::Skinned_Mesh_Data 数据{};
             std::vector<std::uint32_t> 原索引;
+            std::vector<std::uint32_t> 原材质;
             for (const SilverEngine::Fbx_Mesh& 网格项 : 资产.meshes)
             {
                 for (const SilverEngine::Fbx_Primitive& 图元 : 网格项.primitives)
@@ -77,8 +79,16 @@ namespace SilverEra
                     const std::uint32_t 基址 = static_cast<std::uint32_t>(数据.vertices.size());
                     数据.vertices.insert(数据.vertices.end(),
                         图元.skinned_vertices.begin(), 图元.skinned_vertices.end());
-                    for (std::uint32_t 索引 : 图元.data.indices)
-                        原索引.push_back(索引 + 基址);
+                    //材质槽（无材质按 0）
+                    const std::uint32_t 材质槽 = 图元.material >= 0
+                        ? static_cast<std::uint32_t>(图元.material) : 0u;
+                    for (std::size_t 起 = 0; 起 + 2 < 图元.data.indices.size(); 起 += 3)
+                    {
+                        原索引.push_back(图元.data.indices[起] + 基址);
+                        原索引.push_back(图元.data.indices[起 + 1] + 基址);
+                        原索引.push_back(图元.data.indices[起 + 2] + 基址);
+                        原材质.push_back(材质槽);
+                    }
                 }
             }
             //无蒙皮顶点直接失败
@@ -114,15 +124,18 @@ namespace SilverEra
             //过滤跨两脚中线且低于脚踝的连桥三角面（与 Unity 侧清洗口径一致）
             std::vector<std::uint32_t> 保留索引;
             保留索引.reserve(原索引.size());
+            std::vector<std::uint32_t> 保留材质;
+            保留材质.reserve(原材质.size());
             std::size_t 剔除数 = 0;
-            if (有脚)
+            for (std::size_t 三角形 = 0; 三角形 * 3 + 2 < 原索引.size(); ++三角形)
             {
-                const float 中线x = (左脚x + 右脚x) * 0.5f;
-                const float 半间距 = std::abs(左脚x - 右脚x) * 0.5f;
-                const float 脚踝y = std::min(左脚y, 右脚y);
-                const float 边距 = 半间距 * 0.2f;
-                for (std::size_t 起 = 0; 起 + 2 < 原索引.size(); 起 += 3)
+                const std::size_t 起 = 三角形 * 3;
+                if (有脚)
                 {
+                    const float 中线x = (左脚x + 右脚x) * 0.5f;
+                    const float 半间距 = std::abs(左脚x - 右脚x) * 0.5f;
+                    const float 脚踝y = std::min(左脚y, 右脚y);
+                    const float 边距 = 半间距 * 0.2f;
                     const SilverEngine::Skinned_Vertex& a = 数据.vertices[原索引[起]];
                     const SilverEngine::Skinned_Vertex& b = 数据.vertices[原索引[起 + 1]];
                     const SilverEngine::Skinned_Vertex& c = 数据.vertices[原索引[起 + 2]];
@@ -141,13 +154,12 @@ namespace SilverEra
                             continue;
                         }
                     }
-                    保留索引.push_back(原索引[起]);
-                    保留索引.push_back(原索引[起 + 1]);
-                    保留索引.push_back(原索引[起 + 2]);
                 }
+                保留索引.push_back(原索引[起]);
+                保留索引.push_back(原索引[起 + 1]);
+                保留索引.push_back(原索引[起 + 2]);
+                保留材质.push_back(原材质[三角形]);
             }
-            else
-                保留索引 = 原索引;
             数据.indices = std::move(保留索引);
 
             /*
@@ -222,17 +234,37 @@ namespace SilverEra
                 }
             }
 
-            //创建蒙皮网格（整段单分段，材质由绘制侧单材质覆盖）
+            //按材质槽把连续三角形合并为分段（多材质模型各段使用各自材质）
             const std::uint32_t 骨骼数 = static_cast<std::uint32_t>(资产.bones.size());
-            SilverEngine::Mesh_Section 分段{};
-            分段.first_index = 0;
-            分段.index_count = static_cast<std::uint32_t>(数据.indices.size());
-            分段.material = 0;
-            if (!renderer.resource().mesh_load_skinned_sections(网格输出, 数据, &分段, 1, 骨骼数))
+            std::vector<SilverEngine::Mesh_Section> 分段集合;
+            for (std::size_t 三角形 = 0; 三角形 < 保留材质.size(); ++三角形)
+            {
+                //与上一段材质不同则新开分段
+                if (分段集合.empty() || 分段集合.back().material != 保留材质[三角形])
+                {
+                    SilverEngine::Mesh_Section 分段{};
+                    分段.first_index = static_cast<std::uint32_t>(三角形 * 3u);
+                    分段.index_count = 0;
+                    分段.material = 保留材质[三角形];
+                    分段集合.push_back(分段);
+                }
+                分段集合.back().index_count += 3u;
+            }
+            if (分段集合.empty())
+                return false;
+            if (!renderer.resource().mesh_load_skinned_sections(网格输出, 数据,
+                分段集合.data(), static_cast<std::uint32_t>(分段集合.size()), 骨骼数))
                 return false;
 
-            SilverEngine::logger.info("玩家模型：网格清洗剔除连桥三角面 {} 个，保留 {} 个",
-                剔除数, 数据.indices.size() / 3u);
+            //材质名（按材质槽顺序输出，供贴图映射）
+            if (材质名输出 != nullptr)
+            {
+                材质名输出->clear();
+                for (const SilverEngine::Fbx_Material& 材质项 : 资产.materials)
+                    材质名输出->push_back(材质项.name);
+            }
+            SilverEngine::logger.info("玩家模型：网格清洗剔除连桥三角面 {} 个，保留 {} 个，分段 {}",
+                剔除数, 数据.indices.size() / 3u, 分段集合.size());
             if (蒙皮输出 != nullptr)
                 *蒙皮输出 = true;
             if (骨骼数输出 != nullptr)
@@ -2689,12 +2721,14 @@ namespace SilverEra
         float 清洗最小[3] = { 0.0f, 0.0f, 0.0f };
         float 清洗最大[3] = { 0.0f, 0.0f, 0.0f };
         bool 清洗成功 = false;
+        //FBX 材质槽名称（按槽顺序，用于服装贴图映射）
+        std::vector<std::string> 材质名;
         /*
         优先走网格清洗构建（合并蒙皮图元并剔除两鞋连桥三角面）；
         解析或创建失败时回落到引擎原生 FBX 网格加载，保证模型仍可显示。
         */
         清洗成功 = 蒙皮网格清洗构建(renderer, 模型路径, player_mesh, &蒙皮, &骨骼数,
-            清洗最小, 清洗最大);
+            清洗最小, 清洗最大, &材质名);
         if (!清洗成功)
         {
             SilverEngine::logger.warn("玩家模型：清洗网格构建失败，回落引擎原生加载");
@@ -2912,6 +2946,60 @@ namespace SilverEra
             player_material = 0;
         }
 
+        //分段材质：按 FBX 材质槽创建（槽 0 底模复用已创建材质，其余槽按名称加载服装贴图）
+        player_materials.clear();
+        if (player_material != 0 && !材质名.empty())
+        {
+            player_materials.assign(材质名.size(), player_material);
+            //服装材质名 → 贴图文件映射
+            const std::pair<const char*, const char*> 服装贴图[] = {
+                { "V1_Tshirt_v3_mat", "v1_tshirt.jpg" },
+                { "V1_CorsetA_mat", "v1_corset.jpg" },
+                { "V1_Shorts_mat", "v1_shorts.jpg" },
+                { "V1_LegRingA_mat", "v1_legring.jpg" },
+                { "V1_Socks_mat", "v1_socks.jpg" },
+                { "V1_Shoes_mat", "v1_shoes.jpg" },
+                { "V1_AccessoriesV1_mat", "v1_accessories.jpg" }
+            };
+            for (std::size_t 槽 = 0; 槽 < 材质名.size(); ++槽)
+            {
+                //底模槽保持肤色材质
+                if (槽 == 0 || 材质名[槽] == "tripo_mat")
+                    continue;
+                const char* 贴图文件 = nullptr;
+                for (const auto& 项 : 服装贴图)
+                {
+                    if (材质名[槽] == 项.first)
+                    {
+                        贴图文件 = 项.second;
+                        break;
+                    }
+                }
+                //未识别的材质槽沿用底模材质
+                if (贴图文件 == nullptr)
+                    continue;
+                const std::string 服装贴图路径 = 路径文本(资产路径(
+                    std::filesystem::path(u8"models/player/guanxingcai/textures/") / 贴图文件));
+                std::uint64_t 服装贴图句柄 = 0;
+                if (!renderer.resource().texture_load_file(服装贴图句柄, 服装贴图路径))
+                {
+                    SilverEngine::logger.warn("玩家模型：服装贴图加载失败 {}（材质 {}）",
+                        服装贴图路径, 材质名[槽]);
+                    continue;
+                }
+                SilverEngine::Material_Data 服装材质 = 材质;
+                服装材质.texture = 服装贴图句柄;
+                //服装无粗糙度贴图，清空以沿用标量粗糙度
+                服装材质.roughness_texture = 0;
+                SilverEngine::Material_Handle 服装句柄 = 0;
+                if (renderer.resource().material_load(服装句柄, 服装材质))
+                    player_materials[槽] = 服装句柄;
+                else
+                    SilverEngine::logger.warn("玩家模型：服装材质创建失败（材质 {}）", 材质名[槽]);
+            }
+            SilverEngine::logger.info("玩家模型：分段材质 {} 槽", player_materials.size());
+        }
+
         const bool 动画启用 = player_clips[0] != nullptr || player_clips[1] != nullptr
             || player_clips[2] != nullptr || player_clips[3] != nullptr
             || player_clips[4] != nullptr;
@@ -3075,7 +3163,13 @@ namespace SilverEra
             if (已写入)
             {
                 //蒙皮绘制：调色板区间作为 set0 binding5 起点；材质走分段重载
-                if (player_material != 0)
+                if (!player_materials.empty())
+                {
+                    renderer.resource().mesh_draw_skinned_sections(player_mesh, 变换,
+                        player_palette_offset, player_materials.data(),
+                        static_cast<std::uint32_t>(player_materials.size()), nullptr);
+                }
+                else if (player_material != 0)
                 {
                     const SilverEngine::Material_Handle 材质[1] = { player_material };
                     renderer.resource().mesh_draw_skinned_sections(player_mesh, 变换,
@@ -3087,7 +3181,13 @@ namespace SilverEra
             }
         }
 
-        //静态回落：有材质走分段绘制（FBX 多材质段统一回落本材质）
+        //静态回落：有材质走分段绘制（多材质段按槽绑定各自材质）
+        if (!player_materials.empty())
+        {
+            renderer.resource().mesh_draw_sections(player_mesh, 变换,
+                player_materials.data(), static_cast<std::uint32_t>(player_materials.size()));
+            return;
+        }
         if (player_material != 0)
         {
             const SilverEngine::Material_Handle 材质[1] = { player_material };

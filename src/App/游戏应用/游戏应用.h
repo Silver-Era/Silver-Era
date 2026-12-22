@@ -136,6 +136,8 @@ namespace SilverEra
         SilverEngine::Mesh_Handle player_mesh = 0;
         //玩家角色模型材质句柄（0 = 未加载）
         SilverEngine::Material_Handle player_material = 0;
+        //玩家角色分段材质列表（按网格材质槽顺序；空 = 单材质回落）
+        std::vector<SilverEngine::Material_Handle> player_materials{};
         //玩家模型基础色贴图句柄
         std::uint64_t player_base_texture = 0;
         //玩家模型法线贴图句柄
