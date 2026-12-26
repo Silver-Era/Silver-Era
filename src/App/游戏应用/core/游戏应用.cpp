@@ -50,6 +50,72 @@ namespace SilverEra
     namespace
     {
         /*
+        裁剪动作尾段停顿
+        部分动作（如截短后的疾跑）关键帧已只保留前段，但 FBX 时长仍为原始长度，
+        加载后尾部是重复末帧的静止保持；按轨道尾段重复值计算真实运动结束时间并裁剪，
+        避免循环播放时在末帧长时间停顿。无尾段停顿的动作不受影响。
+        */
+        void 动作片段裁剪尾段停顿(SilverEngine::Animation_Clip& 片段)
+        {
+            //空片段或非法时长直接返回
+            if (片段.tracks.empty() || !(片段.duration > 0.0f))
+                return;
+            float 有效结束 = 0.0f;
+            bool 有运动轨道 = false;
+            for (const SilverEngine::Animation_Track& 轨道 : 片段.tracks)
+            {
+                //单关键帧轨道不参与判定
+                if (轨道.keys.size() < 2)
+                    continue;
+                const SilverEngine::Animation_Key& 末帧 = 轨道.keys.back();
+                //从末尾向前找最后一个与末帧不同的关键帧
+                std::size_t 最后变化 = 轨道.keys.size();
+                for (std::size_t i = 轨道.keys.size() - 1; i > 0; --i)
+                {
+                    const SilverEngine::Animation_Key& 键 = 轨道.keys[i - 1];
+                    bool 相同 = true;
+                    for (int 分量 = 0; 分量 < 4; ++分量)
+                    {
+                        if (std::abs(键.value[分量] - 末帧.value[分量]) > 1e-4f)
+                        {
+                            相同 = false;
+                            break;
+                        }
+                    }
+                    if (!相同)
+                    {
+                        最后变化 = i - 1;
+                        break;
+                    }
+                }
+                //全程恒定轨道跳过
+                if (最后变化 >= 轨道.keys.size())
+                    continue;
+                有运动轨道 = true;
+                //末帧之前仍在变化：无尾段停顿，保持原时长
+                if (最后变化 + 1 >= 轨道.keys.size() - 1)
+                {
+                    有效结束 = 片段.duration;
+                    break;
+                }
+                //尾段从末帧首次重复出现开始，该时刻即真实运动结束
+                const float 保持起点 = 轨道.keys[最后变化 + 1].time;
+                if (保持起点 > 有效结束)
+                    有效结束 = 保持起点;
+            }
+            //没有可判定的运动或没有明显停顿不裁剪（至少 0.05 秒）
+            if (!有运动轨道 || 有效结束 <= 0.0f || 有效结束 >= 片段.duration - 0.05f)
+                return;
+            //裁掉超过有效结束的关键帧，保持片段时长覆盖全部关键帧
+            for (SilverEngine::Animation_Track& 轨道 : 片段.tracks)
+            {
+                while (轨道.keys.size() > 1 && 轨道.keys.back().time > 有效结束 + 1e-4f)
+                    轨道.keys.pop_back();
+            }
+            片段.duration = 有效结束;
+        }
+
+        /*
         蒙皮网格清洗构建
         从 FBX 资产合并全部蒙皮图元，剔除横跨两脚中线且低于脚踝的连桥三角面
         （模型原始网格自带 25 个跨脚面，表现为两鞋之间一条黑杠），再创建蒙皮网格资源。
@@ -2811,10 +2877,12 @@ namespace SilverEra
                         }),
                     去位移片段->tracks.end());
                 const std::size_t 移除轨道数 = 原始轨道数 - 去位移片段->tracks.size();
+                //裁剪尾段静止保持（如截短后的疾跑），避免循环末尾长时间停在末帧
+                动作片段裁剪尾段停顿(*去位移片段);
                 player_clips[动作] = 去位移片段;
                 SilverEngine::logger.info(
                     "玩家模型：动作 {} 已加载（名 {}，时长 {:.2f} s，轨道 {}，移除位移轨道 {}）",
-                    动作名[动作], 片段->name, 片段->duration, 去位移片段->tracks.size(), 移除轨道数);
+                    动作名[动作], 片段->name, 去位移片段->duration, 去位移片段->tracks.size(), 移除轨道数);
             }
             else
                 SilverEngine::logger.warn("玩家模型：动作 {} 加载失败 {}", 动作名[动作], 动画路径);
