@@ -1337,6 +1337,8 @@ namespace SilverEra
         bool resumed_once = false;
         std::uint64_t paused_updates = 0;
         bool state_test_ok = false;
+        //恢复时刻（秒）：首帧加载耗时长时按恢复后重新计时，避免恢复瞬间直接触发退出检查
+        double 恢复时刻 = 0.0;
 
         //离屏抓图缓冲（诊断用；容量按当前窗口尺寸的 RGBA8 紧排）
         std::vector<std::uint8_t> 抓图像素;
@@ -1391,9 +1393,10 @@ namespace SilverEra
                         return 1;
                     }
                     resumed_once = true;
+                    恢复时刻 = elapsed;
                     state_set(应用状态::游戏中);
                 }
-                else if (resumed_once && elapsed > 0.60)
+                else if (resumed_once && elapsed > 恢复时刻 + 0.30)
                 {
                     //恢复后固定更新必须继续增长
                     if (update_count <= paused_updates)
@@ -2953,13 +2956,15 @@ namespace SilverEra
             player_materials.assign(材质名.size(), player_material);
             //服装材质名 → 贴图文件映射
             const std::pair<const char*, const char*> 服装贴图[] = {
-                { "V1_Tshirt_v3_mat", "v1_tshirt.jpg" },
-                { "V1_CorsetA_mat", "v1_corset.jpg" },
-                { "V1_Shorts_mat", "v1_shorts.jpg" },
-                { "V1_LegRingA_mat", "v1_legring.jpg" },
-                { "V1_Socks_mat", "v1_socks.jpg" },
-                { "V1_Shoes_mat", "v1_shoes.jpg" },
-                { "V1_AccessoriesV1_mat", "v1_accessories.jpg" }
+                { "V2_Tshirt_v2_mat", "v2_tshirt.jpg" },
+                { "V2_CorsetA_mat", "v2_corset.jpg" },
+                { "V2_Shorts_mat", "v2_shorts.jpg" },
+                { "V2_LegRingA_mat", "v2_legring.jpg" },
+                { "V2_Socks_mat", "v2_socks.jpg" },
+                { "V2_Shoes_mat", "v2_shoes.jpg" },
+                { "V2_AccessoriesV1_mat", "v2_accessories.jpg" },
+                { "V3_Necklace_AI_mat", "v3_necklace.jpg" },
+                { "V6_AccessoryAI_mat", "v6_accessory.jpg" }
             };
             for (std::size_t 槽 = 0; 槽 < 材质名.size(); ++槽)
             {
@@ -3017,12 +3022,12 @@ namespace SilverEra
             return;
 
         //变换：脚底贴玩家位置，按偏航旋转并统一缩放
-        //模型正面朝 -Z，与玩家前进方向（-Y 偏航下的 -Z）一致，无需额外朝向偏移
+        //模型正面朝 +Z，玩家前进方向为 -Z，需额外加 π 朝向偏移使正面朝向前进方向
         float 变换[16] = {};
         const float 位置[3] = { player_state.position[0],
             player_state.position[1] + player_model_foot_offset, player_state.position[2] };
         const float 缩放[3] = { player_model_scale, player_model_scale, player_model_scale };
-        transform_build(变换, 位置, player_state.yaw, 缩放);
+        transform_build(变换, 位置, player_state.yaw + 3.14159265f, 缩放);
         /*
         离屏取证取景（仅 --capture 生效）
         把模型摆到相机正前方固定距离并正面朝向相机，避免第三人称相机被地形遮挡，
