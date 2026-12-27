@@ -36,6 +36,14 @@ namespace SilverEra
         游戏设置 settings = 设置默认获取(config);
         ok = 检查(settings.分辨率宽度 == 1280 && settings.分辨率高度 == 720, "默认分辨率来自配置") && ok;
         ok = 检查(settings.多重采样 == 2 && !settings.垂直同步, "默认画质来自配置") && ok;
+        //画质档默认高（2），越界归一回落高
+        ok = 检查(settings.画质档 == 2, "默认画质档为高") && ok;
+        settings.画质档 = 9;
+        设置归一(settings);
+        ok = 检查(settings.画质档 == 2, "非法画质档回落高") && ok;
+        settings.画质档 = 1;
+        设置归一(settings);
+        ok = 检查(settings.画质档 == 1, "合法画质档保留") && ok;
 
         // 归一化
         settings.多重采样 = 3;
@@ -78,6 +86,7 @@ namespace SilverEra
         saved.亮度 = 1.3f;
         saved.帧率上限 = 144;
         saved.视角灵敏度 = 0.006f;
+        saved.画质档 = 1;
         ok = 检查(设置保存(test_path, saved), "设置保存成功") && ok;
 
         游戏设置 loaded{};
@@ -93,6 +102,7 @@ namespace SilverEra
         ok = 检查(loaded.亮度 == 1.3f, "往返亮度一致") && ok;
         ok = 检查(loaded.帧率上限 == 144, "往返帧率上限一致") && ok;
         ok = 检查(loaded.视角灵敏度 == 0.006f, "往返灵敏度一致") && ok;
+        ok = 检查(loaded.画质档 == 1, "往返画质档一致") && ok;
 
         // 缺失文件
         游戏设置 missing{};

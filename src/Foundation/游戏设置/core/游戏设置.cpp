@@ -28,6 +28,10 @@ namespace SilverEra
             && settings.多重采样 != 4 && settings.多重采样 != 8)
             settings.多重采样 = 4;
 
+        // 画质档仅支持 0 低 / 1 中 / 2 高
+        if (settings.画质档 > 2)
+            settings.画质档 = 2;
+
         // 视距钳制到 1..8
         if (settings.视距 < 1)
             settings.视距 = 1;
@@ -72,6 +76,7 @@ namespace SilverEra
         // 写入 JSON
         nlohmann::json root;
         root["msaa"] = settings.多重采样;
+        root["quality"] = settings.画质档;
         root["vsync"] = settings.垂直同步;
         root["view_distance"] = settings.视距;
         root["width"] = settings.分辨率宽度;
@@ -125,7 +130,7 @@ namespace SilverEra
 
         // 临时设置，全部字段合法后再提交
         游戏设置 loaded = settings;
-        for (const char* key : { "msaa", "width", "height", "view_distance", "fps_cap" })
+        for (const char* key : { "msaa", "quality", "width", "height", "view_distance", "fps_cap" })
         {
             // 存在但类型非法视为整体非法
             if (root.contains(key) && !root[key].is_number_unsigned())
@@ -151,6 +156,8 @@ namespace SilverEra
 
         if (root.contains("msaa"))
             loaded.多重采样 = root["msaa"].get<std::uint32_t>();
+        if (root.contains("quality"))
+            loaded.画质档 = root["quality"].get<std::uint32_t>();
         if (root.contains("vsync"))
             loaded.垂直同步 = root["vsync"].get<bool>();
         if (root.contains("view_distance"))

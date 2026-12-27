@@ -57,6 +57,8 @@ namespace SilverEra
         static void 分辨率点击(SilverEngine::Ui_Handle handle, void* user);
         // 亮度滑动
         static void 亮度变化(SilverEngine::Ui_Handle handle, float value, void* user);
+        // 画质档循环（低 / 中 / 高）
+        static void 画质点击(SilverEngine::Ui_Handle handle, void* user);
         // 灵敏度滑动
         static void 灵敏度变化(SilverEngine::Ui_Handle handle, float value, void* user);
         // 帧率上限循环
@@ -74,8 +76,8 @@ namespace SilverEra
         SilverEngine::Ui_Handle 页签[4] = {};
         // 显示页控件
         SilverEngine::Ui_Handle 显示页[6] = {};
-        // 画面页控件
-        SilverEngine::Ui_Handle 画面页[3] = {};
+        // 画面页控件（亮度标签/滑条/提示/画质档）
+        SilverEngine::Ui_Handle 画面页[4] = {};
         // 操作页控件
         SilverEngine::Ui_Handle 操作页[3] = {};
         // 帧率页控件

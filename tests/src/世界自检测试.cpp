@@ -5,6 +5,7 @@
 #include "World/区块/地形流式.h"
 #include "World/时间/世界时间.h"
 #include "World/光照/光照.h"
+#include "World/光照/天空盒.h"
 #include "World/性能/世界性能.h"
 #include "World/实体/实体.h"
 #include "World/实体/玩家.h"
@@ -40,16 +41,19 @@ TEST(SilverEra_World, 光照)
     EXPECT_TRUE(SilverEra::光照自检运行());
 }
 
-//二次元光照默认口径：高环境光低方向光、白天保持蓝天、黄昏偏暖、夜间压暗
+//二次元光照默认口径：白天明亮不过曝、夜间压暗、雾默认关闭、黄昏偏暖
 TEST(SilverEra_World, 光照二次元曲线)
 {
     const SilverEra::光照配置 默认{};
-    //高调平涂：白天环境光明显高于方向光
-    EXPECT_GT(默认.白天环境光, 默认.白天强度);
+    //白天主光与环境光均衡且总量受控（避免 AgX/后处理把地形与肤色洗白）
+    EXPECT_GT(默认.白天强度, 0.25f);
+    EXPECT_GT(默认.白天环境光, 0.20f);
+    EXPECT_LT(默认.白天强度 + 默认.白天环境光, 0.80f);
     //夜间显著压暗
     EXPECT_LT(默认.夜间环境光, 默认.白天环境光);
     EXPECT_LT(默认.夜间强度, 默认.白天强度);
-    //淡雾保持画面明快
+    //雾默认关闭：本版引擎雾分支会丢弃自发光，关闭以保住天空穹顶自发光
+    EXPECT_FALSE(默认.雾启用);
     EXPECT_LE(默认.雾密度, 0.0025f);
 
     float 正午色[3] = {};
@@ -89,6 +93,27 @@ TEST(SilverEra_World, 光照二次元曲线)
     SilverEra::光照采样(默认, 22.0f, 夜色, &夜强度, &夜环境, 夜天);
     EXPECT_LT(夜环境, 正午环境);
     EXPECT_LT(夜天[2], 正午天[2]);
+}
+
+//天空时段判定：按世界时刻归并白天 / 黄昏 / 夜晚并支持回绕
+TEST(SilverEra_World, 天空时段判定)
+{
+    using SilverEra::天空时段;
+    EXPECT_EQ(SilverEra::天空时段判定(0.0f), 天空时段::夜晚);
+    EXPECT_EQ(SilverEra::天空时段判定(4.99f), 天空时段::夜晚);
+    EXPECT_EQ(SilverEra::天空时段判定(5.0f), 天空时段::黄昏);
+    EXPECT_EQ(SilverEra::天空时段判定(7.99f), 天空时段::黄昏);
+    EXPECT_EQ(SilverEra::天空时段判定(8.0f), 天空时段::白天);
+    EXPECT_EQ(SilverEra::天空时段判定(12.0f), 天空时段::白天);
+    EXPECT_EQ(SilverEra::天空时段判定(15.99f), 天空时段::白天);
+    EXPECT_EQ(SilverEra::天空时段判定(16.0f), 天空时段::黄昏);
+    EXPECT_EQ(SilverEra::天空时段判定(18.99f), 天空时段::黄昏);
+    EXPECT_EQ(SilverEra::天空时段判定(19.0f), 天空时段::夜晚);
+    //跨日回绕：24 → 0（夜晚）、26 → 2（夜晚）、30 → 6（黄昏）、-1 → 23（夜晚）
+    EXPECT_EQ(SilverEra::天空时段判定(24.0f), 天空时段::夜晚);
+    EXPECT_EQ(SilverEra::天空时段判定(26.0f), 天空时段::夜晚);
+    EXPECT_EQ(SilverEra::天空时段判定(30.0f), 天空时段::黄昏);
+    EXPECT_EQ(SilverEra::天空时段判定(-1.0f), 天空时段::夜晚);
 }
 
 //世界性能自检

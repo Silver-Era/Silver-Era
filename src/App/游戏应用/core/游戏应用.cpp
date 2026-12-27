@@ -39,6 +39,7 @@
 #include "Gameplay/物品/初始物资.h"
 #include "World/地形/地形生成.h"
 #include "World/地形/生物群系.h"
+#include "World/光照/天空盒.h"
 #include "Foundation/资产路径/资产路径.h"
 #include "Foundation/玩法参数/玩法参数.h"
 #include "Presentation/外观/外观配置.h"
@@ -970,9 +971,9 @@ namespace SilverEra
         全局色阶量化 + 边缘光 + 硬边高光 + 偏冷暗部色调，作用于地形 / 水面 / 占位体；
         角色材质在加载时另有逐物体覆盖（见 玩家模型加载）。
         */
-        renderer.scene().toon_set(3, 0.30f);
-        renderer.scene().toon_shadow_tint_set(0.88f, 0.87f, 0.96f);
-        renderer.scene().toon_specular_set(0.20f);
+        renderer.scene().toon_set(4, 0.22f);
+        renderer.scene().toon_shadow_tint_set(0.78f, 0.80f, 1.00f);
+        renderer.scene().toon_specular_set(0.10f);
 
         //建立界面（准星、信息标签与主菜单）
         if (!界面.初始化(renderer.ui().ui_context(),
@@ -1056,6 +1057,53 @@ namespace SilverEra
             光照监视.记录();
         SilverEngine::logger.info("光照：光照配置{}（{}）", 光照已加载 ? "已加载" : "使用默认值",
             路径文本(光照路径));
+
+        /*
+        程序化天空穹顶（白天 / 黄昏 / 夜晚三套等距柱状贴图 + 球体 + 发光材质）
+        引擎天空盒通道在本版快照中采样方向恒定（整屏只取同一方向，无法呈现渐变与云层），
+        故改由游戏层用球体承载天空贴图：材质自发光近似无光照，绘制于场景最前且不写深度。
+        */
+        {
+            const 计时时钟::time_point 天空开始 = 计时时钟::now();
+            for (std::uint32_t 时段 = 0; 时段 < 3u; ++时段)
+            {
+                if (!天空穹顶贴图创建(renderer, static_cast<天空时段>(时段), sky_textures[时段]))
+                    SilverEngine::logger.warn("框架：天空穹顶贴图 {} 创建失败", 时段);
+            }
+            if (!renderer.resource().mesh_sphere_load(sky_dome_mesh, 1.0f, 32, 16))
+            {
+                SilverEngine::logger.warn("框架：天空穹顶网格创建失败");
+                sky_dome_mesh = 0;
+            }
+            for (std::uint32_t 时段 = 0; 时段 < 3u; ++时段)
+            {
+                if (sky_textures[时段] == 0 || sky_dome_mesh == 0)
+                    continue;
+                SilverEngine::Material_Data 天空材质{};
+                天空材质.texture = sky_textures[时段];
+                天空材质.tint_override = true;
+                //低反照率压低受光项，自发光（上限 8）按倍率补回贴图原色，避免法线与阴影导致天空明暗不均
+                for (int 分量 = 0; 分量 < 3; ++分量)
+                    天空材质.tint[分量] = 0.20f;
+                天空材质.emissive = 5.0f;
+                天空材质.toon_override = true;
+                天空材质.toon_steps = 0.0f;
+                天空材质.toon_rim = 0.0f;
+                天空材质.toon_specular = 0.0f;
+                天空材质.double_sided = true;
+                天空材质.depth_write = false;
+                if (!renderer.resource().material_load(sky_dome_materials[时段], 天空材质))
+                {
+                    SilverEngine::logger.warn("框架：天空穹顶材质 {} 创建失败", 时段);
+                    sky_dome_materials[时段] = 0;
+                }
+            }
+            SilverEngine::logger.info("框架：程序化天空穹顶已创建（{}，耗时 {:.1f} ms）",
+                sky_textures[0] && sky_textures[1] && sky_textures[2] ? "三套" : "部分",
+                毫秒差(天空开始, 计时时钟::now()));
+        }
+        //画质档（天空盒 / 描边 / 阴影分辨率）
+        画质应用();
 
         //世界钟：按玩法参数的一日时长与启动配置的起始时刻建立并应用首帧光照
         世界钟.初始化(玩法参数获取().世界一天秒数, config.起始时刻);
@@ -1790,6 +1838,7 @@ namespace SilverEra
                     光照.亮度倍率设置(设置.亮度);
                     config.帧率上限 = 设置.帧率上限;
                     玩家视角灵敏度设置(设置.视角灵敏度);
+                    画质应用();
                     设置面板.刷新();
                     //仅分辨率变化需要重建交换链
                     if (分辨率变化)
@@ -2519,10 +2568,11 @@ namespace SilverEra
             if (设置保存(设置文件路径(), 设置))
                 SilverEngine::logger.info("设置：已保存（分辨率/亮度/帧率/灵敏度即时生效，"
                     "MSAA/垂直同步重启后生效）");
-            //即时项：亮度、帧率上限、视角灵敏度
+            //即时项：亮度、帧率上限、视角灵敏度、画质档
             光照.亮度倍率设置(设置.亮度);
             config.帧率上限 = 设置.帧率上限;
             玩家视角灵敏度设置(设置.视角灵敏度);
+            画质应用();
             //分辨率变化立即应用，界面随后按新绘制区重建
             if (设置.分辨率宽度 != 旧宽 || 设置.分辨率高度 != 旧高)
                 窗口尺寸应用(设置.分辨率宽度, 设置.分辨率高度);
@@ -2622,6 +2672,26 @@ namespace SilverEra
                 return false;
             return true;
         };
+
+        //天空穹顶：绘制于场景最前（不写深度，后续地形与角色覆盖），低画质档跳过
+        if (设置.画质档 > 0u && sky_dome_mesh != 0)
+        {
+            const 天空时段 时段 = 天空时段判定(世界钟.时刻获取());
+            const SilverEngine::Material_Handle 天空材质 =
+                sky_dome_materials[static_cast<std::uint32_t>(时段)];
+            if (天空材质 != 0)
+            {
+                float 穹顶变换[16] = {};
+                const float 穹顶位置[3] = { camera_state.position[0],
+                    camera_state.position[1], camera_state.position[2] };
+                //半径 8：大于近平面且小于雾起始距离，避免天空被距离雾染色
+                const float 穹顶缩放[3] = { 8.0f, 8.0f, 8.0f };
+                transform_build(穹顶变换, 穹顶位置, 0.0f, 穹顶缩放);
+                renderer.resource().material_bind_set(天空材质);
+                renderer.resource().mesh_draw(sky_dome_mesh, 穹顶变换, nullptr);
+                renderer.resource().material_bind_set(0);
+            }
+        }
 
         //地形网格：按区块原点平移绘制
         const float unit_scale[3] = { 1.0f, 1.0f, 1.0f };
@@ -3005,12 +3075,13 @@ namespace SilverEra
         角色材质逐物体覆盖，避免受场景全局参数变化影响。
         */
         材质.toon_override = true;
-        材质.toon_steps = 3.0f;
-        材质.toon_rim = 0.40f;
-        材质.toon_specular = 0.25f;
-        材质.toon_shadow_tint[0] = 0.90f;
-        材质.toon_shadow_tint[1] = 0.88f;
-        材质.toon_shadow_tint[2] = 0.97f;
+        材质.toon_steps = 4.0f;
+        材质.toon_rim = 0.35f;
+        材质.toon_specular = 0.18f;
+        //肤色暗部偏暖玫红（参考二次元肤色通透感）
+        材质.toon_shadow_tint[0] = 1.00f;
+        材质.toon_shadow_tint[1] = 0.91f;
+        材质.toon_shadow_tint[2] = 0.93f;
         if (!renderer.resource().material_load(player_material, 材质))
         {
             SilverEngine::logger.warn("玩家模型：材质创建失败，改用纯色绘制");
@@ -3064,6 +3135,11 @@ namespace SilverEra
                 服装材质.texture = 服装贴图句柄;
                 //服装无粗糙度贴图，清空以沿用标量粗糙度
                 服装材质.roughness_texture = 0;
+                //服装暗部偏冷蓝紫，与暖色肤色形成冷暖对比
+                服装材质.toon_shadow_tint[0] = 0.90f;
+                服装材质.toon_shadow_tint[1] = 0.89f;
+                服装材质.toon_shadow_tint[2] = 0.98f;
+                服装材质.toon_rim = 0.28f;
                 SilverEngine::Material_Handle 服装句柄 = 0;
                 if (renderer.resource().material_load(服装句柄, 服装材质))
                     player_materials[槽] = 服装句柄;
@@ -3323,6 +3399,25 @@ namespace SilverEra
         }
         //交给光照系统统一写入场景（方向光/环境光/天空色/雾/点光源/补光）
         光照.应用(renderer, 世界钟, 玩家位置, 点光, 点光数量, 补光方向);
+    }
+
+    void 游戏应用::画质应用(void)
+    {
+        //档位未变化不重复下发
+        if (applied_quality == 设置.画质档)
+            return;
+        applied_quality = 设置.画质档;
+        //阴影分辨率：高 2048，中/低 1024
+        renderer.scene().shadow_resolution_set(设置.画质档 >= 2u ? 2048u : 1024u);
+        /*
+        反向外扩描边为全场景管线（含地形双面索引），开启会把地形外扩成整屏遮挡；
+        暂不启用全局描边，保持关闭（角色材质高光与边缘光负责轮廓分离）。
+        */
+        renderer.scene().outline_clear();
+        SilverEngine::logger.info("画质：档位 {}（天空盒 {}，阴影 {}）",
+            设置.画质档 == 0u ? "低" : (设置.画质档 == 1u ? "中" : "高"),
+            设置.画质档 > 0u ? "开" : "关",
+            设置.画质档 >= 2u ? 2048 : 1024);
     }
 
     void 游戏应用::transform_build(float out[16], const float position[3], float yaw,

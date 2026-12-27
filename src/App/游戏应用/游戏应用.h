@@ -112,6 +112,8 @@ namespace SilverEra
         void frame_draw(void);
         // 将世界钟推导的光照与清屏色写入渲染器
         void 世界光照明应用(void);
+        // 画质档应用（天空盒 / 描边 / 阴影分辨率按低中高档切换）
+        void 画质应用(void);
         // 玩家角色模型加载（首次启用时调用，失败保持方块占位）
         bool 玩家模型加载(void);
         // 玩家角色模型绘制（第三人称可见）
@@ -251,6 +253,14 @@ namespace SilverEra
         float frame_rate = 0.0f;
         //当前游戏设置
         游戏设置 设置{};
+        //程序化天空穹顶贴图句柄（白天 / 黄昏 / 夜晚）
+        std::uint64_t sky_textures[3] = { 0, 0, 0 };
+        //天空穹顶球体网格句柄
+        SilverEngine::Mesh_Handle sky_dome_mesh = 0;
+        //天空穹顶发光材质句柄（白天 / 黄昏 / 夜晚）
+        SilverEngine::Material_Handle sky_dome_materials[3] = { 0, 0, 0 };
+        //已应用的画质档（0xFFFFFFFF = 尚未应用）
+        std::uint32_t applied_quality = 0xFFFFFFFFu;
         //世界时间与天气
         世界时间 世界钟{};
         //光照系统（昼夜曲线/雾/点光源/方向光阴影）

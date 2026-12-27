@@ -28,6 +28,20 @@ namespace SilverEra
                 return std::string("帧率上限：不限制");
             return std::format("帧率上限：{} FPS", 上限);
         }
+
+        // 画质档文本
+        std::string 画质文本(std::uint32_t 档位)
+        {
+            switch (档位)
+            {
+            case 0:
+                return std::string("画质档：低（关闭天空盒 + 标准阴影）");
+            case 1:
+                return std::string("画质档：中（天空盒 + 标准阴影）");
+            default:
+                return std::string("画质档：高（天空盒 + 高清阴影）");
+            }
+        }
     }
 
     bool 设置界面::初始化(SilverEngine::Ui_Context* ui, float width, float height,
@@ -148,6 +162,10 @@ namespace SilverEra
             SilverEngine::Ui_Rect{ content_x, line_y + 78.0f * scale_y, content_w, 22.0f * scale_y },
             "拖动即时生效，保存后写入设置文件", 说明色);
         ui->text_halign_set(画面页[2], SilverEngine::Ui_Align::Center);
+        画面页[3] = ui->button_create(面板,
+            SilverEngine::Ui_Rect{ content_x, line_y + 118.0f * scale_y, content_w, 42.0f * scale_y },
+            画质文本(settings.画质档), &设置界面::画质点击, this, 页签底色);
+        ui->corner_radius_set(画面页[3], 8.0f * scale_x);
 
         // 操作页：视角灵敏度
         操作页[0] = ui->label_create(面板,
@@ -280,6 +298,7 @@ namespace SilverEra
         // 画面页
         ui->text_set(画面页[0], std::format("亮度：{:.2f}×", settings.亮度));
         ui->value_set(画面页[1], (settings.亮度 - 0.5f) / 1.0f);
+        ui->label_set(画面页[3], 画质文本(settings.画质档));
 
         // 操作页
         ui->text_set(操作页[0], std::format("视角灵敏度：{:.4f}", settings.视角灵敏度));
@@ -305,7 +324,7 @@ namespace SilverEra
         // 只有当前页的控件可见
         for (int index = 0; index < 6; ++index)
             控件显隐(显示页[index], 当前页 == 0);
-        for (int index = 0; index < 3; ++index)
+        for (int index = 0; index < 4; ++index)
             控件显隐(画面页[index], 当前页 == 1);
         for (int index = 0; index < 3; ++index)
             控件显隐(操作页[index], 当前页 == 2);
@@ -344,6 +363,7 @@ namespace SilverEra
                 控件显隐(handle, false);
             for (const SilverEngine::Ui_Handle handle : 画面页)
                 控件显隐(handle, false);
+            //画面页已含画质按钮，逐个隐藏完毕
             for (const SilverEngine::Ui_Handle handle : 操作页)
                 控件显隐(handle, false);
             for (const SilverEngine::Ui_Handle handle : 帧率页)
@@ -457,6 +477,16 @@ namespace SilverEra
         if (self == nullptr)
             return;
         self->settings.亮度 = 0.5f + value * 1.0f;
+        self->刷新();
+    }
+
+    void 设置界面::画质点击(SilverEngine::Ui_Handle, void* user)
+    {
+        // 循环 低(0) → 中(1) → 高(2)
+        设置界面* self = static_cast<设置界面*>(user);
+        if (self == nullptr)
+            return;
+        self->settings.画质档 = (self->settings.画质档 + 1u) % 3u;
         self->刷新();
     }
 
