@@ -2757,8 +2757,8 @@ namespace SilverEra
         //地形网格：按区块主导地貌绑定分区贴图材质（缺失时回落细节材质/纯区块色）
         const float 雪线 = 外观数值("地形.雪线高度", 78.0f);
         const float unit_scale[3] = { 1.0f, 1.0f, 1.0f };
-        //地表贴图整体偏暗，乘 1.55 提亮到参考图的明快草色
-        const float 白色贴图色[4] = { 1.55f, 1.55f, 1.55f, 1.0f };
+        //AI 重制地表贴图亮度已足够；略降红升蓝把偏黄绿草色校正为参考图的通透翠绿
+        const float 白色贴图色[4] = { 0.90f, 1.0f, 1.08f, 1.0f };
         for (const 区块坐标& key : 流式.区块集获取())
         {
             const SilverEngine::Mesh_Handle handle = 世界网格.网格获取(key);
@@ -3539,7 +3539,7 @@ namespace SilverEra
                 renderer.device().post_stage_param_set(1, 0.0f, 0.0f, 2.0f);
                 renderer.device().post_stage_param_set(2, 0.0f, 0.0f, 0.22f);
                 //分级调色：轻提饱和与轻微对比，保持二次元通透色彩
-                renderer.device().post_stage_param4_set(3, 0.0f, 0.94f, 1.0f, 1.15f);
+                renderer.device().post_stage_param4_set(3, 0.0f, 0.95f, 1.0f, 1.08f);
                 renderer.device().render_target_present_chain_set(post_targets, 4);
             }
             else
