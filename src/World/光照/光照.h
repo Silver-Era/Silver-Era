@@ -72,18 +72,18 @@ namespace SilverEra
         float 掉落物光高度偏移 = 0.3f;
         std::int32_t 掉落物光上限 = 4;
 
-        //方向光阴影
-        bool 阴影启用 = true;
+        //方向光阴影（引擎阴影 pass 对蒙皮网格解析错乱会产生巨大块状阴影，暂关闭；角色阴影由游戏层接触阴影承担）
+        bool 阴影启用 = false;
         std::uint32_t 阴影分辨率 = 2048;
         std::uint32_t 阴影级联数 = 2;
         float 阴影级联远缩放 = 2.0f;
-        float 阴影级联分界 = 40.0f;
-        float 阴影软度 = 0.60f;
-        float 阴影强度 = 0.80f;
-        float 阴影偏置 = 0.0035f;
-        float 阴影半范围 = 60.0f;
-        float 阴影近平面 = 0.1f;
-        float 阴影远平面 = 200.0f;
+        float 阴影级联分界 = 18.0f;
+        float 阴影软度 = 0.0f;
+        float 阴影强度 = 0.55f;
+        float 阴影偏置 = 0.012f;
+        float 阴影半范围 = 25.0f;
+        float 阴影近平面 = 1.0f;
+        float 阴影远平面 = 120.0f;
     };
 
     // 加载配置（缺失文件或非法项保留默认值；失败时仍保留默认配置）

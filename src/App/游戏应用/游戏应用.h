@@ -277,6 +277,9 @@ namespace SilverEra
         //地形细节材质与水面材质
         SilverEngine::Material_Handle terrain_material = 0;
         SilverEngine::Material_Handle water_material = 0;
+        //角色接触阴影贴图句柄（径向渐变 alpha）与材质句柄（Alpha 混合、不写深度）
+        std::uint64_t shadow_blob_texture = 0;
+        SilverEngine::Material_Handle shadow_blob_material = 0;
         //地貌分区贴图与材质（0 草地 / 1 土壤 / 2 岩石 / 3 沙地 / 4 雪地）
         std::uint64_t biome_textures[5] = { 0, 0, 0, 0, 0 };
         SilverEngine::Material_Handle biome_materials[5] = { 0, 0, 0, 0, 0 };

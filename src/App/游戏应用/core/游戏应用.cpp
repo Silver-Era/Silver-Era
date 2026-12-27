@@ -3282,6 +3282,8 @@ namespace SilverEra
             player_state.position[1] + player_model_foot_offset, player_state.position[2] };
         const float 缩放[3] = { player_model_scale, player_model_scale, player_model_scale };
         transform_build(变换, 位置, player_state.yaw + 3.14159265f, 缩放);
+        //接触阴影落点（默认玩家脚下；取证取景时跟随前置模型）
+        float 阴影锚点[3] = { 位置[0], 位置[1], 位置[2] };
         /*
         离屏取证取景（仅 --capture 生效）
         把模型摆到相机正前方固定距离并正面朝向相机，避免第三人称相机被地形遮挡，
@@ -3315,6 +3317,28 @@ namespace SilverEra
             //令模型正面指向相机（-前向）即可正对镜头
             const float 取景偏航 = std::atan2(-前向[0], -前向[2]);
             transform_build(变换, 取景位置, 取景偏航, 缩放);
+            for (int 分量 = 0; 分量 < 3; ++分量)
+                阴影锚点[分量] = 取景位置[分量];
+        }
+
+        /*
+        角色接触阴影：脚下径向渐变椭圆（Alpha 混合、不写深度）
+        贴在锚点所在列的地表顶面（地形高度 + 1）上方，先于角色绘制。
+        */
+        if (shadow_blob_material != 0 && cube_mesh != 0)
+        {
+            const std::int32_t 列x = static_cast<std::int32_t>(std::floor(阴影锚点[0]));
+            const std::int32_t 列z = static_cast<std::int32_t>(std::floor(阴影锚点[2]));
+            const float 地面y = static_cast<float>(地形高度生成(存档.种子, 列x, 列z)) + 1.0f;
+            float 阴影变换[16] = {};
+            const float 接触阴影位置[3] = { 阴影锚点[0], 地面y + 0.04f, 阴影锚点[2] };
+            const float 接触阴影缩放[3] = { 1.25f, 0.02f, 0.92f };
+            transform_build(阴影变换, 接触阴影位置, 0.0f, 接触阴影缩放);
+            renderer.resource().material_bind_set(shadow_blob_material);
+            //mesh_draw 的颜色参数覆盖材质色调（含 alpha），此处直接给近黑冷灰半透明阴影色
+            const float 接触阴影色[4] = { 0.03f, 0.04f, 0.06f, 0.85f };
+            renderer.resource().mesh_draw(cube_mesh, 阴影变换, 接触阴影色);
+            renderer.resource().material_bind_set(0);
         }
 
         /*
@@ -3517,8 +3541,8 @@ namespace SilverEra
         if (applied_quality == 设置.画质档)
             return;
         applied_quality = 设置.画质档;
-        //阴影分辨率：高 2048，中/低 1024
-        renderer.scene().shadow_resolution_set(设置.画质档 >= 2u ? 2048u : 1024u);
+        //阴影分辨率：高/中 2048，低 1024（引擎仅支持 512/1024/2048；当前方向光阴影已关闭，保留配置）
+        renderer.scene().shadow_resolution_set(设置.画质档 >= 1u ? 2048u : 1024u);
         /*
         反向外扩描边为全场景管线（含地形双面索引），开启会把地形外扩成整屏遮挡；
         暂不启用全局描边，保持关闭（角色材质高光与边缘光负责轮廓分离）。
@@ -3551,7 +3575,7 @@ namespace SilverEra
         SilverEngine::logger.info("画质：档位 {}（天空盒 {}，阴影 {}，后处理 {}）",
             设置.画质档 == 0u ? "低" : (设置.画质档 == 1u ? "中" : "高"),
             设置.画质档 > 0u ? "开" : "关",
-            设置.画质档 >= 2u ? 2048 : 1024,
+            设置.画质档 >= 1u ? 2048 : 1024,
             设置.画质档 > 0u ? "开" : "关");
     }
 
@@ -3619,11 +3643,67 @@ namespace SilverEra
                 water_material = 0;
             }
         }
-        SilverEngine::logger.info("渲染贴图：地形 {}，水面 {}，卡通渐变 {}，高光球 {}",
+        /*
+        角色接触阴影贴图与材质
+        引擎阴影 pass 会把蒙皮网格按静态顶点解析导致巨大块状阴影，方向光阴影已关闭，
+        改由脚下径向渐变椭圆承担角色接地阴影：64×64 RGBA，中心 alpha 1 向边缘平滑衰减到 0。
+        */
+        {
+            constexpr std::uint32_t 贴图边 = 64;
+            std::vector<std::uint8_t> 像素(static_cast<std::size_t>(贴图边) * 贴图边 * 4u, 0);
+            for (std::uint32_t y = 0; y < 贴图边; ++y)
+            {
+                for (std::uint32_t x = 0; x < 贴图边; ++x)
+                {
+                    const float u = (static_cast<float>(x) + 0.5f)
+                        / static_cast<float>(贴图边) * 2.0f - 1.0f;
+                    const float v = (static_cast<float>(y) + 0.5f)
+                        / static_cast<float>(贴图边) * 2.0f - 1.0f;
+                    const float 衰减 = std::max(0.0f, 1.0f - std::sqrt(u * u + v * v));
+                    const float 平滑 = 衰减 * 衰减 * (3.0f - 2.0f * 衰减);
+                    std::uint8_t* 目标 = 像素.data()
+                        + (static_cast<std::size_t>(y) * 贴图边 + x) * 4u;
+                    目标[0] = 255u;
+                    目标[1] = 255u;
+                    目标[2] = 255u;
+                    目标[3] = static_cast<std::uint8_t>(平滑 * 255.0f + 0.5f);
+                }
+            }
+            if (renderer.resource().texture_load(shadow_blob_texture, 像素.data(), 贴图边, 贴图边))
+            {
+                SilverEngine::Material_Data 材质{};
+                材质.texture = shadow_blob_texture;
+                材质.blend = SilverEngine::Blend_Mode::Alpha;
+                材质.depth_write = false;
+                //近黑冷灰软阴影，关闭卡通高光与边缘光，避免受光后发亮
+                材质.tint_override = true;
+                材质.tint[0] = 0.03f;
+                材质.tint[1] = 0.04f;
+                材质.tint[2] = 0.06f;
+                材质.tint[3] = 1.0f;
+                材质.toon_override = true;
+                材质.toon_steps = 0.0f;
+                材质.toon_rim = 0.0f;
+                材质.toon_specular = 0.0f;
+                if (!renderer.resource().material_load(shadow_blob_material, 材质))
+                {
+                    SilverEngine::logger.warn("渲染贴图：接触阴影材质创建失败");
+                    shadow_blob_material = 0;
+                }
+            }
+            else
+            {
+                shadow_blob_texture = 0;
+                SilverEngine::logger.warn("渲染贴图：接触阴影贴图创建失败");
+            }
+        }
+        SilverEngine::logger.info("渲染贴图：地形 {}，水面 {}，卡通渐变 {}，高光球 {}，接触阴影 {}",
             terrain_detail_texture ? "就绪" : "缺失", water_surface_texture ? "就绪" : "缺失",
-            toon_ramp_texture ? "就绪" : "缺失", sphere_map_texture ? "就绪" : "缺失");
+            toon_ramp_texture ? "就绪" : "缺失", sphere_map_texture ? "就绪" : "缺失",
+            shadow_blob_material != 0 ? "就绪" : "缺失");
         return terrain_detail_texture != 0 || water_surface_texture != 0
-            || toon_ramp_texture != 0 || sphere_map_texture != 0;
+            || toon_ramp_texture != 0 || sphere_map_texture != 0
+            || shadow_blob_material != 0;
     }
 
     bool 游戏应用::后处理初始化(void)
