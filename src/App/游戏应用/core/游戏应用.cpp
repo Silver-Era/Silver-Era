@@ -493,6 +493,55 @@ namespace SilverEra
             }
         }
 
+        //地貌贴图类别：0 草地 / 1 土壤 / 2 岩石 / 3 沙地 / 4 雪地
+        int 地貌贴图类别(地形类型 类型, float 高度, float 雪线)
+        {
+            if (高度 >= 雪线)
+                return 4;
+            switch (类型)
+            {
+            case 地形类型::雪峰:
+            case 地形类型::冰原:
+                return 4;
+            case 地形类型::沙滩:
+            case 地形类型::荒漠:
+                return 3;
+            case 地形类型::山地:
+            case 地形类型::高山:
+            case 地形类型::深谷:
+                return 2;
+            case 地形类型::高原:
+                return 1;
+            default:
+                return 0;
+            }
+        }
+
+        /*
+        区块主导地貌类别
+        与区块平滑配色同口径采样 4×4 个地形列，按多数票选出该区块使用的地表贴图类别；
+        同票时按「雪 > 岩石 > 沙 > 土 > 草」的优先级取更有辨识度的地貌。
+        */
+        int 区块地貌类别计算(std::uint64_t seed, const 区块坐标& key, float 雪线)
+        {
+            const std::int32_t origin_x = key.x * 区块边长;
+            const std::int32_t origin_z = key.z * 区块边长;
+            const std::int32_t 偏移[4] = { 2, 6, 10, 14 };
+            int 计数[5] = { 0, 0, 0, 0, 0 };
+            for (std::int32_t j = 0; j < 4; ++j)
+                for (std::int32_t i = 0; i < 4; ++i)
+                {
+                    const 地形列 column = 地形列生成(seed, origin_x + 偏移[i], origin_z + 偏移[j]);
+                    const int 类别 = 地貌贴图类别(column.类型, column.高度, 雪线);
+                    ++计数[类别];
+                }
+            int 最佳 = 0;
+            for (int 类 = 1; 类 < 5; ++类)
+                if (计数[类] >= 计数[最佳])
+                    最佳 = 类;
+            return 最佳;
+        }
+
         //世界重建耗时计时时钟（引擎时钟别名）
         using 计时时钟 = SilverEngine::Clock;
 
@@ -1102,6 +1151,8 @@ namespace SilverEra
                 sky_textures[0] && sky_textures[1] && sky_textures[2] ? "三套" : "部分",
                 毫秒差(天空开始, 计时时钟::now()));
         }
+        //渲染贴图（地形细节 / 水面 / 卡通渐变 / 高光球）
+        渲染贴图加载();
         //后处理链（泛光 + 分级调色）与画质档（天空盒 / 描边 / 阴影分辨率 / 后处理）
         后处理初始化();
         画质应用();
@@ -2324,6 +2375,7 @@ namespace SilverEra
 
         //清空旧配色缓存，随世界重建重新计算
         区块颜色缓存.clear();
+        区块地貌缓存.clear();
         //逐区块生成地形网格（资产优先，否则高度场生成）
         for (const 区块坐标& key : 流式.区块集获取())
         {
@@ -2702,8 +2754,11 @@ namespace SilverEra
             }
         }
 
-        //地形网格：按区块原点平移绘制
+        //地形网格：按区块主导地貌绑定分区贴图材质（缺失时回落细节材质/纯区块色）
+        const float 雪线 = 外观数值("地形.雪线高度", 78.0f);
         const float unit_scale[3] = { 1.0f, 1.0f, 1.0f };
+        //地表贴图整体偏暗，乘 1.55 提亮到参考图的明快草色
+        const float 白色贴图色[4] = { 1.55f, 1.55f, 1.55f, 1.0f };
         for (const 区块坐标& key : 流式.区块集获取())
         {
             const SilverEngine::Mesh_Handle handle = 世界网格.网格获取(key);
@@ -2732,13 +2787,37 @@ namespace SilverEra
             chunk_color[1] = 色迭代->second[1];
             chunk_color[2] = 色迭代->second[2];
             chunk_color[3] = 色迭代->second[3];
-            renderer.resource().mesh_draw(handle, chunk_transform, chunk_color);
+            //主导地貌贴图材质（按区块缓存）
+            auto 地貌迭代 = 区块地貌缓存.find(key);
+            if (地貌迭代 == 区块地貌缓存.end())
+            {
+                const int 类别 = 区块地貌类别计算(存档.种子, key, 雪线);
+                地貌迭代 = 区块地貌缓存.emplace(key, 类别).first;
+            }
+            const SilverEngine::Material_Handle 地貌材质 = biome_materials[地貌迭代->second];
+            if (地貌材质 != 0)
+            {
+                renderer.resource().material_bind_set(地貌材质);
+                renderer.resource().mesh_draw(handle, chunk_transform, 白色贴图色);
+                renderer.resource().material_bind_set(0);
+            }
+            else if (terrain_material != 0)
+            {
+                renderer.resource().material_bind_set(terrain_material);
+                renderer.resource().mesh_draw(handle, chunk_transform, chunk_color);
+                renderer.resource().material_bind_set(0);
+            }
+            else
+                renderer.resource().mesh_draw(handle, chunk_transform, chunk_color);
         }
 
         //海平面水面：按区块铺半透明水片（地形高于水面的部分自然遮挡）
         if (cube_mesh != 0)
         {
             const float 海平面 = 玩法参数获取().地形海平面;
+            //水面贴图材质：贴图自带冷蓝青波纹色，绘制色取白色与透明度
+            if (water_material != 0)
+                renderer.resource().material_bind_set(water_material);
             //水面片相对海平面的抬升（外观可配，避免与地形顶面 Z 冲突）
             const float 水面抬升 = 外观数值("地形.水面抬升", 0.06f);
             const SilverEngine::Ui_Color 水色 = 外观颜色("地形.水色",
@@ -2779,8 +2858,16 @@ namespace SilverEra
                 const float water_scale[3] = {
                     static_cast<float>(区块边长), 0.08f, static_cast<float>(区块边长) };
                 transform_build(water_transform, water_position, 0.0f, water_scale);
-                renderer.resource().mesh_draw(cube_mesh, water_transform, 水rgba);
+                if (water_material != 0)
+                {
+                    const float 水贴图色[4] = { 1.0f, 1.0f, 1.0f, 水色.a };
+                    renderer.resource().mesh_draw(cube_mesh, water_transform, 水贴图色);
+                }
+                else
+                    renderer.resource().mesh_draw(cube_mesh, water_transform, 水rgba);
             }
+            if (water_material != 0)
+                renderer.resource().material_bind_set(0);
         }
 
         //世界掉落物：小型旋转立方体
@@ -3091,6 +3178,8 @@ namespace SilverEra
         材质.toon_shadow_tint[0] = 1.00f;
         材质.toon_shadow_tint[1] = 0.91f;
         材质.toon_shadow_tint[2] = 0.93f;
+        //卡通明暗渐变贴图（替代硬色阶量化）
+        材质.toon_ramp_texture = toon_ramp_texture;
         if (!renderer.resource().material_load(player_material, 材质))
         {
             SilverEngine::logger.warn("玩家模型：材质创建失败，改用纯色绘制");
@@ -3110,6 +3199,7 @@ namespace SilverEra
                 { "V2_LegRingA_mat", "v2_legring.jpg" },
                 { "V2_Socks_mat", "v2_socks.jpg" },
                 { "V2_Shoes_mat", "v2_shoes.jpg" },
+                { "V6_Shoes_AI_mat", "v6_shoes.jpg" },
                 { "V2_AccessoriesV1_mat", "v2_accessories.jpg" },
                 { "V3_Necklace_AI_mat", "v3_necklace.jpg" },
                 { "V6_AccessoryAI_mat", "v6_accessory.jpg" }
@@ -3149,6 +3239,17 @@ namespace SilverEra
                 服装材质.toon_shadow_tint[1] = 0.89f;
                 服装材质.toon_shadow_tint[2] = 0.98f;
                 服装材质.toon_rim = 0.45f;
+                服装材质.toon_ramp_texture = toon_ramp_texture;
+                //配饰与鞋加算高光球（黑底白斑贴图，sphere_mode=2 加算）
+                const std::string 槽名 = 材质名[槽];
+                if (sphere_map_texture != 0
+                    && (槽名.find("Accessor") != std::string::npos
+                        || 槽名.find("Necklace") != std::string::npos
+                        || 槽名.find("Shoes") != std::string::npos))
+                {
+                    服装材质.sphere_texture = sphere_map_texture;
+                    服装材质.sphere_mode = 2;
+                }
                 SilverEngine::Material_Handle 服装句柄 = 0;
                 if (renderer.resource().material_load(服装句柄, 服装材质))
                     player_materials[槽] = 服装句柄;
@@ -3438,7 +3539,7 @@ namespace SilverEra
                 renderer.device().post_stage_param_set(1, 0.0f, 0.0f, 2.0f);
                 renderer.device().post_stage_param_set(2, 0.0f, 0.0f, 0.22f);
                 //分级调色：轻提饱和与轻微对比，保持二次元通透色彩
-                renderer.device().post_stage_param4_set(3, 0.0f, 0.92f, 1.0f, 1.22f);
+                renderer.device().post_stage_param4_set(3, 0.0f, 0.94f, 1.0f, 1.15f);
                 renderer.device().render_target_present_chain_set(post_targets, 4);
             }
             else
@@ -3452,6 +3553,77 @@ namespace SilverEra
             设置.画质档 > 0u ? "开" : "关",
             设置.画质档 >= 2u ? 2048 : 1024,
             设置.画质档 > 0u ? "开" : "关");
+    }
+
+    bool 游戏应用::渲染贴图加载(void)
+    {
+        const auto 加载贴图 = [this](const char* 文件名, std::uint64_t& 句柄) -> bool
+        {
+            const std::string 路径 = 路径文本(资产路径(std::filesystem::path(u8"textures") / 文件名));
+            if (!renderer.resource().texture_load_file(句柄, 路径))
+            {
+                SilverEngine::logger.warn("渲染贴图：加载失败 {}", 路径);
+                句柄 = 0;
+                return false;
+            }
+            return true;
+        };
+        加载贴图("terrain_detail.png", terrain_detail_texture);
+        加载贴图("water_surface.png", water_surface_texture);
+        加载贴图("toon_ramp.png", toon_ramp_texture);
+        加载贴图("sphere_map.png", sphere_map_texture);
+        //地形细节材质：中性亮灰贴图与区块色相乘，UV 按区块平铺 4 次
+        if (terrain_detail_texture != 0)
+        {
+            SilverEngine::Material_Data 材质{};
+            材质.texture = terrain_detail_texture;
+            材质.uv_scale[0] = 4.0f;
+            材质.uv_scale[1] = 4.0f;
+            if (!renderer.resource().material_load(terrain_material, 材质))
+            {
+                SilverEngine::logger.warn("渲染贴图：地形细节材质创建失败");
+                terrain_material = 0;
+            }
+        }
+        //地貌分区贴图材质：草地/土壤/岩石/沙地/雪地，UV 按区块平铺 4 次
+        {
+            const char* 地貌贴图名[5] = { "terrain_grass.png", "terrain_dirt.png",
+                "terrain_rock.png", "terrain_sand.png", "terrain_snow.png" };
+            for (int 类 = 0; 类 < 5; ++类)
+            {
+                if (!加载贴图(地貌贴图名[类], biome_textures[类]))
+                    continue;
+                SilverEngine::Material_Data 材质{};
+                材质.texture = biome_textures[类];
+                材质.uv_scale[0] = 4.0f;
+                材质.uv_scale[1] = 4.0f;
+                if (!renderer.resource().material_load(biome_materials[类], 材质))
+                {
+                    SilverEngine::logger.warn("渲染贴图：地貌材质 {} 创建失败", 地貌贴图名[类]);
+                    biome_materials[类] = 0;
+                }
+            }
+        }
+        //水面材质：冷蓝青波纹贴图，半透明混合、不写深度，UV 平铺 2 次
+        if (water_surface_texture != 0)
+        {
+            SilverEngine::Material_Data 材质{};
+            材质.texture = water_surface_texture;
+            材质.blend = SilverEngine::Blend_Mode::Alpha;
+            材质.depth_write = false;
+            材质.uv_scale[0] = 4.0f;
+            材质.uv_scale[1] = 4.0f;
+            if (!renderer.resource().material_load(water_material, 材质))
+            {
+                SilverEngine::logger.warn("渲染贴图：水面材质创建失败");
+                water_material = 0;
+            }
+        }
+        SilverEngine::logger.info("渲染贴图：地形 {}，水面 {}，卡通渐变 {}，高光球 {}",
+            terrain_detail_texture ? "就绪" : "缺失", water_surface_texture ? "就绪" : "缺失",
+            toon_ramp_texture ? "就绪" : "缺失", sphere_map_texture ? "就绪" : "缺失");
+        return terrain_detail_texture != 0 || water_surface_texture != 0
+            || toon_ramp_texture != 0 || sphere_map_texture != 0;
     }
 
     bool 游戏应用::后处理初始化(void)

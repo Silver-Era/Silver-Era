@@ -114,6 +114,8 @@ namespace SilverEra
         void 世界光照明应用(void);
         // 画质档应用（天空盒 / 描边 / 阴影分辨率按低中高档切换）
         void 画质应用(void);
+        // 渲染贴图加载（地形细节/水面/卡通渐变/高光球）
+        bool 渲染贴图加载(void);
         // 后处理链（泛光 + 分级调色）：管线登记与链装配
         bool 后处理初始化(void);
         // 后处理链：按当前绘制区重建四个渲染目标（场景 + 3 中间）
@@ -267,6 +269,19 @@ namespace SilverEra
         SilverEngine::Material_Handle sky_dome_materials[3] = { 0, 0, 0 };
         //已应用的画质档（0xFFFFFFFF = 尚未应用）
         std::uint32_t applied_quality = 0xFFFFFFFFu;
+        //渲染贴图句柄（地形细节 / 水面 / 卡通渐变 / 高光球）
+        std::uint64_t terrain_detail_texture = 0;
+        std::uint64_t water_surface_texture = 0;
+        std::uint64_t toon_ramp_texture = 0;
+        std::uint64_t sphere_map_texture = 0;
+        //地形细节材质与水面材质
+        SilverEngine::Material_Handle terrain_material = 0;
+        SilverEngine::Material_Handle water_material = 0;
+        //地貌分区贴图与材质（0 草地 / 1 土壤 / 2 岩石 / 3 沙地 / 4 雪地）
+        std::uint64_t biome_textures[5] = { 0, 0, 0, 0, 0 };
+        SilverEngine::Material_Handle biome_materials[5] = { 0, 0, 0, 0, 0 };
+        //区块地貌材质索引缓存
+        std::unordered_map<区块坐标, int, 区块坐标哈希> 区块地貌缓存{};
         //后处理链渲染目标（场景 + 3 个中间目标）
         std::uint64_t post_targets[4] = { 0, 0, 0, 0 };
         //后处理链管线（亮部提取 / 模糊 / 泛光叠加 / 分级调色）
