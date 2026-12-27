@@ -381,9 +381,9 @@ namespace SilverEra
         const 光照参数 基础 = clock.光照获取();
         renderer.scene().lights_clear();
         renderer.scene().light_set(基础.方向, 光色, 强度, 环境光);
-        //环境光颜色：冷蓝天光（二次元通透蓝紫阴影），强度由 light_set 的环境光参数控制
+        //环境光颜色：冷蓝天光（二次元通透蓝紫阴影），按环境光强度缩放后下发
         {
-            const float 天光色[3] = { 0.72f, 0.84f, 1.00f };
+            const float 天光色[3] = { 0.72f * 环境光, 0.84f * 环境光, 1.00f * 环境光 };
             renderer.scene().ambient_color_set(天光色);
         }
         /*
