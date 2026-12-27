@@ -136,42 +136,14 @@ namespace SilverEra
         //订阅事件登记（登记配置投递标识，否则配置事件被中转站丢弃）
         bool 订阅事件登记(配置模块状态& state)
         {
-            //中转站身份密钥（订阅管理事件须定向投递）
-            const std::optional<std::uint64_t> broker_key = state.接收终端.broker();
-            if (!broker_key.has_value())
+            //新版引擎事件终端提供订阅登记快捷接口（内部走中转站请求/应答协议）
+            const std::vector<SilverEngine::Event_Identity> identities = {
+                SilverEngine::Event_Identity(SilverEngine::config_event::config,
+                    SilverEngine::config_event::load)
+            };
+            if (!state.接收终端.subscriber_events_add(state.接收密钥, identities))
             {
-                SilverEngine::logger.error("配置：中转站身份密钥缺失");
-                return false;
-            }
-
-            //订阅事件标识
-            nlohmann::json identifier = nlohmann::json::object();
-            identifier[SilverEngine::event_protocol::field_category] = SilverEngine::config_event::config;
-            identifier[SilverEngine::event_protocol::field_tag] = SilverEngine::config_event::load;
-            //订阅事件清单
-            nlohmann::json subscribed = nlohmann::json::array({ identifier });
-
-            //订阅事件路径（接收者为中转站）
-            SilverEngine::Event_Path path{};
-            path.receiver = broker_key;
-            //构造订阅事件
-            auto evt = state.接收终端.build(path,
-                SilverEngine::Event_Identity(SilverEngine::event_protocol::subscribed_events,
-                    SilverEngine::event_protocol::add));
-            if (evt == nullptr)
-            {
-                SilverEngine::logger.error("配置：订阅事件构造失败");
-                return false;
-            }
-            /*
-            写入订阅清单
-            用户身份密钥与终端身份密钥由终端发送时自动补入，此处无需填写。
-            */
-            evt->config[SilverEngine::event_protocol::field_subscribed_events] = subscribed;
-            //发送订阅事件
-            if (!state.接收终端.send(evt, state.接收密钥))
-            {
-                SilverEngine::logger.error("配置：订阅事件发送失败");
+                SilverEngine::logger.error("配置：订阅事件登记失败");
                 return false;
             }
             return true;
@@ -327,8 +299,8 @@ namespace SilverEra
                     return;
                 //剔除投递语义字段与终端发送时注入的身份密钥，只保留配置本体
                 evt->config.erase(SilverEngine::config_event::field_object);
-                evt->config.erase(SilverEngine::event_protocol::field_user_key);
-                evt->config.erase(SilverEngine::event_protocol::field_terminal_key);
+                evt->config.erase(SilverEngine::event_protocol::F_user_key);
+                evt->config.erase(SilverEngine::event_protocol::F_terminal_key);
                 状态获取().投递结果 = evt->config;
             }, state.接收密钥);
 

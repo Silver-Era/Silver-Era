@@ -381,6 +381,11 @@ namespace SilverEra
         const 光照参数 基础 = clock.光照获取();
         renderer.scene().lights_clear();
         renderer.scene().light_set(基础.方向, 光色, 强度, 环境光);
+        //环境光颜色：冷蓝天光（二次元通透蓝紫阴影），强度由 light_set 的环境光参数控制
+        {
+            const float 天光色[3] = { 0.72f, 0.84f, 1.00f };
+            renderer.scene().ambient_color_set(天光色);
+        }
         /*
         二次元补光（fill）
         头灯式柔和补光：方向取相机前向（由调用方传入），始终照亮镜头可见面，
@@ -389,9 +394,9 @@ namespace SilverEra
         */
         const float 默认补光方向[3] = { 0.18f, -0.42f, 0.89f };
         const float* 补光方向 = fill_direction != nullptr ? fill_direction : 默认补光方向;
-        const float 补光色[3] = { 1.00f, 0.96f, 0.90f };
+        const float 补光色[3] = { 0.78f, 0.86f, 1.00f };
         renderer.scene().light_fill_set(补光方向, 补光色,
-            0.50f * (0.20f + 0.80f * 高度) * 亮度倍率, 0.35f);
+            0.14f * (0.20f + 0.80f * 高度) * 亮度倍率, 0.25f);
 
         //天空色充作清屏色（亮度倍率一起作用于天空）
         const float 天空压暗 = (0.45f + 0.55f * 亮度系数) * 亮度倍率;

@@ -134,43 +134,13 @@ namespace SilverEra
 
         //原始输入订阅（Input/Raw 为组播，未订阅时中转器会逐帧报「订阅者不存在」）
         {
-            //中转站身份密钥（订阅管理事件须定向投递）
-            const std::optional<std::uint64_t> broker_key = 事件终端.broker();
-            if (!broker_key.has_value())
-            {
-                SilverEngine::logger.error("游戏输入：中转站身份密钥缺失");
-                return false;
-            }
-
-            nlohmann::json identifiers = nlohmann::json::array();
-            nlohmann::json identifier = nlohmann::json::object();
+            //新版引擎事件终端提供订阅登记快捷接口（内部走中转站请求/应答协议）
+            std::vector<SilverEngine::Event_Identity> identities;
             for (const char* tag : { "Raw", "Forward", "AxisState" })
+                identities.emplace_back("Input", tag);
+            if (!事件终端.subscriber_events_add(事件密钥, identities))
             {
-                nlohmann::json item = nlohmann::json::object();
-                item[SilverEngine::event_protocol::field_category] = "Input";
-                item[SilverEngine::event_protocol::field_tag] = tag;
-                identifiers.push_back(item);
-            }
-
-            //订阅事件路径（接收者为中转站）
-            SilverEngine::Event_Path path{};
-            path.receiver = broker_key;
-            auto subscribe_evt = 事件终端.build(path,
-                SilverEngine::Event_Identity(SilverEngine::event_protocol::subscribed_events,
-                    SilverEngine::event_protocol::add));
-            if (subscribe_evt == nullptr)
-            {
-                SilverEngine::logger.error("游戏输入：原始输入订阅事件构造失败");
-                return false;
-            }
-            /*
-            写入订阅清单
-            用户身份密钥与终端身份密钥由终端发送时自动补入，此处无需填写。
-            */
-            subscribe_evt->config[SilverEngine::event_protocol::field_subscribed_events] = identifiers;
-            if (!事件终端.send(subscribe_evt, 事件密钥))
-            {
-                SilverEngine::logger.error("游戏输入：原始输入订阅事件发送失败");
+                SilverEngine::logger.error("游戏输入：原始输入订阅登记失败");
                 return false;
             }
         }

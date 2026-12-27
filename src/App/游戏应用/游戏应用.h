@@ -114,6 +114,12 @@ namespace SilverEra
         void 世界光照明应用(void);
         // 画质档应用（天空盒 / 描边 / 阴影分辨率按低中高档切换）
         void 画质应用(void);
+        // 后处理链（泛光 + 分级调色）：管线登记与链装配
+        bool 后处理初始化(void);
+        // 后处理链：按当前绘制区重建四个渲染目标（场景 + 3 中间）
+        bool 后处理目标重建(void);
+        // 后处理链：释放管线与渲染目标
+        void 后处理释放(void);
         // 玩家角色模型加载（首次启用时调用，失败保持方块占位）
         bool 玩家模型加载(void);
         // 玩家角色模型绘制（第三人称可见）
@@ -261,6 +267,13 @@ namespace SilverEra
         SilverEngine::Material_Handle sky_dome_materials[3] = { 0, 0, 0 };
         //已应用的画质档（0xFFFFFFFF = 尚未应用）
         std::uint32_t applied_quality = 0xFFFFFFFFu;
+        //后处理链渲染目标（场景 + 3 个中间目标）
+        std::uint64_t post_targets[4] = { 0, 0, 0, 0 };
+        //后处理链管线（亮部提取 / 模糊 / 泛光叠加 / 分级调色）
+        std::uint64_t post_pipelines[4] = { 0, 0, 0, 0 };
+        //后处理链当前目标尺寸
+        std::uint32_t post_width = 0;
+        std::uint32_t post_height = 0;
         //世界时间与天气
         世界时间 世界钟{};
         //光照系统（昼夜曲线/雾/点光源/方向光阴影）

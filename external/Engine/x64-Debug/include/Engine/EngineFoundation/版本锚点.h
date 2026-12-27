@@ -3,7 +3,7 @@
 // -----------------------------------------------------------------------------
 // 哈希覆盖：对外头集合（相对路径 + 内容）、构建类型、运行库口径。
 // 上层由导入目标强制包含本头；头与静态库不同版次时链接期报 LNK2019。
-//   哈希：602ee71b6a6ffb71ed53cfcd83099dc1a0bbcd20543da031659760264bf3a5e6
+//   哈希：094686b3367f64dc50023be11312b9edfd8e5b3ec8f23a26bb3cb89d838bc023
 //   构建：Debug / MDd
 // =============================================================================
 #pragma once
@@ -19,7 +19,7 @@ C / C++ 双兼容
 extern "C"
 {
 #endif
-void byjy_stamp_engine_foundation_602ee71b6a6f(void);
+void byjy_stamp_engine_foundation_094686b3367f(void);
 #ifdef __cplusplus
 }
 
@@ -28,10 +28,10 @@ namespace byjy_anchor
 #if defined(__GNUC__) || defined(__clang__)
     __attribute__((used))
 #endif
-    inline void (*const engine_foundation)(void) = &byjy_stamp_engine_foundation_602ee71b6a6f;
+    inline void (*const engine_foundation)(void) = &byjy_stamp_engine_foundation_094686b3367f;
 }
 #endif
 
 #if defined(_MSC_VER) && defined(_M_X64)
-#pragma comment(linker, "/include:byjy_stamp_engine_foundation_602ee71b6a6f")
+#pragma comment(linker, "/include:byjy_stamp_engine_foundation_094686b3367f")
 #endif

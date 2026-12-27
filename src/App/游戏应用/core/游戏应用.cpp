@@ -971,9 +971,9 @@ namespace SilverEra
         全局色阶量化 + 边缘光 + 硬边高光 + 偏冷暗部色调，作用于地形 / 水面 / 占位体；
         角色材质在加载时另有逐物体覆盖（见 玩家模型加载）。
         */
-        renderer.scene().toon_set(4, 0.22f);
-        renderer.scene().toon_shadow_tint_set(0.78f, 0.80f, 1.00f);
-        renderer.scene().toon_specular_set(0.10f);
+        renderer.scene().toon_set(3, 0.35f);
+        renderer.scene().toon_shadow_tint_set(0.55f, 0.66f, 1.00f);
+        renderer.scene().toon_specular_set(0.18f);
 
         //建立界面（准星、信息标签与主菜单）
         if (!界面.初始化(renderer.ui().ui_context(),
@@ -1102,7 +1102,8 @@ namespace SilverEra
                 sky_textures[0] && sky_textures[1] && sky_textures[2] ? "三套" : "部分",
                 毫秒差(天空开始, 计时时钟::now()));
         }
-        //画质档（天空盒 / 描边 / 阴影分辨率）
+        //后处理链（泛光 + 分级调色）与画质档（天空盒 / 描边 / 阴影分辨率 / 后处理）
+        后处理初始化();
         画质应用();
 
         //世界钟：按玩法参数的一日时长与启动配置的起始时刻建立并应用首帧光照
@@ -2281,6 +2282,9 @@ namespace SilverEra
         //卸载界面字体（须在渲染器关闭前）
         界面字体卸载(renderer, 界面字型);
 
+        //释放后处理链（须在渲染器关闭前）
+        后处理释放();
+
         //资源释放阶段耗时（渲染器关闭前记录，避免日志系统随渲染器一并关闭后丢失）
         const double 释放毫秒 = std::chrono::duration<double, std::milli>(
             std::chrono::steady_clock::now() - 关闭开始).count();
@@ -2589,7 +2593,12 @@ namespace SilverEra
         if (extent_width > 0.0f && extent_height > 0.0f
             && (std::fabs(extent_width - 界面宽) > 0.5f
                 || std::fabs(extent_height - 界面高) > 0.5f))
+        {
             界面重建();
+            //后处理渲染目标须与交换链范围一致，尺寸变化后同步重建
+            if (post_pipelines[0] != 0)
+                后处理目标重建();
+        }
 
         //覆盖层请求（暂停 / 错误）每帧处理，保证暂停时仍可操作
         overlay_process();
@@ -3075,9 +3084,9 @@ namespace SilverEra
         角色材质逐物体覆盖，避免受场景全局参数变化影响。
         */
         材质.toon_override = true;
-        材质.toon_steps = 4.0f;
-        材质.toon_rim = 0.35f;
-        材质.toon_specular = 0.18f;
+        材质.toon_steps = 3.0f;
+        材质.toon_rim = 0.55f;
+        材质.toon_specular = 0.35f;
         //肤色暗部偏暖玫红（参考二次元肤色通透感）
         材质.toon_shadow_tint[0] = 1.00f;
         材质.toon_shadow_tint[1] = 0.91f;
@@ -3139,7 +3148,7 @@ namespace SilverEra
                 服装材质.toon_shadow_tint[0] = 0.90f;
                 服装材质.toon_shadow_tint[1] = 0.89f;
                 服装材质.toon_shadow_tint[2] = 0.98f;
-                服装材质.toon_rim = 0.28f;
+                服装材质.toon_rim = 0.45f;
                 SilverEngine::Material_Handle 服装句柄 = 0;
                 if (renderer.resource().material_load(服装句柄, 服装材质))
                     player_materials[槽] = 服装句柄;
@@ -3414,10 +3423,127 @@ namespace SilverEra
         暂不启用全局描边，保持关闭（角色材质高光与边缘光负责轮廓分离）。
         */
         renderer.scene().outline_clear();
-        SilverEngine::logger.info("画质：档位 {}（天空盒 {}，阴影 {}）",
+        /*
+        后处理链（泛光 + 分级调色）：中/高档启用，低档关闭回落直通路径。
+        */
+        if (post_pipelines[0] != 0 && post_targets[0] != 0)
+        {
+            if (设置.画质档 > 0u)
+            {
+                const std::uint64_t 链[4] = { post_pipelines[0], post_pipelines[1],
+                    post_pipelines[2], post_pipelines[3] };
+                renderer.device().post_chain_set(链, 4);
+                //泛光：较高阈值只提取高光（云边/高光点），低强度避免整片发白
+                renderer.device().post_stage_param_set(0, 0.72f, 0.12f, 1.0f);
+                renderer.device().post_stage_param_set(1, 0.0f, 0.0f, 2.0f);
+                renderer.device().post_stage_param_set(2, 0.0f, 0.0f, 0.22f);
+                //分级调色：轻提饱和与轻微对比，保持二次元通透色彩
+                renderer.device().post_stage_param4_set(3, 0.0f, 0.92f, 1.0f, 1.22f);
+                renderer.device().render_target_present_chain_set(post_targets, 4);
+            }
+            else
+            {
+                renderer.device().post_chain_set(nullptr, 0);
+                renderer.device().render_target_present_chain_set(nullptr, 0);
+            }
+        }
+        SilverEngine::logger.info("画质：档位 {}（天空盒 {}，阴影 {}，后处理 {}）",
             设置.画质档 == 0u ? "低" : (设置.画质档 == 1u ? "中" : "高"),
             设置.画质档 > 0u ? "开" : "关",
-            设置.画质档 >= 2u ? 2048 : 1024);
+            设置.画质档 >= 2u ? 2048 : 1024,
+            设置.画质档 > 0u ? "开" : "关");
+    }
+
+    bool 游戏应用::后处理初始化(void)
+    {
+        const char* 顶点着色器 = "后处理.vert.spv";
+        const char* 片元着色器[4] = { "亮部提取.frag.spv", "模糊.frag.spv",
+            "泛光叠加.frag.spv", "分级调色.frag.spv" };
+        for (int 级 = 0; 级 < 4; ++级)
+        {
+            if (!renderer.resource().pipeline_load(post_pipelines[级], 顶点着色器, 片元着色器[级]))
+            {
+                SilverEngine::logger.warn("后处理：管线 {} 登记失败", 片元着色器[级]);
+                post_pipelines[级] = 0;
+                for (int 前 = 0; 前 < 级; ++前)
+                {
+                    renderer.resource().pipeline_unload(post_pipelines[前]);
+                    post_pipelines[前] = 0;
+                }
+                return false;
+            }
+        }
+        if (!后处理目标重建())
+        {
+            SilverEngine::logger.warn("后处理：渲染目标创建失败，回落直通路径");
+            for (int 级 = 0; 级 < 4; ++级)
+            {
+                renderer.resource().pipeline_unload(post_pipelines[级]);
+                post_pipelines[级] = 0;
+            }
+            return false;
+        }
+        SilverEngine::logger.info("后处理：泛光 + 分级调色链已就绪（{}×{}）", post_width, post_height);
+        return true;
+    }
+
+    bool 游戏应用::后处理目标重建(void)
+    {
+        const std::uint32_t 宽 = renderer.device().extent_width();
+        const std::uint32_t 高 = renderer.device().extent_height();
+        if (宽 == 0 || 高 == 0)
+            return false;
+        if (宽 == post_width && 高 == post_height && post_targets[0] != 0)
+            return true;
+        for (int 项 = 0; 项 < 4; ++项)
+        {
+            if (post_targets[项] != 0)
+            {
+                renderer.resource().render_target_destroy(post_targets[项]);
+                post_targets[项] = 0;
+            }
+        }
+        for (int 项 = 0; 项 < 4; ++项)
+        {
+            if (!renderer.resource().render_target_create(post_targets[项], 宽, 高))
+            {
+                SilverEngine::logger.warn("后处理：渲染目标 {} 创建失败", 项);
+                for (int 前 = 0; 前 < 项; ++前)
+                {
+                    renderer.resource().render_target_destroy(post_targets[前]);
+                    post_targets[前] = 0;
+                }
+                post_width = 0;
+                post_height = 0;
+                return false;
+            }
+        }
+        post_width = 宽;
+        post_height = 高;
+        if (设置.画质档 > 0u && post_pipelines[0] != 0)
+            renderer.device().render_target_present_chain_set(post_targets, 4);
+        return true;
+    }
+
+    void 游戏应用::后处理释放(void)
+    {
+        renderer.device().post_chain_set(nullptr, 0);
+        renderer.device().render_target_present_chain_set(nullptr, 0);
+        for (int 项 = 0; 项 < 4; ++项)
+        {
+            if (post_targets[项] != 0)
+            {
+                renderer.resource().render_target_destroy(post_targets[项]);
+                post_targets[项] = 0;
+            }
+            if (post_pipelines[项] != 0)
+            {
+                renderer.resource().pipeline_unload(post_pipelines[项]);
+                post_pipelines[项] = 0;
+            }
+        }
+        post_width = 0;
+        post_height = 0;
     }
 
     void 游戏应用::transform_build(float out[16], const float position[3], float yaw,
