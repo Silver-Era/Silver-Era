@@ -90,3 +90,10 @@ Fbx_Loader::load_file("角色.fbx", asset)
 ```
 
 测试：`EngineFoundation/tests/src/加载/fbx加载器测试.cpp`（最小 ASCII 解析、选项与体量上限、非法输入清空）；真实资产验收见 `任务报告合集/main/2026年/12月/16日/白银纪元角色资产加载_.../执行报告.md`。
+
+## 2026-12-18 增量（资产系统二期）
+
+- `Fbx_Channel::Morph = 3`；`Fbx_Mesh::morph_targets`（`Morph_Target` 稀疏位置/法线增量，顶点下标按图元拼接后的全局下标）。
+- blendshape 提取：`mesh->blend_deformers` 的 `target_shape` 稀疏增量合并到 `morph_targets`；动画形态权重由 `ufbx_evaluate_blend_weight` 采样生成 Morph 轨道（仅保留变化轨道）。
+- `Fbx_Load_Options::normalize_axes`（默认关闭）：按 `ufbx_scene.settings.axes` 构造 `Axis_Transform`，对静态顶点位置/法线、骨骼平移/旋转、逆绑定矩阵、动画平移/旋转做换算；左手系翻转绕序。
+- `Fbx_Load_Options::animation_fps`（默认 30，合法域 (0,240]）：用于 `ufbx_bake_anim` 的 `resample_rate` 与形态权重采样密度。

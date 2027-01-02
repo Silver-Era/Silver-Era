@@ -22,7 +22,7 @@
 - `Engine/EngineRenderer/src/render/Asset/渲染gltf加载.h`
 - `Engine/EngineRenderer/src/render/Asset/core/渲染gltf加载.cpp`
 - 场景分派：`Engine/EngineRenderer/src/render/Scene/场景装配.cpp`
-- 相关契约：`Asset_Scene.textures`（`Renderer/渲染器类型.h`）、`ANIMATION_ACTOR_BONES_MAX = 128`（`Animation/动画数据.h`）
+- 相关契约：`Asset_Scene.textures`（`Renderer/渲染器类型.h`）、`ANIMATION_ACTOR_BONES_MAX = 1024`（`Animation/动画数据.h`，2026-12-18 由 128 提升）
 
 ## §2 公开接口
 
@@ -30,7 +30,7 @@
 
 | 接口 | 说明 |
 | --- | --- |
-| `fbx_mesh_build(renderer, asset, mesh_out, skinned_out*, bone_count_out*)` | 含蒙皮图元走 `mesh_load_skinned`（图元拼接，bone_count 取骨骼数）；否则静态图元合并为分段网格（`mesh_load_sections`，material 为槽下标，缺材质按 0） |
+| `fbx_mesh_build(renderer, asset, mesh_out, skinned_out*, bone_count_out*)` | 含蒙皮图元走 `mesh_load_skinned_sections`（按图元材质分组生成分段，`section.material` 为图元材质全局下标；含形态目标时走 `mesh_load_skinned_morph`；bone_count 取各图元最大值）；否则静态图元合并为分段网格（`mesh_load_sections`，material 为槽下标，缺材质按 0） |
 | `fbx_mesh_load(renderer, path, mesh_out, ...)` | 内部解析一次（关闭动画解析）后调用 build；失败清空句柄 |
 | `fbx_material_build(renderer, asset, base_dir, materials_out, names_out*, textures_out*)` | 创建材质与贴图；`textures_out` 返回本次创建句柄；失败整体回退 |
 | `fbx_material_load(renderer, path, ...)` | 内部解析一次（关闭骨架 / 动画）后调用 build |
@@ -84,8 +84,9 @@ Foundation Gltf_Asset ─► 渲染gltf加载 ─► Mesh_Handle / Material_Hand
 ## §5 设计细节
 
 - **贴图生命周期**：FBX / glTF 材质创建的贴图句柄写入 `Asset_Scene::textures`，`level_bridge_unload` 与装配回退统一 `texture_unload`；MTL 旧路径保持原行为。
-- **骨骼上限**：`ANIMATION_ACTOR_BONES_MAX` 64 → 128，覆盖 74 骨骼 lowpoly 角色；调色板每帧槽容量 1024 不变；`mesh_load_skinned` 的关节越界校验继续按 `bone_count` 生效。
-- **蒙皮网格多材质限制**：`mesh_load_skinned` 无分段参数，蒙皮图元合并为单网格（混合文件仅取蒙皮图元）；银资产 lowpoly 为单材质，不受影响。
+- **骨骼上限**：`ANIMATION_ACTOR_BONES_MAX` 64 → 128 → 1024（2026-12-18 覆盖 622 骨骼 MMD 模型）；调色板每帧槽容量 1024 不变；`mesh_load_skinned` / `mesh_load_skinned_sections` 的关节越界校验继续按 `bone_count` 生效。
+- **蒙皮网格多材质（2026-12-18 更新）**：`fbx_mesh_build` 对蒙皮图元改走 `mesh_load_skinned_sections` / `mesh_load_skinned_morph`，按图元材质分组保存分段；绘制时用 `mesh_draw_skinned_sections(mesh, transform, palette_offset, materials, count)` 逐段绑定材质（材质 `pipeline = 0` 即可，蒙皮管线由 `forced_pipeline` 覆盖；贴图来自 `Material_Data`，详见[《动画》](动画.md)§5.3）。仅用 `mesh_draw_skinned` 时不带材质、采样当前全局绑定纹理（默认白纹理，表现为白模）。
+- **蒙皮网格绘制入口**：`fbx_mesh_load` 对含蒙皮图元的资产返回 48 字节步长的蒙皮网格（`skinned_out = true`），**不可**用静态 `mesh_draw_sections` / `mesh_draw` 绘制（顶点步长 32 不匹配）；应使用 `mesh_draw_skinned` 或 `mesh_draw_skinned_sections`。
 - **单位**：`Fbx_Loader` 默认自动归一化为米（`normalize_units = true`，按 FBX `UnitScaleFactor`），渲染层与调用方无需再手写 0.01 缩放；如需原始数值可在解析选项中关闭。坐标轴不做翻转（lowpoly rigged 为 Z-up、motions 为 Y-up）。
 - **GLB 限制（2026-12-17 更新）**：`KHR_draco_mesh_compression` 已由 Foundation Draco 解码器支持（`ultra_raw.glb` 1,826,791 顶点 / 10,961,022 索引解析约 11.4 s）；静态 glTF 子集仍不支持蒙皮 / 动画 / 形态目标，未知必需扩展仍拒绝。
 - **缓存分派（2026-12-17）**：共享网格 / 异步网格按扩展名分派 FBX 与 glTF；共享材质库支持 FBX/glTF 并跟踪贴图；共享动画支持 `.fbx#下标` / `#动画名`（见 `Renderer/资产加载.md`）。
@@ -95,7 +96,7 @@ Foundation Gltf_Asset ─► 渲染gltf加载 ─► Mesh_Handle / Material_Hand
 ```text
 fbx_mesh_load(renderer, path, mesh)
   → Fbx_Loader::load_file（关闭动画）
-  → fbx_mesh_build：图元拼接 → mesh_load_skinned 或 mesh_load_sections
+  → fbx_mesh_build：图元拼接 → mesh_load_skinned_sections / mesh_load_skinned_morph（含蒙皮）或 mesh_load_sections / mesh_load_morph（静态）
 
 scene_bundle_load(清单)
   → 清单解析 → 目录拼接
@@ -109,3 +110,10 @@ level_bridge_load(关卡)
 ```
 
 测试：`EngineRenderer/tests/src/资产/渲染FBX静态测试.cpp`、`渲染GLB测试.cpp`、`渲染FBX蒙皮动画测试.cpp`；真实资产验收见本轮执行报告 §4.3。
+
+## 2026-12-18 增量（资产系统二期）
+
+- 新增 `渲染pmx加载.{h,cpp}`（详见 [MMD加载.md](MMD加载.md)）：PMX 蒙皮分段网格与形态目标、材质（toon ramp / sphere map / 双面 / 透明）、骨架、VMD 动画片段。
+- `渲染gltf加载`：`gltf_mesh_build/load` 支持蒙皮（JOINTS_0/WEIGHTS_0 → `Skinned_Vertex`）与形态目标；新增 `gltf_skeleton_build/load`、`gltf_animation_build/load`、`gltf_animation_names(_load)`。
+- `fbx_mesh_build` 支持蒙皮分段与形态目标；`fbx_animation_build` 支持 `Fbx_Channel::Morph`。
+- `场景装配`：网格/材质/骨架按 `.pmx`、`.gltf/.glb` 分派；演员片段按 `.vmd`、`.gltf/.glb`（`#下标`/`#名称`）分派。
